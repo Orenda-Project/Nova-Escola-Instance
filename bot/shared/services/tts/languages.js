@@ -67,9 +67,9 @@ const LANGUAGES = Object.freeze({
   'bal-PK': row({ script: 'Arabic' }),
   'ta-LK': row({ script: 'Tamil', sonioxCode: 'ta' }),
   es: row({ script: 'Latin', sonioxCode: 'es' }),
-  // Brazilian Portuguese: Soniox speaks `pt`; no default voice until one is verified with
-  // native listeners — name it with SONIOX_TTS_VOICE_PT_BR.
-  'pt-BR': row({ script: 'Latin', sonioxCode: 'pt', symbols: PORTUGUESE_ROW }),
+  // Brazilian Portuguese: Soniox speaks `pt`. Thiago was chosen for Nova Escola; override
+  // with SONIOX_TTS_VOICE_PT_BR.
+  'pt-BR': row({ script: 'Latin', sonioxCode: 'pt', voice: 'Thiago', symbols: PORTUGUESE_ROW }),
 });
 
 // Loaded on first use, so a note in a language with no number rule never loads one.
