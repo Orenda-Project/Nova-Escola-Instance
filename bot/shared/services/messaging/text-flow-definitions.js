@@ -26,6 +26,67 @@
 const { logToFile } = require('../../utils/logger');
 const textFlow = require('./text-flow');
 const { buildEndpointFlow } = require('./endpoint-text-flow');
+const { getForcedLanguage } = require('../../config/supported-languages');
+
+// ── Teacher-facing copy ──────────────────────────────────────────────────────
+// The definitions are built once per process and receive no user language, so
+// the copy follows the deployment: FORCED_LANGUAGE=pt-BR selects the Portuguese
+// entry, and anything else gets the English inline at each call site —
+// byte-for-byte what it was before pt-BR existed. Option ids never change:
+// flow-response.handler.js and the endpoints parse them.
+const COPY_PT_BR = {
+  videosUnavailable: 'A biblioteca de vídeos não está disponível agora. Tente de novo mais tarde.',
+  videosHeader: '🎬 Vídeos para estudantes',
+  videosGrade: 'Para qual ano você dá aula?',
+  videosSubject: (grade) => `Qual disciplina para ${grade}?`,
+  videosPickHeader: 'Escolha um vídeo',
+  videosPick: 'Qual vídeo você quer?',
+  settingsUnavailable: 'Não foi possível abrir as configurações agora. Tente de novo mais tarde.',
+  settingsHeader: '⚙️ Configurações',
+  settingsLanguage: 'Em qual idioma devo responder?',
+  settingsFramework: 'Qual referencial de observação de aula devo usar nas orientações?',
+  readingHeader: '📚 Avaliação de leitura',
+  readingName: 'Qual é o nome completo de quem vai ler?',
+  readingLanguage: 'Em qual idioma a leitura será feita?',
+  readingMode: 'Como o nível de leitura deve ser definido?',
+  readingLevel: 'Em qual nível a leitura deve começar?',
+  readingScope: 'O que devo avaliar?',
+  setupHeader: '📋 Configurar turma',
+  setupGrade: 'Qual é o ano desta turma?\n\nPor exemplo: 4, 5, 1º ano, Pré-escola',
+  setupSection: 'Tem letra ou nome de turma? Por exemplo: A, B, Azul, Manhã.\n\n'
+    + 'Responda *nenhuma* se não houver.',
+  setupFrequency: 'Com que frequência você faz a chamada?',
+  setupStudents: 'Agora me envie seus estudantes — *um por linha*.\n\n'
+    + 'Se tiver, inclua o WhatsApp da família, para eu enviar quizzes e relatórios.\n\n'
+    + 'Por exemplo:\nAna Souza +55 11 95550-1234\nJoão Pereira 11 95550-4321\nBia Lima',
+  markYourClass: 'sua turma',
+  markHeader: '📋 Fazer a chamada',
+  markStaffHeader: '📋 Chamada da equipe',
+  markNoStudents: (classDisplay) => `${classDisplay} ainda não tem estudantes. `
+    + 'Envie "add class" para adicionar estudantes antes de fazer a chamada.',
+  markOnDay: (date) => `em ${date}`,
+  markToday: 'hoje',
+  markWhere: (classDisplay) => `em ${classDisplay}`,
+  markBody: (roster, where, day) => `${roster}\n\nQuem faltou ${where} ${day}?\n\n`
+    + 'Responda com os números separados por vírgula (ex.: "2, 5"), ou "nenhum" se todos estiverem presentes.\n'
+    + 'Alguém de licença? Escreva "licença" e os números (ex.: "2, 5 licença 3").',
+  markNoSession: 'Nenhuma chamada em andamento. Envie "attendance" ou "presença" para começar de novo.',
+};
+
+function isPtBr() {
+  return getForcedLanguage() === 'pt-BR';
+}
+
+/**
+ * The pt-BR copy for `key` when the deployment is pt-BR, else `english`.
+ * A function entry is called with `args`.
+ */
+function copyFor(key, english, ...args) {
+  if (!isPtBr()) return english;
+  const entry = COPY_PT_BR[key];
+  if (entry === undefined) return english;
+  return typeof entry === 'function' ? entry(...args) : entry;
+}
 
 /** Turns collected answers into the `nfm_reply` a navigate-style Flow submits. */
 function toNfmReply(name, responseJson) {
@@ -52,14 +113,17 @@ function studentVideosFlow() {
     init: (ctx) => endpoint.handleStudentVideosInit(ctx.flowToken),
     exchange: (ctx, screen, screenData) =>
       endpoint.handleStudentVideosDataExchange(ctx.flowToken, screen, screenData),
-    fallbackError: 'The video library is not available right now. Please try again later.',
+    fallbackError: copyFor('videosUnavailable', 'The video library is not available right now. Please try again later.'),
     stages: [
       {
         screen: 'SELECT_GRADE',
         fields: [{
           id: 'grade',
           optionsKey: 'grades',
-          prompt: () => ({ header: '🎬 Student Videos', body: 'Which class are you teaching?' }),
+          prompt: () => ({
+            header: copyFor('videosHeader', '🎬 Student Videos'),
+            body: copyFor('videosGrade', 'Which class are you teaching?'),
+          }),
         }],
       },
       {
@@ -67,7 +131,9 @@ function studentVideosFlow() {
         fields: [{
           id: 'subject',
           optionsKey: 'subjects',
-          prompt: (answers) => ({ body: `Which subject for ${answers.grade.title}?` }),
+          prompt: (answers) => ({
+            body: copyFor('videosSubject', `Which subject for ${answers.grade.title}?`, answers.grade.title),
+          }),
         }],
       },
       {
@@ -76,8 +142,8 @@ function studentVideosFlow() {
           id: 'video',
           optionsKey: 'videos',
           prompt: (answers, context) => ({
-            header: context.response?.data?.header_text || 'Pick a video',
-            body: 'Which video would you like?',
+            header: context.response?.data?.header_text || copyFor('videosPickHeader', 'Pick a video'),
+            body: copyFor('videosPick', 'Which video would you like?'),
           }),
         }],
       },
@@ -98,7 +164,7 @@ function settingsFlow() {
     init: (ctx) => endpoint.handleSettingsInit(ctx.userId),
     exchange: (ctx, screen, screenData) =>
       endpoint.handleSettingsDataExchange(ctx.userId, screen, screenData, ctx.flowToken),
-    fallbackError: 'Settings could not be opened right now. Please try again later.',
+    fallbackError: copyFor('settingsUnavailable', 'Settings could not be opened right now. Please try again later.'),
     stages: [
       {
         screen: 'SETTINGS_MAIN',
@@ -107,15 +173,15 @@ function settingsFlow() {
             id: 'language',
             optionsKey: 'languages',
             prompt: () => ({
-              header: '⚙️ Rumi Settings',
-              body: 'Which language should I reply in?',
+              header: copyFor('settingsHeader', '⚙️ Rumi Settings'),
+              body: copyFor('settingsLanguage', 'Which language should I reply in?'),
             }),
           },
           {
             id: 'observation_framework',
             optionsKey: 'frameworks',
             prompt: (answers, context) => ({
-              body: 'Which classroom-observation framework should I coach against?',
+              body: copyFor('settingsFramework', 'Which classroom-observation framework should I coach against?'),
               footer: context.response?.data?.info_text || undefined,
             }),
           },
@@ -155,6 +221,26 @@ const READING_SCOPES = [
   { id: '1_Fluency_+_Comprehension', title: 'Fluency + Comprehension', description: 'Adds questions' },
 ];
 
+// pt-BR titles/descriptions for the same ids (ids are the parse contract).
+const READING_PT_BR = {
+  '0_English': { title: 'Inglês' },
+  '1_Urdu': { title: 'Urdu' },
+  '0_Auto': { title: 'Automático', description: 'O nível se ajusta durante a leitura' },
+  '1_Manual': { title: 'Escolher o nível', description: '' },
+  '0_Letters': { title: 'Letras', description: 'Educação Infantil' },
+  '1_Words': { title: 'Palavras', description: '1º ano' },
+  '2_Sentences': { title: 'Frases', description: '1º–2º ano' },
+  '3_Paragraph': { title: 'Parágrafo', description: '3º–5º ano' },
+  '0_Fluency_Only': { title: 'Só fluência', description: 'Velocidade e precisão' },
+  '1_Fluency_+_Comprehension': { title: 'Fluência + compreensão', description: 'Inclui perguntas' },
+};
+
+/** The options as the teacher should read them: pt-BR labels on a pt-BR deployment. */
+function localizeOptions(options, translations) {
+  if (!isPtBr()) return options;
+  return options.map((o) => ({ ...o, ...(translations[o.id] || {}) }));
+}
+
 function isManualMode(answers) {
   return answers.Assessment_Mode?.id === '1_Manual';
 }
@@ -167,32 +253,32 @@ function readingAssessmentFlow() {
         id: 'Student_Full_Name',
         freeText: true,
         prompt: () => ({
-          header: '📚 Reading Assessment',
-          body: "What is the student's full name?",
+          header: copyFor('readingHeader', '📚 Reading Assessment'),
+          body: copyFor('readingName', "What is the student's full name?"),
         }),
       },
       {
         id: 'Language',
-        options: () => READING_LANGUAGES,
-        prompt: () => ({ body: 'Which language will they read in?' }),
+        options: () => localizeOptions(READING_LANGUAGES, READING_PT_BR),
+        prompt: () => ({ body: copyFor('readingLanguage', 'Which language will they read in?') }),
       },
       {
         id: 'Assessment_Mode',
-        options: () => READING_MODES,
-        prompt: () => ({ body: 'How should the reading level be set?' }),
+        options: () => localizeOptions(READING_MODES, READING_PT_BR),
+        prompt: () => ({ body: copyFor('readingMode', 'How should the reading level be set?') }),
       },
       {
         id: 'Select_the_reading_level',
         // Skipped entirely in automatic mode — the handler starts at story
         // level and adapts, so asking would be a question with no effect.
         when: isManualMode,
-        options: () => READING_LEVELS,
-        prompt: () => ({ body: 'Which level should they start at?' }),
+        options: () => localizeOptions(READING_LEVELS, READING_PT_BR),
+        prompt: () => ({ body: copyFor('readingLevel', 'Which level should they start at?') }),
       },
       {
         id: 'Scope_of_Assessment_',
-        options: () => READING_SCOPES,
-        prompt: () => ({ body: 'What should I assess?' }),
+        options: () => localizeOptions(READING_SCOPES, READING_PT_BR),
+        prompt: () => ({ body: copyFor('readingScope', 'What should I assess?') }),
       },
     ],
     async onComplete(phone, answers, context) {
@@ -228,6 +314,17 @@ const ATTENDANCE_FREQUENCIES = [
   { id: 'twice', title: 'Twice (morning & afternoon)' },
 ];
 
+const ATTENDANCE_FREQUENCIES_PT_BR = {
+  once: { title: 'Uma vez por dia' },
+  twice: { title: 'Duas vezes (manhã/tarde)' },
+};
+
+/** "none" is the documented escape for a class without a section (plus Portuguese on pt-BR). */
+function isNoSection(section) {
+  if (/^(none|no|-)$/i.test(section)) return true;
+  return isPtBr() && /^(nenhuma|nenhum|não|nao|sem)$/i.test(section);
+}
+
 function classSetupFlow() {
   return {
     kind: 'class-setup',
@@ -236,21 +333,21 @@ function classSetupFlow() {
         id: 'class_name',
         freeText: true,
         prompt: () => ({
-          header: '📋 Class Setup',
-          body: 'Which grade is this class?\n\nFor example: 4, 5, KG-II, Nursery',
+          header: copyFor('setupHeader', '📋 Class Setup'),
+          body: copyFor('setupGrade', 'Which grade is this class?\n\nFor example: 4, 5, KG-II, Nursery'),
         }),
       },
       {
         id: 'section',
         freeText: true,
         prompt: () => ({
-          body: 'Any section? For example: A, B, Blue, Morning.\n\nReply *none* if the class has no section.',
+          body: copyFor('setupSection', 'Any section? For example: A, B, Blue, Morning.\n\nReply *none* if the class has no section.'),
         }),
       },
       {
         id: 'attendance_frequency',
-        options: () => ATTENDANCE_FREQUENCIES,
-        prompt: () => ({ body: 'How often do you take attendance?' }),
+        options: () => localizeOptions(ATTENDANCE_FREQUENCIES, ATTENDANCE_FREQUENCIES_PT_BR),
+        prompt: () => ({ body: copyFor('setupFrequency', 'How often do you take attendance?') }),
       },
       {
         id: 'student_list',
@@ -261,10 +358,10 @@ function classSetupFlow() {
           // discovers that later, at the class picker. The example shows both
           // forms the parser accepts (international and local), in the
           // fictional 555 range.
-          body: 'Now send me your students — *one per line*.\n\n'
+          body: copyFor('setupStudents', 'Now send me your students — *one per line*.\n\n'
             + "Add the parent's WhatsApp number if you have it, so I can send "
             + 'quizzes and reports to them.\n\nFor example:\n'
-            + 'Ahmed Khan +1 555 0101234\nZara s/o Abdul 0555 0104321\nBilal Hussain',
+            + 'Ahmed Khan +1 555 0101234\nZara s/o Abdul 0555 0104321\nBilal Hussain'),
         }),
       },
     ],
@@ -274,7 +371,7 @@ function classSetupFlow() {
         class_name: answers.class_name.title.trim(),
         // "none" is the documented escape for a class without a section; the
         // handler treats an empty section as absent.
-        section: /^(none|no|-)$/i.test(section) ? '' : section,
+        section: isNoSection(section) ? '' : section,
         attendance_frequency: answers.attendance_frequency.id,
         student_list: answers.student_list.title,
       };
@@ -325,10 +422,14 @@ function numbersToIds(text, students) {
  */
 function parseAttendanceReply(reply, students) {
   const trimmed = String(reply || '').trim().toLowerCase();
-  const noneKeywords = ['none', 'no one', 'nobody', 'everyone present', 'everyone is here', 'all present'];
+  const noneKeywords = [
+    'none', 'no one', 'nobody', 'everyone present', 'everyone is here', 'all present',
+    // pt-BR
+    'nenhum', 'nenhuma', 'ninguém', 'ninguem', 'todos presentes', 'todos estão presentes', 'todos aqui',
+  ];
   if (!trimmed || noneKeywords.includes(trimmed)) return { absentIds: [], leaveIds: [] };
 
-  const at = trimmed.search(/\b(on\s+)?leave\b|چھٹی|chutti/);
+  const at = trimmed.search(/\b(on\s+)?leave\b|چھٹی|chutti|\b(de\s+)?licen[çc]a/);
   const absentPart = at === -1 ? trimmed : trimmed.slice(0, at);
   const leavePart = at === -1 ? '' : trimmed.slice(at);
 
@@ -361,24 +462,33 @@ function attendanceMarkingFlow() {
           const students = sessionState?.students || [];
           const classDisplay = sessionState?.selectedClass
             ? AttendanceConversationService.formatClassDisplayName(sessionState.selectedClass)
-            : 'your class';
+            : copyFor('markYourClass', 'your class');
 
           if (students.length === 0) {
-            return { header: '📋 Mark Attendance', body: `${classDisplay} has no students yet. Say "add class" to add students before marking attendance.` };
+            return {
+              header: copyFor('markHeader', '📋 Mark Attendance'),
+              body: copyFor('markNoStudents', `${classDisplay} has no students yet. Say "add class" to add students before marking attendance.`, classDisplay),
+            };
           }
 
           const roster = students.map((s, i) => `${i + 1}. ${s.student_name}`).join('\n');
           // eslint-disable-next-line global-require -- see above
           const AttendanceDates = require('../attendance-dates');
-          const day = sessionState.selectedDate && sessionState.selectedDate !== AttendanceDates.todayString()
-            ? `on ${AttendanceDates.formatDisplayDate(sessionState.selectedDate)}`
-            : 'today';
-          const where = sessionState.subject === 'staff' ? `at ${classDisplay}` : `in ${classDisplay}`;
+          const isPastDay = sessionState.selectedDate && sessionState.selectedDate !== AttendanceDates.todayString();
+          const displayDate = isPastDay ? AttendanceDates.formatDisplayDate(sessionState.selectedDate) : '';
+          const day = isPastDay
+            ? copyFor('markOnDay', `on ${displayDate}`, displayDate)
+            : copyFor('markToday', 'today');
+          const where = sessionState.subject === 'staff'
+            ? copyFor('markWhere', `at ${classDisplay}`, classDisplay)
+            : copyFor('markWhere', `in ${classDisplay}`, classDisplay);
           return {
-            header: sessionState.subject === 'staff' ? '📋 Mark Staff Attendance' : '📋 Mark Attendance',
-            body: `${roster}\n\nWho's absent ${where} ${day}?\n\n`
+            header: sessionState.subject === 'staff'
+              ? copyFor('markStaffHeader', '📋 Mark Staff Attendance')
+              : copyFor('markHeader', '📋 Mark Attendance'),
+            body: copyFor('markBody', `${roster}\n\nWho's absent ${where} ${day}?\n\n`
               + 'Reply with the numbers, separated by commas (e.g. "2, 5"), or "none" if everyone is present.\n'
-              + 'Anyone on approved leave? Add "leave" and their numbers (e.g. "2, 5 leave 3").',
+              + 'Anyone on approved leave? Add "leave" and their numbers (e.g. "2, 5 leave 3").', roster, where, day),
           };
         },
       },
@@ -391,7 +501,7 @@ function attendanceMarkingFlow() {
       const students = sessionState?.students || [];
 
       if (!sessionState || students.length === 0) {
-        return { text: 'No attendance session found. Say "attendance" to start again.' };
+        return { text: copyFor('markNoSession', 'No attendance session found. Say "attendance" to start again.') };
       }
 
       const { absentIds, leaveIds } = parseAttendanceReply(answers.absent_students?.title, students);
@@ -473,4 +583,9 @@ module.exports = {
   READING_MODES,
   READING_LEVELS,
   READING_SCOPES,
+  // Exposed for tests: the pt-BR copy and the lookup the definitions use.
+  _COPY_PT_BR: COPY_PT_BR,
+  _READING_PT_BR: READING_PT_BR,
+  _ATTENDANCE_FREQUENCIES_PT_BR: ATTENDANCE_FREQUENCIES_PT_BR,
+  copyFor,
 };

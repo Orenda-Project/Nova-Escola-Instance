@@ -986,6 +986,38 @@ async function sendSticker(to, mediaIdOrPath) {
 // these render as a numbered plain-text list (see this file's header comment)
 // rather than a real component the way Discord's driver does.
 
+// Fixed chrome of the interactive-to-text rendering. English is what this
+// driver has always sent; FORCED_LANGUAGE=pt-BR selects the Portuguese entry.
+// Command words ("language") stay as typed. Ids are never translated.
+const CHROME_PT_BR = {
+  replyHint: (example) => `Responda com o número ou o nome -- ex.: "1" ou "${example}".`,
+  exampleFallback: 'Português',
+  continuePrompt: 'Responda para continuar.',
+  langAuto: 'Detectar automaticamente',
+  langHeader: 'Escolher idioma',
+  langBody: 'Escolha seu idioma preferido. Vou responder nesse idioma em todas as conversas.',
+  langFooter: 'Envie "language" a qualquer momento para mudar',
+  langButton: 'Idiomas',
+  langSection: 'Idiomas disponíveis',
+  styleHeader: '🎨 Escolha o estilo do vídeo',
+  styleButton: 'Ver estilos',
+  styleSection: 'Estilos de vídeo',
+  style_photorealistic: 'Fotorrealista',
+  style_infographic: 'Infográfico',
+  style_cartoon: 'Desenho animado',
+  style_sketch: 'Esboço',
+};
+
+/** The pt-BR chrome for `key` on a pt-BR deployment, else `english`. */
+function chrome(key, english, ...args) {
+  // eslint-disable-next-line global-require -- lazy, matching this file's other lazy requires
+  const { getForcedLanguage } = require('../../config/supported-languages');
+  if (getForcedLanguage() !== 'pt-BR') return english;
+  const entry = CHROME_PT_BR[key];
+  if (entry === undefined) return english;
+  return typeof entry === 'function' ? entry(...args) : entry;
+}
+
 function isRedundantDescription(title, description) {
   if (!description) return true;
   const t = String(title).trim().toLowerCase();
@@ -997,7 +1029,7 @@ function exampleName(options) {
   const names = (options || [])
     .map((o) => String(o?.title || '').split('·').pop().trim())
     .filter((name) => name.length >= 1);
-  if (!names.length) return 'English';
+  if (!names.length) return chrome('exampleFallback', 'English');
   return names.reduce((shortest, name) => (name.length < shortest.length ? name : shortest));
 }
 
@@ -1012,7 +1044,8 @@ function renderOptionsAsText({ header, body, footer, options }) {
   });
   if (footer) { lines.push(''); lines.push(`_${footer}_`); }
   lines.push('');
-  lines.push(`Reply with a number or the name -- e.g. "1" or "${exampleName(options)}".`);
+  const example = exampleName(options);
+  lines.push(chrome('replyHint', `Reply with a number or the name -- e.g. "1" or "${example}".`, example));
   return lines.join('\n');
 }
 
@@ -1103,17 +1136,20 @@ async function sendLanguageSelectionList(to, currentLanguage = 'en', region = nu
   }
 
   const rows = [
-    { id: 'lang_auto', title: 'Auto-detect' },
+    { id: 'lang_auto', title: chrome('langAuto', 'Auto-detect') },
     ...codes.map((code) => ({ id: `lang_${code}`, title: LANGUAGES[code]?.native || code })),
   ];
 
   return sendInteractiveMessage(to, {
-    header: 'Select Language',
-    body: 'Choose your preferred language. I will respond in this language for all conversations.',
+    header: chrome('langHeader', 'Select Language'),
+    body: chrome('langBody', 'Choose your preferred language. I will respond in this language for all conversations.'),
     // Not "typing /language": Element eats the slash, and the bare-word
     // rewrite of that would read "by typing language".
-    footer: 'Send "language" anytime to change this',
-    action: { button: 'Languages', sections: [{ title: 'Available Languages', rows }] },
+    footer: chrome('langFooter', 'Send "language" anytime to change this'),
+    action: {
+      button: chrome('langButton', 'Languages'),
+      sections: [{ title: chrome('langSection', 'Available Languages'), rows }],
+    },
   });
 }
 
@@ -1125,9 +1161,13 @@ const STYLE_OPTIONS = [
 ];
 
 async function sendStyleListFallback(to) {
+  const rows = STYLE_OPTIONS.map((o) => ({ ...o, title: chrome(o.id, o.title) }));
   return sendInteractiveMessage(to, {
-    header: '🎨 Choose Video Style',
-    action: { button: 'View Styles', sections: [{ title: 'Video Styles', rows: STYLE_OPTIONS }] },
+    header: chrome('styleHeader', '🎨 Choose Video Style'),
+    action: {
+      button: chrome('styleButton', 'View Styles'),
+      sections: [{ title: chrome('styleSection', 'Video Styles'), rows }],
+    },
   });
 }
 
@@ -1192,7 +1232,7 @@ async function sendTextFlowStep(to, render) {
   if (header) lines.push(`**${header}**`);
   if (body) lines.push(body);
   if (footer) lines.push(`_${footer}_`);
-  return sendMessage(to, lines.join('\n\n') || 'Please reply to continue.');
+  return sendMessage(to, lines.join('\n\n') || chrome('continuePrompt', 'Please reply to continue.'));
 }
 
 /**

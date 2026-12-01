@@ -29,6 +29,21 @@
 const { logToFile } = require('../../utils/logger');
 const pendingOptions = require('./pending-options');
 
+/**
+ * Universal escape hatch words — a user must always be able to get out. The
+ * Portuguese words are accepted everywhere: no other language's flow answer
+ * is ever exactly one of them.
+ */
+const CANCEL_PATTERN = /^(cancel|stop|exit|quit|nevermind|never mind|cancelar|sair|parar|desistir)$/i;
+
+// The adapters' cancelled / retry / continue lines live in text-flow-messages.js.
+const { MESSAGES, message } = require('./text-flow-messages');
+
+/** True when `text` is one of the universal cancel words. */
+function isCancelWord(text) {
+  return CANCEL_PATTERN.test(String(text || '').trim());
+}
+
 /** Lazy — railway-redis.service.js connects on require. Same reasoning as pending-options.js. */
 function redis() {
   // eslint-disable-next-line global-require -- deliberate: avoid dialing Redis on module load
@@ -256,7 +271,7 @@ async function advance(phone, text) {
   }
 
   // Universal escape hatch — a user must always be able to get out.
-  if (/^(cancel|stop|exit|quit|nevermind|never mind)$/i.test(String(text || '').trim())) {
+  if (isCancelWord(text)) {
     await clear(phone);
     await pendingOptions.clear(phone);
     logToFile('⏹️ text-flow cancelled by user', { phone, kind: state.kind });
@@ -318,6 +333,9 @@ module.exports = {
   getState,
   clear,
   renderStep,
+  isCancelWord,
+  message,
+  MESSAGES,
   TTL_SECONDS,
   _resetForTests,
 };

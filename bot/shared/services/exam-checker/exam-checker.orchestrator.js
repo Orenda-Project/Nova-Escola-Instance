@@ -13,6 +13,7 @@
 const { runWithCorrelation, getCurrentCorrelationId } = require('../../utils/structured-logger');
 const { logToFile } = require('../../utils/logger');
 const { flowSurfaceFor } = require('../messaging/channel-capabilities');
+const { localized } = require('./exam-checker.copy');
 
 // Service imports (to be created)
 // const ExamSessionService = require('./exam-session.service');
@@ -83,7 +84,7 @@ class ExamCheckerOrchestrator {
       const handler = handlers[session.status];
       if (!handler) {
         logToFile('⚠️ Unknown session state', { state: session.status, sessionId: session.id });
-        return { text: 'Something went wrong. Please try again with "check exams".' };
+        return { text: localized('unknownState', 'Something went wrong. Please try again with "check exams".') };
       }
 
       return handler();
@@ -98,7 +99,7 @@ class ExamCheckerOrchestrator {
   static async handleStart(session, message, userId) {
     if (message.type !== 'image') {
       return {
-        text: '📷 Send photos of student exams to get started!\n\nYou can send multiple images at once.',
+        text: localized('sendPhotos', '📷 Send photos of student exams to get started!\n\nYou can send multiple images at once.'),
       };
     }
     // If image, delegate to image collection
@@ -119,14 +120,14 @@ class ExamCheckerOrchestrator {
       logToFile('📷 Image added to exam session', { sessionId: session.id, imageCount });
 
       return {
-        text: `📷 Got ${imageCount} image${imageCount > 1 ? 's' : ''}!`,
+        text: localized('gotImages', `📷 Got ${imageCount} image${imageCount > 1 ? 's' : ''}!`, imageCount),
         interactive: {
           type: 'button',
-          body: { text: `Send more images or tap Process when ready.` },
+          body: { text: localized('sendMoreOrProcess', `Send more images or tap Process when ready.`) },
           action: {
             buttons: [
-              { type: 'reply', reply: { id: 'ech_add_more', title: '📷 Add more' } },
-              { type: 'reply', reply: { id: 'ech_process_now', title: '✅ Process now' } }
+              { type: 'reply', reply: { id: 'ech_add_more', title: localized('addMoreButton', '📷 Add more') } },
+              { type: 'reply', reply: { id: 'ech_process_now', title: localized('processNowButton', '✅ Process now') } }
             ]
           }
         }
@@ -140,19 +141,19 @@ class ExamCheckerOrchestrator {
     }
 
     if (message.buttonId === 'ech_add_more') {
-      return { text: '📷 Send more exam images.' };
+      return { text: localized('sendMoreImages', '📷 Send more exam images.') };
     }
 
     // Default: prompt for more images
     return {
-      text: 'Send more exam images or tap "Process now" when ready.',
+      text: localized('sendMoreOrTapProcess', 'Send more exam images or tap "Process now" when ready.'),
       interactive: {
         type: 'button',
-        body: { text: `You have ${session.original_images?.length || 0} images.` },
+        body: { text: localized('youHaveImages', `You have ${session.original_images?.length || 0} images.`, session.original_images?.length || 0) },
         action: {
           buttons: [
-            { type: 'reply', reply: { id: 'ech_add_more', title: '📷 Add more' } },
-            { type: 'reply', reply: { id: 'ech_process_now', title: '✅ Process now' } }
+            { type: 'reply', reply: { id: 'ech_add_more', title: localized('addMoreButton', '📷 Add more') } },
+            { type: 'reply', reply: { id: 'ech_process_now', title: localized('processNowButton', '✅ Process now') } }
           ]
         }
       }
@@ -205,9 +206,9 @@ class ExamCheckerOrchestrator {
           flow: {
             id: confirmFlowId,
             flowToken: session.id,
-            header: 'Confirm Students',
-            body: `✅ I found ${students.length} student${students.length !== 1 ? 's' : ''} in your exams. Tap below to confirm the names before I grade them.`,
-            buttonText: 'Confirm Students',
+            header: localized('confirmStudentsHeader', 'Confirm Students'),
+            body: localized('confirmStudentsBody', `✅ I found ${students.length} student${students.length !== 1 ? 's' : ''} in your exams. Tap below to confirm the names before I grade them.`, students.length),
+            buttonText: localized('confirmStudentsButton', 'Confirm Students'),
           },
         };
       }
@@ -230,7 +231,7 @@ class ExamCheckerOrchestrator {
     } catch (error) {
       logToFile('❌ OCR processing failed', { sessionId: session.id, error: error.message });
       await ExamSessionService.updateStatus(session.id, SESSION_STATES.ERROR, { error_message: error.message });
-      return { text: '❌ Sorry, I had trouble reading the exam images. Please try again with clearer photos.' };
+      return { text: localized('ocrFailed', '❌ Sorry, I had trouble reading the exam images. Please try again with clearer photos.') };
     }
   }
 
@@ -268,7 +269,7 @@ class ExamCheckerOrchestrator {
       return this.handleQuestionDetection(session, {}, userId);
     }
 
-    return { text: 'Please confirm the student names in the form.' };
+    return { text: localized('confirmInForm', 'Please confirm the student names in the form.') };
   }
 
   /**
@@ -290,7 +291,7 @@ class ExamCheckerOrchestrator {
     // "✏️ Edit Qs" → the list cannot be edited in the chat yet; say how to redo it.
     if (message.buttonId === 'ech_questions_edit') {
       return {
-        text: '✏️ Editing the question list in the chat is not supported yet. Send /cancel, then "check exams" and clearer photos to read the papers again.'
+        text: localized('editQuestionsUnsupported', '✏️ Editing the question list in the chat is not supported yet. Send /cancel, then "check exams" and clearer photos to read the papers again.')
       };
     }
 
@@ -298,7 +299,7 @@ class ExamCheckerOrchestrator {
     const questionSummary = questions.map((q, i) =>
       `Q${i + 1}: ${q.text ? q.text.substring(0, 60) : q.type}`
     ).join('\n');
-    const listText = `📝 I found ${questions.length} question${questions.length !== 1 ? 's' : ''}:\n\n${questionSummary}\n\nIs this correct?`;
+    const listText = localized('questionsFound', `📝 I found ${questions.length} question${questions.length !== 1 ? 's' : ''}:\n\n${questionSummary}\n\nIs this correct?`, questions.length, questionSummary);
 
     return {
       text: listText,
@@ -307,8 +308,8 @@ class ExamCheckerOrchestrator {
         body: { text: listText },
         action: {
           buttons: [
-            { type: 'reply', reply: { id: 'ech_questions_correct', title: '✅ Yes, correct' } },
-            { type: 'reply', reply: { id: 'ech_questions_edit', title: '✏️ Edit Qs' } }
+            { type: 'reply', reply: { id: 'ech_questions_correct', title: localized('questionsCorrectButton', '✅ Yes, correct') } },
+            { type: 'reply', reply: { id: 'ech_questions_edit', title: localized('questionsEditButton', '✏️ Edit Qs') } }
           ]
         }
       }
@@ -366,7 +367,7 @@ class ExamCheckerOrchestrator {
     const scheme = session.marking_scheme || { questions: [], totalMarks: 0 };
     const summary = this._formatSchemeSummary(scheme);
     // In the body: a message with buttons is sent as its body alone.
-    const schemeText = `📋 Marking scheme ready:\n\n${summary}\n\n📊 Total: ${scheme.totalMarks} marks`;
+    const schemeText = localized('schemeReady', `📋 Marking scheme ready:\n\n${summary}\n\n📊 Total: ${scheme.totalMarks} marks`, summary, scheme.totalMarks);
 
     return {
       text: schemeText,
@@ -375,8 +376,8 @@ class ExamCheckerOrchestrator {
         body: { text: schemeText },
         action: {
           buttons: [
-            { type: 'reply', reply: { id: 'ech_start_grading', title: '✅ Start grading' } },
-            { type: 'reply', reply: { id: 'ech_edit_scheme', title: '✏️ Edit scheme' } }
+            { type: 'reply', reply: { id: 'ech_start_grading', title: localized('startGradingButton', '✅ Start grading') } },
+            { type: 'reply', reply: { id: 'ech_edit_scheme', title: localized('editSchemeButton', '✏️ Edit scheme') } }
           ]
         }
       }
@@ -428,7 +429,7 @@ class ExamCheckerOrchestrator {
     } catch (error) {
       logToFile('❌ Grading failed', { sessionId: session.id, error: error.message });
       await ExamSessionService.updateStatus(session.id, SESSION_STATES.ERROR, { error_message: error.message });
-      return { text: '❌ Sorry, grading failed. Please try again.' };
+      return { text: localized('gradingFailed', '❌ Sorry, grading failed. Please try again.') };
     }
   }
 
@@ -448,16 +449,17 @@ class ExamCheckerOrchestrator {
       const portalBase = require('../../config/branding').portalUrl();
       // Omit the portal line entirely when unset — grading still completes;
       // we just don't dangle a placeholder URL at the teacher.
+      const portalUrl = `${portalBase}/portal/exams/${session.id}`;
       const portalLine = portalBase
-        ? `\n\n📱 View details and edit grades:\n${portalBase}/portal/exams/${session.id}`
+        ? localized('portalLine', `\n\n📱 View details and edit grades:\n${portalUrl}`, portalUrl)
         : '';
 
       return {
-        text: `✅ Done! Graded ${studentCount} exam${studentCount !== 1 ? 's' : ''}.${portalLine}`
+        text: localized('done', `✅ Done! Graded ${studentCount} exam${studentCount !== 1 ? 's' : ''}.${portalLine}`, studentCount, portalLine)
       };
     } catch (error) {
       logToFile('❌ Delivery failed', { sessionId: session.id, error: error.message });
-      return { text: '❌ Grading complete but delivery failed. View results in the portal.' };
+      return { text: localized('deliveryFailed', '❌ Grading complete but delivery failed. View results in the portal.') };
     }
   }
 
@@ -480,10 +482,10 @@ class ExamCheckerOrchestrator {
 
     if (question.type === 'mcq') {
       return {
-        text: `${questionNum}: What's the correct answer?`,
+        text: localized('mcqQuestion', `${questionNum}: What's the correct answer?`, questionNum),
         interactive: {
           type: 'button',
-          body: { text: `${question.text || 'Select the correct option:'}\n\nSend /cancel to stop.` },
+          body: { text: `${question.text || localized('mcqSelect', 'Select the correct option:')}\n\n${localized('sendCancel', 'Send /cancel to stop.')}` },
           action: {
             buttons: [
               { type: 'reply', reply: { id: 'ech_ans_A', title: 'A' } },
@@ -498,7 +500,7 @@ class ExamCheckerOrchestrator {
 
     // For short answer, essay, math - ask for text or voice
     return {
-      text: `${questionNum}: ${question.text || 'What is the correct answer?'}\n\n💡 Type your answer or send a 🎤 voice note. Send /cancel to stop.`
+      text: `${questionNum}: ${question.text || localized('openQuestion', 'What is the correct answer?')}\n\n${localized('typeAnswer', '💡 Type your answer or send a 🎤 voice note. Send /cancel to stop.')}`
     };
   }
 
@@ -507,11 +509,11 @@ class ExamCheckerOrchestrator {
    */
   static _formatSchemeSummary(scheme) {
     if (!scheme.questions || scheme.questions.length === 0) {
-      return 'No questions defined yet.';
+      return localized('noQuestions', 'No questions defined yet.');
     }
     // The answer itself, so the teacher can check the key before grading.
     return scheme.questions.map(q =>
-      `${q.id}: ${q.answer ?? '—'} (${q.marks} mark${q.marks !== 1 ? 's' : ''})`
+      localized('schemeLine', `${q.id}: ${q.answer ?? '—'} (${q.marks} mark${q.marks !== 1 ? 's' : ''})`, q.id, q.answer ?? '—', q.marks)
     ).join('\n');
   }
 
@@ -524,7 +526,7 @@ class ExamCheckerOrchestrator {
     const ExamSessionService = require('./exam-session.service');
     await ExamSessionService.updateStatus(sessionId, SESSION_STATES.CANCELLED);
     logToFile('🚫 Exam session cancelled', { sessionId });
-    return { text: 'Exam checking cancelled. Send "check exams" to start again.' };
+    return { text: localized('cancelled', 'Exam checking cancelled. Send "check exams" to start again.') };
   }
 
   /**

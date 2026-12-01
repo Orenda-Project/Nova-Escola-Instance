@@ -22,7 +22,7 @@ const MONTH_WORD = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|
   + '|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
 // A number right after one of these words names a class, not a day: "class 9/10",
 // "grade 5/6" (combined grades are common in multi-grade schools).
-const CLASS_WORD_BEFORE = /(?:class|cls|grade|section|کلاس)\s*[:#-]?\s*$/;
+const CLASS_WORD_BEFORE = /(?:class|cls|grade|section|کلاس|turma|série|serie)\s*[:#-]?\s*$/;
 
 /** The first match of a global regex that does not follow a class word. */
 function firstDateMatch(re, lower) {
@@ -36,6 +36,18 @@ const MONTH_NAMES = [
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
 const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+// Brazilian Portuguese: lower-case, as written in a date ("30 de setembro de 2026").
+const MONTH_NAMES_PT_BR = [
+  'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
+  'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
+];
+const WEEKDAY_NAMES_PT_BR = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+
+/** True on a FORCED_LANGUAGE=pt-BR deployment (lazy: keeps this module dependency-light). */
+function isPtBr() {
+  // eslint-disable-next-line global-require -- lazy, see above
+  return require('../config/supported-languages').getForcedLanguage() === 'pt-BR';
+}
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -121,8 +133,8 @@ function parseRequestedDate(text, now = new Date()) {
   const today = todayString(now);
   let date = null;
 
-  if (/\byesterday\b|\bkal\b/.test(lower)) date = shiftDays(today, -1);
-  else if (/\btoday\b|\baaj\b/.test(lower)) date = today;
+  if (/\byesterday\b|\bkal\b|\bontem\b/.test(lower)) date = shiftDays(today, -1);
+  else if (/\btoday\b|\baaj\b|\bhoje\b/.test(lower)) date = today;
 
   const iso = /\b(\d{4})-(\d{1,2})-(\d{1,2})\b/.exec(lower);
   if (!date && iso) date = `${iso[1]}-${pad(iso[2])}-${pad(iso[3])}`;
@@ -168,8 +180,9 @@ function parseRequestedDate(text, now = new Date()) {
 function formatDisplayDate(dateString) {
   const [y, m, d] = dateString.split('-').map(Number);
   // Built by hand rather than toLocaleDateString: ICU versions disagree on the comma.
-  const weekday = WEEKDAY_NAMES[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
-  return `${weekday} ${d} ${MONTH_NAMES[m - 1]} ${y}`;
+  const weekdayIndex = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  if (isPtBr()) return `${WEEKDAY_NAMES_PT_BR[weekdayIndex]}, ${d} de ${MONTH_NAMES_PT_BR[m - 1]} de ${y}`;
+  return `${WEEKDAY_NAMES[weekdayIndex]} ${d} ${MONTH_NAMES[m - 1]} ${y}`;
 }
 
 /**
@@ -199,4 +212,5 @@ module.exports = {
   shiftDays,
   parseRequestedDate,
   formatDisplayDate,
+  MONTH_NAMES_PT_BR,
 };

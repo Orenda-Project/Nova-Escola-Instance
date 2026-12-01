@@ -11,6 +11,7 @@ const StudentListService = require('../services/student-list.service');
 const AttendanceGeneratorService = require('../services/attendance-generator.service');
 const { logToFile } = require('../utils/logger');
 const AttendanceDates = require('../services/attendance-dates');
+const { localized } = require('../services/attendance-copy');
 
 /**
  * The current academic year ("YYYY-YYYY"); the start month is configurable
@@ -112,23 +113,23 @@ class AttendanceFlowHandler {
    */
   static validateSetupData(data) {
     if (!data.className || data.className.trim() === '') {
-      return { valid: false, error: 'Class name is required' };
+      return { valid: false, error: localized('classNameRequired', 'Class name is required') };
     }
 
     // Validate academic year format (YYYY-YYYY)
     const yearMatch = data.academicYear?.match(/^(\d{4})-(\d{4})$/);
     if (!yearMatch) {
-      return { valid: false, error: 'Invalid academic year format' };
+      return { valid: false, error: localized('invalidAcademicYear', 'Invalid academic year format') };
     }
 
     const startYear = parseInt(yearMatch[1], 10);
     const endYear = parseInt(yearMatch[2], 10);
     if (endYear !== startYear + 1) {
-      return { valid: false, error: 'Academic year must be consecutive years' };
+      return { valid: false, error: localized('academicYearConsecutive', 'Academic year must be consecutive years') };
     }
 
     if (!data.studentList || data.studentList.trim() === '') {
-      return { valid: false, error: 'Student list is required' };
+      return { valid: false, error: localized('studentListRequired', 'Student list is required') };
     }
 
     return { valid: true };
@@ -176,16 +177,18 @@ class AttendanceFlowHandler {
     }
 
     const lines = [
-      `*Attendance Recorded*`,
+      localized('recordedTitle', `*Attendance Recorded*`),
       ``,
-      subject === 'staff' ? `School: ${className}` : `Class: ${className}`,
-      `Total: ${stats.total}`,
-      `Present: ${stats.present}`,
-      `Absent: ${stats.absent}`,
-      `On leave: ${stats.leave || 0}`,
-      `Attendance Rate: ${rate}`,
+      subject === 'staff'
+        ? localized('schoolLine', `School: ${className}`, className)
+        : localized('classLine', `Class: ${className}`, className),
+      localized('totalLine', `Total: ${stats.total}`, stats.total),
+      localized('presentLine', `Present: ${stats.present}`, stats.present),
+      localized('absentLine', `Absent: ${stats.absent}`, stats.absent),
+      localized('leaveLine', `On leave: ${stats.leave || 0}`, stats.leave || 0),
+      localized('rateLineFlow', `Attendance Rate: ${rate}`, rate),
       ``,
-      `Your Excel file is being generated...`
+      localized('excelGenerating', `Your Excel file is being generated...`)
     ];
 
     return lines.join('\n');
@@ -206,7 +209,7 @@ class AttendanceFlowHandler {
       const data = this.parseSetupFlowResponse(responseJson);
 
       if (!data) {
-        return { success: false, error: 'Invalid flow response' };
+        return { success: false, error: localized('invalidFlowResponse', 'Invalid flow response') };
       }
 
       // Validate
@@ -224,7 +227,7 @@ class AttendanceFlowHandler {
       });
 
       if (listError) {
-        return { success: false, error: 'Failed to create class' };
+        return { success: false, error: localized('createClassFailed', 'Failed to create class') };
       }
 
       // Parse and add students
@@ -236,7 +239,7 @@ class AttendanceFlowHandler {
           studentListInput: data.studentList,
           parsedCount: 0
         });
-        return { success: false, error: 'Could not parse any student names. Please enter one student per line (e.g., "Ahmed Khan" or "Zara s/o Abdul")' };
+        return { success: false, error: localized('parseStudentsFailed', 'Could not parse any student names. Please enter one student per line (e.g., "Ahmed Khan" or "Zara s/o Abdul")') };
       }
 
       logToFile('Parsed students', { count: parsedStudents.length, sample: parsedStudents[0] });
@@ -252,7 +255,7 @@ class AttendanceFlowHandler {
           listId: listData.id,
           studentCount: parsedStudents.length
         });
-        return { success: false, error: `Failed to add students: ${studentsError.message}` };
+        return { success: false, error: localized('addStudentsFailed', `Failed to add students: ${studentsError.message}`, studentsError.message) };
       }
 
       logToFile('Attendance setup completed', {
@@ -293,7 +296,7 @@ class AttendanceFlowHandler {
       const data = this.parseMarkingFlowResponse(responseJson);
 
       if (!data) {
-        return { success: false, error: 'Invalid flow response' };
+        return { success: false, error: localized('invalidFlowResponse', 'Invalid flow response') };
       }
 
       // Get everyone on the roster: the school's staff, or the class's students
@@ -302,14 +305,14 @@ class AttendanceFlowHandler {
         const StaffAttendanceService = require('../services/staff-attendance.service');
         const marker = await StaffAttendanceService.loadUser(userId);
         if (!StaffAttendanceService.isHeadTeacher(marker) || !marker.school_id) {
-          return { success: false, error: 'Staff attendance is marked by a head teacher linked to a school.' };
+          return { success: false, error: localized('staffNeedsHead', 'Staff attendance is marked by a head teacher linked to a school.') };
         }
         const staff = await StaffAttendanceService.loadStaffRoster(marker.school_id, userId);
         allStudents = staff.map(s => ({ id: s.id, student_name: StaffAttendanceService.personName(s) }));
       } else {
         const { data: students, error: studentsError } = await StudentListService.getStudentsByList(listId);
         if (studentsError || !students) {
-          return { success: false, error: 'Failed to fetch students' };
+          return { success: false, error: localized('fetchStudentsFailed', 'Failed to fetch students') };
         }
         allStudents = students;
       }

@@ -25,6 +25,7 @@ const redisService = require('./cache/railway-redis.service');
 const StudentListService = require('./student-list.service');
 const StaffAttendanceService = require('./staff-attendance.service');
 const AttendanceDates = require('./attendance-dates');
+const { localized, isPtBr } = require('./attendance-copy');
 const { logToFile } = require('../utils/logger');
 
 // State constants
@@ -51,12 +52,15 @@ const RATE_LIMIT_WINDOW = 300; // 5 minutes
 const RATE_LIMIT_MAX_SESSIONS = 5; // Max 5 sessions per 5 minutes
 
 // Marking method keywords
-const VOICE_KEYWORDS = ['voice', 'آواز', 'awaz', 'bolo', 'بولو', '1', 'roll call'];
-const TAP_KEYWORDS = ['tap', 'type', 'ٹیپ', '2', 'mark', 'select'];
+// pt-BR words ('voz', 'tocar', 'marcar'…) are listed too; none collides with an English reply.
+// "chamada" is deliberately NOT a voice word: it is an attendance trigger, and a
+// trigger mid-session restarts the session (attendance-entry.service.js).
+const VOICE_KEYWORDS = ['voice', 'آواز', 'awaz', 'bolo', 'بولو', '1', 'roll call', 'voz'];
+const TAP_KEYWORDS = ['tap', 'type', 'ٹیپ', '2', 'mark', 'select', 'tocar', 'toque', 'marcar'];
 
 // Session type keywords
-const MORNING_KEYWORDS = ['morning', 'am', 'صبح', 'subah', '1'];
-const AFTERNOON_KEYWORDS = ['afternoon', 'pm', 'دوپہر', 'dopahar', '2'];
+const MORNING_KEYWORDS = ['morning', 'am', 'صبح', 'subah', '1', 'manhã', 'manha'];
+const AFTERNOON_KEYWORDS = ['afternoon', 'pm', 'دوپہر', 'dopahar', '2', 'tarde'];
 
 class AttendanceConversationService {
   /**
@@ -225,7 +229,7 @@ class AttendanceConversationService {
         hasExisting: true,
         sessionState: existingSession,
         action: 'OFFER_RESUME',
-        message: [
+        message: localized('existingSession', [
           `*Existing Session Found*`,
           '',
           `You have an unfinished attendance session (${sessionAgeMinutes} min ago).`,
@@ -235,7 +239,7 @@ class AttendanceConversationService {
           '2. *Start fresh* with a new session',
           '',
           'Reply 1 or 2'
-        ].join('\n')
+        ].join('\n'), sessionAgeMinutes)
       };
     }
 
@@ -254,16 +258,19 @@ class AttendanceConversationService {
     for (let i = 0; i < 7; i++) {
       const date = new Date(today);
       date.setDate(date.getDate() - i);
-      const dayName = date.toLocaleDateString('en-US', { weekday: 'short' });
-      const dateStr = date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
-      const label = i === 0 ? 'Today' : (i === 1 ? 'Yesterday' : `${dayName}, ${dateStr}`);
+      const pt = isPtBr();
+      const dayName = date.toLocaleDateString(pt ? 'pt-BR' : 'en-US', { weekday: 'short' });
+      const dateStr = date.toLocaleDateString(pt ? 'pt-BR' : 'en-GB', { day: '2-digit', month: 'short' });
+      const label = i === 0
+        ? localized('today', 'Today')
+        : (i === 1 ? localized('yesterday', 'Yesterday') : `${dayName}, ${dateStr}`);
       dates.push({ date, label });
     }
 
     const lines = [
-      '*Select Date*',
+      localized('selectDateTitle', '*Select Date*'),
       '',
-      'Which day is this attendance for?',
+      localized('selectDateQuestion', 'Which day is this attendance for?'),
       ''
     ];
 
@@ -272,7 +279,7 @@ class AttendanceConversationService {
     });
 
     lines.push('');
-    lines.push('Reply with a number (1-7)');
+    lines.push(localized('selectDateReply', 'Reply with a number (1-7)'));
 
     return { message: lines.join('\n'), dates };
   }
@@ -281,7 +288,7 @@ class AttendanceConversationService {
    * Generate session type message (- AM/PM)
    */
   static generateSessionTypeMessage() {
-    return [
+    return localized('sessionType', [
       '*Session Type*',
       '',
       'Is this for:',
@@ -290,7 +297,7 @@ class AttendanceConversationService {
       '2. 🌤️ Afternoon attendance',
       '',
       'Reply 1 or 2'
-    ].join('\n');
+    ].join('\n'));
   }
 
   /**
@@ -308,7 +315,7 @@ class AttendanceConversationService {
    */
   static generateClassSelectionMessage(classes) {
     const lines = [
-      '*Which class?*',
+      localized('whichClass', '*Which class?*'),
       ''
     ];
 
@@ -317,7 +324,7 @@ class AttendanceConversationService {
     });
 
     lines.push('');
-    lines.push('Please reply with the number of your class.');
+    lines.push(localized('whichClassReply', 'Please reply with the number of your class.'));
 
     return lines.join('\n');
   }
@@ -328,8 +335,8 @@ class AttendanceConversationService {
   static generateMarkingMethodMessage(classData, { subject = 'class', date = null } = {}) {
     const className = this.formatClassDisplayName(classData);
     const title = subject === 'staff'
-      ? `*Staff attendance — ${className}*`
-      : `*Attendance for ${className}*`;
+      ? localized('markingTitleStaff', `*Staff attendance — ${className}*`, className)
+      : localized('markingTitleClass', `*Attendance for ${className}*`, className);
     const who = subject === 'staff' ? 'staff' : 'students';
 
     return [
@@ -337,13 +344,13 @@ class AttendanceConversationService {
       // Always the day being marked, today included: a teacher who meant another day sees it before marking.
       `📅 ${AttendanceDates.formatDisplayDate(date || AttendanceDates.todayString())}`,
       '',
-      'How would you like to mark attendance?',
+      localized('markingQuestion', 'How would you like to mark attendance?'),
       '',
-      '1. Voice Roll Call - Read out names',
-      `2. Tap to Mark - Select absent ${who} and anyone on leave`,
-      '3. Everyone present',
+      localized('markingVoice', '1. Voice Roll Call - Read out names'),
+      localized('markingTap', `2. Tap to Mark - Select absent ${who} and anyone on leave`),
+      localized('markingEveryone', '3. Everyone present'),
       '',
-      'Reply 1, 2 or 3'
+      localized('markingReply', 'Reply 1, 2 or 3')
     ].join('\n');
   }
 
@@ -372,9 +379,10 @@ class AttendanceConversationService {
   /** "Grade 5 - A has no students yet…" or the staff equivalent. */
   static emptyRosterMessage(sessionState) {
     if (sessionState.subject === 'staff') {
-      return 'There is nobody on your staff list yet. Your administrator can link your colleagues to your school.';
+      return localized('emptyRosterStaff', 'There is nobody on your staff list yet. Your administrator can link your colleagues to your school.');
     }
-    return `${this.formatClassDisplayName(sessionState.selectedClass)} has no students yet. Say "add class" to add students before marking attendance.`;
+    const name = this.formatClassDisplayName(sessionState.selectedClass);
+    return localized('emptyRosterClass', `${name} has no students yet. Say "add class" to add students before marking attendance.`, name);
   }
 
   /**
@@ -386,9 +394,9 @@ class AttendanceConversationService {
     if (!user.school_id) {
       return {
         action: 'ERROR',
-        message: 'Your account is set up as a head teacher but is not linked to a school yet, '
+        message: localized('headNoSchool', 'Your account is set up as a head teacher but is not linked to a school yet, '
           + 'so there is no staff list to mark. Your administrator can link it. '
-          + 'To mark a class you teach, say "class attendance".'
+          + 'To mark a class you teach, say "class attendance".')
       };
     }
 
@@ -400,12 +408,12 @@ class AttendanceConversationService {
     if (!staff.length) {
       return {
         action: 'ERROR',
-        message: 'There is no staff linked to your school yet, so there is nobody to mark. '
-          + 'Your administrator can link your colleagues to the school.'
+        message: localized('noStaff', 'There is no staff linked to your school yet, so there is nobody to mark. '
+          + 'Your administrator can link your colleagues to the school.')
       };
     }
 
-    const selectedClass = { id: user.school_id, class_name: school?.name || 'Your school', section: null };
+    const selectedClass = { id: user.school_id, class_name: school?.name || localized('yourSchool', 'Your school'), section: null };
     const sessionState = {
       ...baseSessionData,
       state: STATES.AWAITING_MARKING_METHOD,
@@ -441,13 +449,13 @@ class AttendanceConversationService {
       if (!rateLimitCheck.allowed) {
         return {
           action: 'RATE_LIMITED',
-          message: [
+          message: localized('rateLimited', [
             '*Too Many Requests*',
             '',
             `Please wait ${rateLimitCheck.remainingTime} seconds before starting a new attendance session.`,
             '',
             'This helps us maintain service quality.'
-          ].join('\n')
+          ].join('\n'), rateLimitCheck.remainingTime)
         };
       }
 
@@ -486,7 +494,7 @@ class AttendanceConversationService {
         logToFile('Error fetching student lists', { userId, error });
         return {
           action: 'ERROR',
-          message: 'Sorry, there was an error loading your classes. Please try again.'
+          message: localized('loadClassesError', 'Sorry, there was an error loading your classes. Please try again.')
         };
       }
 
@@ -494,7 +502,7 @@ class AttendanceConversationService {
       if (!classList || classList.length === 0) {
         return {
           action: 'SEND_SETUP_FLOW',
-          message: "You haven't set up any classes yet. Let me help you get started!"
+          message: localized('noClasses', "You haven't set up any classes yet. Let me help you get started!")
         };
       }
 
@@ -534,7 +542,7 @@ class AttendanceConversationService {
       logToFile('Error starting attendance session', { userId, error: error.message });
       return {
         action: 'ERROR',
-        message: 'Sorry, something went wrong. Please try again.'
+        message: localized('genericError', 'Sorry, something went wrong. Please try again.')
       };
     }
   }
@@ -548,7 +556,7 @@ class AttendanceConversationService {
       const normalizedResponse = response.trim().toLowerCase();
 
       // Continue existing session
-      if (['1', 'continue', 'resume', 'جاری'].some(kw => normalizedResponse.includes(kw))) {
+      if (['1', 'continue', 'resume', 'جاری', 'continuar'].some(kw => normalizedResponse.includes(kw))) {
         const sessionState = await this.getSessionState(userId);
         if (sessionState) {
           // Return appropriate action based on current state
@@ -568,7 +576,7 @@ class AttendanceConversationService {
             case STATES.AWAITING_VOICE_INPUT:
               return {
                 action: 'AWAIT_VOICE_INPUT',
-                message: 'Please send your voice roll call message.'
+                message: localized('sendVoiceRollCall', 'Please send your voice roll call message.')
               };
             case STATES.AWAITING_VERIFICATION:
               return {
@@ -597,7 +605,7 @@ class AttendanceConversationService {
       logToFile('Error handling recovery response', { userId, error: error.message });
       return {
         action: 'ERROR',
-        message: 'Sorry, something went wrong. Please try again.'
+        message: localized('genericError', 'Sorry, something went wrong. Please try again.')
       };
     }
   }
@@ -612,7 +620,7 @@ class AttendanceConversationService {
       if (!sessionState || sessionState.state !== STATES.AWAITING_DATE_SELECTION) {
         return {
           action: 'INVALID_STATE',
-          message: 'No date selection expected. Say "attendance" to start.'
+          message: localized('noDateExpected', 'No date selection expected. Say "attendance" to start.')
         };
       }
 
@@ -620,7 +628,7 @@ class AttendanceConversationService {
       if (isNaN(selection) || selection < 1 || selection > 7) {
         return {
           action: 'INVALID_SELECTION',
-          message: 'Please reply with a number between 1 and 7.'
+          message: localized('pickOneToSeven', 'Please reply with a number between 1 and 7.')
         };
       }
 
@@ -663,7 +671,7 @@ class AttendanceConversationService {
       logToFile('Error handling date selection', { userId, error: error.message });
       return {
         action: 'ERROR',
-        message: 'Sorry, something went wrong. Please try again.'
+        message: localized('genericError', 'Sorry, something went wrong. Please try again.')
       };
     }
   }
@@ -678,7 +686,7 @@ class AttendanceConversationService {
       if (!sessionState || sessionState.state !== STATES.AWAITING_SESSION_TYPE) {
         return {
           action: 'INVALID_STATE',
-          message: 'No session type selection expected.'
+          message: localized('noSessionTypeExpected', 'No session type selection expected.')
         };
       }
 
@@ -694,7 +702,7 @@ class AttendanceConversationService {
       if (!sessionType) {
         return {
           action: 'INVALID_SELECTION',
-          message: 'Please reply 1 for Morning or 2 for Afternoon.'
+          message: localized('morningOrAfternoon', 'Please reply 1 for Morning or 2 for Afternoon.')
         };
       }
 
@@ -715,7 +723,7 @@ class AttendanceConversationService {
       logToFile('Error handling session type selection', { userId, error: error.message });
       return {
         action: 'ERROR',
-        message: 'Sorry, something went wrong. Please try again.'
+        message: localized('genericError', 'Sorry, something went wrong. Please try again.')
       };
     }
   }
@@ -730,7 +738,7 @@ class AttendanceConversationService {
       if (!sessionState || sessionState.state !== STATES.AWAITING_CLASS_SELECTION) {
         return {
           action: 'INVALID_STATE',
-          message: 'No class selection expected. Say "attendance" to start.'
+          message: localized('noClassExpected', 'No class selection expected. Say "attendance" to start.')
         };
       }
 
@@ -756,7 +764,7 @@ class AttendanceConversationService {
       if (!selectedClass) {
         return {
           action: 'INVALID_SELECTION',
-          message: `Please reply with a valid number (1-${classList.length}) or class name.`
+          message: localized('invalidClass', `Please reply with a valid number (1-${classList.length}) or class name.`, classList.length)
         };
       }
 
@@ -778,7 +786,7 @@ class AttendanceConversationService {
       logToFile('Error handling class selection', { userId, error: error.message });
       return {
         action: 'ERROR',
-        message: 'Sorry, something went wrong. Please try again.'
+        message: localized('genericError', 'Sorry, something went wrong. Please try again.')
       };
     }
   }
@@ -793,7 +801,7 @@ class AttendanceConversationService {
       if (!sessionState || sessionState.state !== STATES.AWAITING_MARKING_METHOD) {
         return {
           action: 'INVALID_STATE',
-          message: 'No marking method expected. Say "attendance" to start.'
+          message: localized('noMethodExpected', 'No marking method expected. Say "attendance" to start.')
         };
       }
 
@@ -815,7 +823,7 @@ class AttendanceConversationService {
 
         return {
           action: 'AWAIT_VOICE_INPUT',
-          message: [
+          message: localized('voiceRollCall', [
             '*Voice Roll Call*',
             '',
             'Please send a voice message reading your attendance.',
@@ -824,7 +832,7 @@ class AttendanceConversationService {
             '"Zara hazir, Ahmed hazir, Fatima ghair hazir..."',
             '',
             'I\'ll recognize names and their status.'
-          ].join('\n')
+          ].join('\n'))
         };
       }
 
@@ -835,7 +843,7 @@ class AttendanceConversationService {
         if (error || !students) {
           return {
             action: 'ERROR',
-            message: 'Sorry, could not load students. Please try again.'
+            message: localized('couldNotLoadStudents', 'Sorry, could not load students. Please try again.')
           };
         }
 
@@ -863,20 +871,20 @@ class AttendanceConversationService {
           action: 'SEND_MARKING_FLOW',
           students,
           selectedClass: sessionState.selectedClass,
-          message: 'Please mark attendance.'
+          message: localized('pleaseMark', 'Please mark attendance.')
         };
       }
 
       // Couldn't determine selection
       return {
         action: 'INVALID_SELECTION',
-        message: 'Please reply with 1 for Voice Roll Call, 2 for Tap to Mark, or 3 if everyone is present.'
+        message: localized('invalidMethod', 'Please reply with 1 for Voice Roll Call, 2 for Tap to Mark, or 3 if everyone is present.')
       };
     } catch (error) {
       logToFile('Error handling marking method selection', { userId, error: error.message });
       return {
         action: 'ERROR',
-        message: 'Sorry, something went wrong. Please try again.'
+        message: localized('genericError', 'Sorry, something went wrong. Please try again.')
       };
     }
   }
@@ -891,7 +899,7 @@ class AttendanceConversationService {
       if (!sessionState || sessionState.state !== STATES.AWAITING_MARKING_METHOD) {
         return {
           action: 'INVALID_STATE',
-          message: 'This option is not available right now.'
+          message: localized('optionUnavailable', 'This option is not available right now.')
         };
       }
 
@@ -901,7 +909,7 @@ class AttendanceConversationService {
       if (error || !students) {
         return {
           action: 'ERROR',
-          message: 'Sorry, could not load students. Please try again.'
+          message: localized('couldNotLoadStudents', 'Sorry, could not load students. Please try again.')
         };
       }
 
@@ -937,13 +945,13 @@ class AttendanceConversationService {
         action: 'GENERATE_ATTENDANCE',
         records,
         selectedClass: sessionState.selectedClass,
-        message: 'Great! Marking everyone present and generating your attendance file...'
+        message: localized('everyonePresent', 'Great! Marking everyone present and generating your attendance file...')
       };
     } catch (error) {
       logToFile('Error handling everyone present', { userId, error: error.message });
       return {
         action: 'ERROR',
-        message: 'Sorry, something went wrong. Please try again.'
+        message: localized('genericError', 'Sorry, something went wrong. Please try again.')
       };
     }
   }
@@ -963,7 +971,7 @@ class AttendanceConversationService {
       if (!sessionState || sessionState.state !== STATES.AWAITING_VOICE_INPUT) {
         return {
           action: 'INVALID_STATE',
-          message: 'No voice input expected. Say "attendance" to start.'
+          message: localized('noVoiceExpected', 'No voice input expected. Say "attendance" to start.')
         };
       }
 
@@ -978,7 +986,7 @@ class AttendanceConversationService {
       if (studentError || !students || students.length === 0) {
         return {
           action: 'ERROR',
-          message: 'Sorry, could not load student list. Please try again.'
+          message: localized('couldNotLoadList', 'Sorry, could not load student list. Please try again.')
         };
       }
 
@@ -995,13 +1003,13 @@ class AttendanceConversationService {
         logToFile('⚠️ Voice attendance processing failed', { error: result.error });
         return {
           action: 'ERROR',
-          message: [
+          message: localized('voiceTrouble', [
             'Sorry, I had trouble processing your voice message.',
             '',
             `Error: ${result.error}`,
             '',
             'Please try again or use "2" for Tap to Mark.'
-          ].join('\n')
+          ].join('\n'), result.error)
         };
       }
 
@@ -1048,7 +1056,7 @@ class AttendanceConversationService {
       logToFile('❌ Error handling voice input', { userId, error: error.message, stack: error.stack });
       return {
         action: 'ERROR',
-        message: 'Sorry, something went wrong processing your voice message. Please try again.'
+        message: localized('voiceProcessingError', 'Sorry, something went wrong processing your voice message. Please try again.')
       };
     }
   }
@@ -1069,41 +1077,43 @@ class AttendanceConversationService {
     const leaveCount = summary.leave ?? leaveStudents.length;
 
     const lines = [
-      isStaff ? `*Staff attendance — ${className}*` : `*Attendance for ${className}*`,
+      isStaff
+        ? localized('markingTitleStaff', `*Staff attendance — ${className}*`, className)
+        : localized('markingTitleClass', `*Attendance for ${className}*`, className),
       '',
-      `📊 *Summary:*`,
-      `✅ Present: ${summary.present}`,
-      `❌ Absent: ${summary.absent}`,
-      `🟡 On leave: ${leaveCount}`,
-      `📈 Attendance: ${rate.toFixed(0)}%`,
+      localized('summaryTitle', `📊 *Summary:*`),
+      localized('presentCount', `✅ Present: ${summary.present}`, summary.present),
+      localized('absentCount', `❌ Absent: ${summary.absent}`, summary.absent),
+      localized('leaveCount', `🟡 On leave: ${leaveCount}`, leaveCount),
+      localized('rateLine', `📈 Attendance: ${rate.toFixed(0)}%`, rate.toFixed(0)),
       ''
     ];
 
     // Show who is away (more important to verify)
     if (absentStudents.length > 0) {
-      lines.push('*Absent:*');
+      lines.push(localized('absentHeading', '*Absent:*'));
       absentStudents.forEach((r, i) => {
         lines.push(`${i + 1}. ${r.studentName}`);
       });
       lines.push('');
     }
     if (leaveStudents.length > 0) {
-      lines.push('*On leave:*');
+      lines.push(localized('leaveHeading', '*On leave:*'));
       leaveStudents.forEach((r, i) => {
         lines.push(`${i + 1}. ${r.studentName}`);
       });
       lines.push('');
     }
     if (!absentStudents.length && !leaveStudents.length) {
-      lines.push('*Nobody marked absent* ✅');
+      lines.push(localized('nobodyAbsent', '*Nobody marked absent* ✅'));
       lines.push('');
     }
 
     // Add confirmation options
-    lines.push('Is this correct?');
-    lines.push('Reply *"yes"* to confirm and generate Excel');
-    lines.push('Reply *"edit"* to make changes');
-    lines.push('Reply *"cancel"* to start over');
+    lines.push(localized('isThisCorrect', 'Is this correct?'));
+    lines.push(localized('replyYes', 'Reply *"yes"* to confirm and generate Excel'));
+    lines.push(localized('replyEdit', 'Reply *"edit"* to make changes'));
+    lines.push(localized('replyCancel', 'Reply *"cancel"* to start over'));
 
     return lines.join('\n');
   }
@@ -1118,14 +1128,16 @@ class AttendanceConversationService {
       if (!sessionState || sessionState.state !== STATES.AWAITING_VERIFICATION) {
         return {
           action: 'INVALID_STATE',
-          message: 'No verification pending. Say "attendance" to start.'
+          message: localized('noVerification', 'No verification pending. Say "attendance" to start.')
         };
       }
 
       const normalizedResponse = response.trim().toLowerCase();
 
       // Check for confirmation
-      if (['yes', 'confirm', 'correct', 'ok', 'ہاں', 'جی', 'ٹھیک'].some(kw => normalizedResponse.includes(kw))) {
+      // "sim" as a whole word only: a substring test would also fire inside "assim".
+      if (['yes', 'confirm', 'correct', 'ok', 'ہاں', 'جی', 'ٹھیک'].some(kw => normalizedResponse.includes(kw))
+        || /(^|\s)sim(\s|[.!,]|$)/.test(normalizedResponse)) {
         // Update state to processing with timestamp
         await this.saveSessionState(userId, {
           ...sessionState,
@@ -1137,12 +1149,12 @@ class AttendanceConversationService {
           action: 'GENERATE_ATTENDANCE',
           records: sessionState.records,
           selectedClass: sessionState.selectedClass,
-          message: 'Great! Generating your attendance Excel file...'
+          message: localized('generatingExcel', 'Great! Generating your attendance Excel file...')
         };
       }
 
       // Check for edit
-      if (['edit', 'change', 'fix', 'modify', 'ایڈٹ', 'تبدیلی'].some(kw => normalizedResponse.includes(kw))) {
+      if (['edit', 'change', 'fix', 'modify', 'ایڈٹ', 'تبدیلی', 'alterar', 'corrigir', 'mudar'].some(kw => normalizedResponse.includes(kw))) {
         // Send the marking flow with current records pre-filled
         return {
           action: 'SEND_MARKING_FLOW',
@@ -1150,26 +1162,26 @@ class AttendanceConversationService {
           selectedClass: sessionState.selectedClass,
           prefilledAbsent: sessionState.records.filter(r => r.status === 'absent').map(r => r.studentId),
           prefilledLeave: sessionState.records.filter(r => r.status === 'leave').map(r => r.studentId),
-          message: 'Please mark attendance.'
+          message: localized('pleaseMark', 'Please mark attendance.')
         };
       }
 
       // Check for cancel
-      if (['cancel', 'no', 'stop', 'منسوخ', 'نہیں'].some(kw => normalizedResponse.includes(kw))) {
+      if (['cancel', 'no', 'stop', 'منسوخ', 'نہیں', 'não', 'nao', 'parar'].some(kw => normalizedResponse.includes(kw))) {
         return await this.cancelSession(userId);
       }
 
       // Unknown response
       return {
         action: 'INVALID_SELECTION',
-        message: 'Please reply "yes" to confirm, "edit" to make changes, or "cancel" to start over.'
+        message: localized('invalidVerification', 'Please reply "yes" to confirm, "edit" to make changes, or "cancel" to start over.')
       };
 
     } catch (error) {
       logToFile('Error handling verification response', { userId, error: error.message });
       return {
         action: 'ERROR',
-        message: 'Sorry, something went wrong. Please try again.'
+        message: localized('genericError', 'Sorry, something went wrong. Please try again.')
       };
     }
   }
@@ -1181,7 +1193,7 @@ class AttendanceConversationService {
     await this.clearSessionState(userId);
     return {
       action: 'SESSION_CANCELLED',
-      message: 'Attendance session cancelled. Say "attendance" to start again.'
+      message: localized('sessionCancelled', 'Attendance session cancelled. Say "attendance" to start again.')
     };
   }
 
@@ -1213,7 +1225,7 @@ class AttendanceConversationService {
     await this.clearSessionState(userId);
     return {
       action: 'SESSION_COMPLETED',
-      message: 'Attendance recorded successfully!'
+      message: localized('sessionCompleted', 'Attendance recorded successfully!')
     };
   }
 }

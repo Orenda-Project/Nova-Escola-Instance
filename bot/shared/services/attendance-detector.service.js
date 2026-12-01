@@ -28,7 +28,21 @@ const ATTENDANCE_KEYWORDS = {
     'hazri',
     'haazri',
     'haziri',
-    'hajri'
+    'hajri',
+
+    // Brazilian Portuguese: explicit phrases, matched anywhere. "fazer a
+    // chamada" is how a Brazilian teacher says "take attendance". The bare
+    // words "presença" (an everyday word: "a presença dos pais") and "chamada"
+    // (also "a call") only count as the whole message or its first word —
+    // see STANDALONE_TRIGGERS.
+    'registrar presença',
+    'registrar presenca',
+    'lista de presença',
+    'lista de presenca',
+    'marcar presença',
+    'marcar presenca',
+    'fazer a chamada',
+    'fazer chamada'
   ],
   medium: [
     // English
@@ -45,6 +59,19 @@ const ATTENDANCE_KEYWORDS = {
     'student ki list'
   ]
 };
+
+/**
+ * Words that are attendance triggers only when they open the message: "chamada"
+ * or "presença ontem" is attendance, but "uma chamada de vídeo" or "a presença
+ * dos pais na escola" is not.
+ */
+const STANDALONE_TRIGGERS = ['chamada', 'presença', 'presenca'];
+
+/** True when `lowerMessage` is `word`, or starts with it followed by a space. */
+function opensWith(lowerMessage, word) {
+  const trimmed = lowerMessage.trim();
+  return trimmed === word || trimmed.startsWith(`${word} `);
+}
 
 /**
  * Keywords for adding a new class
@@ -78,7 +105,15 @@ const ADD_CLASS_KEYWORDS = [
   'nayi class',
   'nai class',
   'class add',
-  'ek aur class'
+  'ek aur class',
+
+  // Brazilian Portuguese
+  'nova turma',
+  'criar turma',
+  'adicionar turma',
+  'cadastrar turma',
+  'configurar turma',
+  'outra turma'
 ];
 
 /**
@@ -116,6 +151,13 @@ class AttendanceDetectorService {
           confidence: 'high',
           keyword: keyword
         };
+      }
+    }
+
+    for (const word of STANDALONE_TRIGGERS) {
+      if (opensWith(lowerMessage, word)) {
+        logToFile('🎯 Attendance keyword detected (high)', { keyword: word, message: message.substring(0, 100) });
+        return { detected: true, confidence: 'high', keyword: word };
       }
     }
 
