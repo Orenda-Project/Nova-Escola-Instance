@@ -16,6 +16,9 @@
  *   Indian languages are conversation-only at launch (see the India language
  *   expansion plan).
  *
+ * Single-language deployments: FORCED_LANGUAGE=<code> pins every user, reply,
+ * detection and STT hint to that one code (see getForcedLanguage below).
+ *
  * Tamil disambiguation: `ta-LK` is Sri Lankan Tamil (pre-existing); `ta-IN`
  * is Indian Tamil. Both normalize to Soniox `ta` via `.split('-')[0]`.
  */
@@ -45,10 +48,62 @@ const LANGUAGES = {
   ar: { native: 'العربية', english: 'Arabic' },
   es: { native: 'Español', english: 'Spanish' },
   fr: { native: 'Français', english: 'French' },
+
+  // Brazil (conversation only). `pt-BR` is exactly 5 chars, so it also fits the
+  // VARCHAR(5) reading-assessment language columns; generic `pt` codes
+  // normalise to it.
+  'pt-BR': { native: 'Português (Brasil)', english: 'Portuguese (Brazil)' },
 };
 
 const SUPPORTED_LANGUAGES = Object.keys(LANGUAGES);
 const DEFAULT_LANGUAGE = 'en';
+
+/**
+ * The one language a single-language deployment runs in, from FORCED_LANGUAGE
+ * (e.g. `pt-BR`). Read at call time so tests and the operator console can change
+ * it without a restart. Matching is case-insensitive and resolves to the
+ * canonical registry code; anything not in the registry is ignored (null), so a
+ * typo can never half-apply a language the platform has no strings for.
+ *
+ * @param {Object<string, string|undefined>} [env=process.env]
+ * @returns {string|null} canonical code, or null when not forced
+ */
+function getForcedLanguage(env = process.env) {
+  const raw = typeof env?.FORCED_LANGUAGE === 'string' ? env.FORCED_LANGUAGE.trim() : '';
+  if (!raw) return null;
+  const wanted = raw.toLowerCase();
+  return SUPPORTED_LANGUAGES.find((code) => code.toLowerCase() === wanted) || null;
+}
+
+/**
+ * Columns a users row must carry under FORCED_LANGUAGE: the forced language,
+ * locked so no auto-detection path can move it. Empty when not forced, so it is
+ * safe to spread into any insert/update.
+ *
+ * @param {Object<string, string|undefined>} [env=process.env]
+ * @returns {{preferred_language?: string, language_locked?: boolean}}
+ */
+function forcedUserFields(env = process.env) {
+  const forced = getForcedLanguage(env);
+  return forced ? { preferred_language: forced, language_locked: true } : {};
+}
+
+// What /language says on a single-language deployment, in that language.
+const FORCED_LANGUAGE_NOTICES = {
+  'pt-BR': '🌐 Neste serviço, eu converso sempre em português. Pode me mandar sua mensagem!',
+};
+
+/**
+ * The reply to a language-change request when the language is forced.
+ * Falls back to English naming the language when no translation exists.
+ *
+ * @param {string} code the forced language code
+ * @returns {string}
+ */
+function forcedLanguageNotice(code) {
+  return FORCED_LANGUAGE_NOTICES[code]
+    || `🌐 On this service I always reply in ${getLabel(code)}.`;
+}
 
 // Codes whose scripts are right-to-left (Perso-Arabic). Indian (Brahmic)
 // scripts are LTR, so they are intentionally excluded.
@@ -115,4 +170,7 @@ module.exports = {
   getEnglishName,
   toDropdown,
   isRTL,
+  getForcedLanguage,
+  forcedUserFields,
+  forcedLanguageNotice,
 };

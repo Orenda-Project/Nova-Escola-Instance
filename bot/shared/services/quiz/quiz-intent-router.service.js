@@ -33,26 +33,34 @@ const PENDING_RESUME_KEY = (userId) => `pending_quiz_resume:${userId}`;
 const RESUME_TTL_SEC = 30 * 60;
 const PENDING_INTENT_TTL_SEC = 30 * 60;
 
+// Every entry is a function of the topic (static lines ignore it), keyed by
+// language; a language without an entry falls back to English. Entries with
+// no 'ur' are English-only for Urdu by design (unchanged legacy copy).
 const COPY = {
   no_class: {
     en: (topic) => `First, let's set up your class. Once it's ready, I'll come back to your quiz on "${topic}".`,
-    ur: (topic) => `پہلے اپنی کلاس بنائیں۔ تیار ہوتے ہی میں آپ کا "${topic}" کا کوئز بھیج دوں گی۔`
+    ur: (topic) => `پہلے اپنی کلاس بنائیں۔ تیار ہوتے ہی میں آپ کا "${topic}" کا کوئز بھیج دوں گی۔`,
+    'pt-BR': (topic) => `Primeiro, vamos configurar a sua turma. Quando ela estiver pronta, eu volto ao seu quiz sobre "${topic}".`
   },
   no_students: {
     en: (topic) => `Your class is set up — but it has no students yet. Add at least one student with their parent's WhatsApp number, and I'll come back to your quiz on "${topic}".`,
-    ur: (topic) => `آپ کی کلاس تیار ہے لیکن ابھی کوئی طالب علم نہیں۔ کم از کم ایک طالب علم اور والدین کا واٹس ایپ نمبر شامل کریں، پھر میں "${topic}" کا کوئز بھیجوں گی۔`
+    ur: (topic) => `آپ کی کلاس تیار ہے لیکن ابھی کوئی طالب علم نہیں۔ کم از کم ایک طالب علم اور والدین کا واٹس ایپ نمبر شامل کریں، پھر میں "${topic}" کا کوئز بھیجوں گی۔`,
+    'pt-BR': (topic) => `Sua turma está configurada, mas ainda não tem estudantes. Adicione pelo menos um estudante com o WhatsApp da família, e eu volto ao seu quiz sobre "${topic}".`
   },
   no_phones: {
     en: (topic) => `Your students don't have parent WhatsApp numbers yet. Add at least one parent phone so I can send the quiz on "${topic}".`,
-    ur: (topic) => `آپ کے طالب علموں کے والدین کے واٹس ایپ نمبر نہیں ہیں۔ کم از کم ایک نمبر شامل کریں تاکہ میں "${topic}" کا کوئز بھیج سکوں۔`
+    ur: (topic) => `آپ کے طالب علموں کے والدین کے واٹس ایپ نمبر نہیں ہیں۔ کم از کم ایک نمبر شامل کریں تاکہ میں "${topic}" کا کوئز بھیج سکوں۔`,
+    'pt-BR': (topic) => `Seus estudantes ainda não têm o WhatsApp da família cadastrado. Adicione pelo menos um número para eu poder enviar o quiz sobre "${topic}".`
   },
   resumed: {
     en: (topic) => `Class is set up — let's send your quiz on "${topic}" now!`,
-    ur: (topic) => `کلاس تیار ہے — اب چلیں "${topic}" کا کوئز بھیجتے ہیں!`
+    ur: (topic) => `کلاس تیار ہے — اب چلیں "${topic}" کا کوئز بھیجتے ہیں!`,
+    'pt-BR': (topic) => `Turma configurada — vamos enviar agora o seu quiz sobre "${topic}"!`
   },
   show_in_chat_intro: {
     en: (topic) => `Generating a 5-question preview quiz on "${topic}"…`,
-    ur: (topic) => `"${topic}" پر 5 سوالات کا پیش نظری کوئز تیار کر رہی ہوں…`
+    ur: (topic) => `"${topic}" پر 5 سوالات کا پیش نظری کوئز تیار کر رہی ہوں…`,
+    'pt-BR': (topic) => `Gerando uma prévia de quiz com 5 perguntas sobre "${topic}"…`
   },
   confirm: {
     en: (topic) => (topic
@@ -60,12 +68,102 @@ const COPY = {
       : 'Want a quiz? I can send it to your class, or show a preview here in chat.'),
     ur: (topic) => (topic
       ? `کیا آپ "${topic}" پر کوئز چاہتے ہیں؟ میں اسے آپ کی کلاس کو بھیج سکتی ہوں، یا یہاں چیٹ میں ایک جھلک دکھا سکتی ہوں۔`
-      : 'کیا آپ کوئز چاہتے ہیں؟ میں اسے آپ کی کلاس کو بھیج سکتی ہوں، یا یہاں چیٹ میں ایک جھلک دکھا سکتی ہوں۔')
+      : 'کیا آپ کوئز چاہتے ہیں؟ میں اسے آپ کی کلاس کو بھیج سکتی ہوں، یا یہاں چیٹ میں ایک جھلک دکھا سکتی ہوں۔'),
+    'pt-BR': (topic) => (topic
+      ? `Quer um quiz sobre "${topic}"? Posso enviar para a sua turma ou mostrar uma prévia aqui na conversa.`
+      : 'Quer um quiz? Posso enviar para a sua turma ou mostrar uma prévia aqui na conversa.')
+  },
+  preview_failed: {
+    en: () => "Sorry, the preview quiz failed to generate. Try again or type /quiz.",
+    ur: () => 'معذرت، کوئز بنانے میں مسئلہ ہوا۔ دوبارہ کوشش کریں یا /quiz لکھیں۔',
+    'pt-BR': () => 'Desculpe, não foi possível gerar a prévia do quiz. Tente de novo ou envie /quiz.'
+  },
+  no_questions: {
+    en: () => "Sorry, no questions were generated.",
+    ur: () => 'معذرت، کوئی سوال نہیں بنا۔',
+    'pt-BR': () => 'Desculpe, nenhuma pergunta foi gerada.'
+  },
+  preview_heading: {
+    en: (topic) => `📝 *Preview quiz: "${topic}"*`,
+    ur: (topic) => `📝 *"${topic}" — پیش نظری کوئز*`,
+    'pt-BR': (topic) => `📝 *Prévia do quiz: "${topic}"*`
+  },
+  correct_label: {
+    en: () => 'Correct',
+    ur: () => 'درست جواب',
+    'pt-BR': () => 'Resposta correta'
+  },
+  send_preview_prompt: {
+    en: () => 'Want to send this quiz to a class?',
+    ur: () => 'یہ کوئز کلاس کو بھیجنا چاہیں؟',
+    'pt-BR': () => 'Quer enviar este quiz para uma turma?'
+  },
+  btn_send_to_class: {
+    en: () => 'Send to class',
+    ur: () => 'کلاس کو بھیجیں',
+    'pt-BR': () => 'Enviar para a turma'
+  },
+  btn_show_in_chat: {
+    en: () => 'Show in chat',
+    ur: () => 'چیٹ میں دکھائیں',
+    'pt-BR': () => 'Mostrar na conversa'
+  },
+  // ── English-only legacy copy (Urdu also gets English), plus pt-BR ──
+  quiz_flow_unconfigured: {
+    en: () => `Sorry, the quiz feature isn't fully configured here. Please try /quiz manually.`,
+    'pt-BR': () => 'Desculpe, o recurso de quiz não está totalmente configurado aqui. Tente enviar /quiz.'
+  },
+  quiz_flow_body: {
+    en: (topic) => (topic ? `Quiz on "${topic}" — pick the class to send it to.` : 'Manage your quizzes.'),
+    'pt-BR': (topic) => (topic ? `Quiz sobre "${topic}" — escolha a turma que vai receber.` : 'Gerencie os seus quizzes.')
+  },
+  quiz_flow_button: {
+    en: () => 'Open quiz menu',
+    'pt-BR': () => 'Abrir menu de quiz'
+  },
+  add_class_header: {
+    en: () => '📋 Add New Class',
+    'pt-BR': () => '📋 Nova turma'
+  },
+  add_class_body: {
+    en: () => "Let's set up your class so we can send the quiz to parents.",
+    'pt-BR': () => 'Vamos configurar a sua turma para podermos enviar o quiz às famílias.'
+  },
+  add_class_button: {
+    en: () => 'Add Class',
+    'pt-BR': () => 'Adicionar turma'
+  },
+  add_class_unavailable: {
+    en: () => "Sorry, class setup isn't available right now.",
+    'pt-BR': () => 'Desculpe, a configuração de turma não está disponível agora.'
+  },
+  edit_class_unavailable: {
+    en: () => "Sorry, class editing isn't available right now.",
+    'pt-BR': () => 'Desculpe, a edição de turma não está disponível agora.'
+  },
+  edit_class_header: {
+    en: () => '📋 Edit Class',
+    'pt-BR': () => '📋 Editar turma'
+  },
+  edit_class_body: {
+    en: (display) => `Edit roster for ${display}`,
+    'pt-BR': (display) => `Editar a lista de estudantes de ${display}`
+  },
+  edit_class_button: {
+    en: () => 'Edit Class',
+    'pt-BR': () => 'Editar turma'
   }
 };
 
 function _copy(key, lang) {
-  return (COPY[key] && (COPY[key][lang] || COPY[key].en)) || COPY[key].en;
+  const entry = COPY[key];
+  return entry[lang] || entry.en;
+}
+
+// Language used when the stashed intent has expired. Historically English
+// for everyone; a pt-BR teacher keeps Portuguese (en/ur behaviour unchanged).
+function _fallbackLanguage(user) {
+  return user && user.preferred_language === 'pt-BR' ? 'pt-BR' : 'en';
 }
 
 async function _redisGet(key) {
@@ -118,25 +216,24 @@ async function _readPendingIntent(userId) {
  * Falls back to a plain message if QUIZ_FLOW_ID isn't configured (very
  * old deployments).
  */
-async function _openQuizManagerFlow(user, from, topic) {
+async function _openQuizManagerFlow(user, from, topic, lang = 'en') {
   const QUIZ_FLOW_ID = nativeFlowIdFor(from, require('../../utils/constants').QUIZ_FLOW_ID);
   if (!QUIZ_FLOW_ID) {
-    await WhatsAppService.sendMessage(from,
-      `Sorry, the quiz feature isn't fully configured here. Please try /quiz manually.`);
+    await WhatsAppService.sendMessage(from, _copy('quiz_flow_unconfigured', lang)());
     return;
   }
   await WhatsAppService.sendFlow(from, {
     flowId: QUIZ_FLOW_ID,
     flowToken: user.id,
     header: 'Quiz',
-    body: topic ? `Quiz on "${topic}" — pick the class to send it to.` : 'Manage your quizzes.',
+    body: _copy('quiz_flow_body', lang)(topic),
     footer: 'Powered by Rumi',
-    buttonText: 'Open quiz menu'
+    buttonText: _copy('quiz_flow_button', lang)()
   });
   logToFile('✅ Quiz Manager Flow opened (post-confirmation)', { userId: user.id, topic });
 }
 
-async function _openAddClassFlow(user, from) {
+async function _openAddClassFlow(user, from, lang = 'en') {
   const { ATTENDANCE_SETUP_FLOW_ID } = require('../../utils/constants');
   // Attempted as a Flow when one is published, and as the equivalent text
   // conversation otherwise (messaging/text-flow-definitions.js) — a channel
@@ -144,29 +241,29 @@ async function _openAddClassFlow(user, from) {
   const sent = await WhatsAppService.sendFlow(from, {
     flowId: ATTENDANCE_SETUP_FLOW_ID,
     flowKind: 'class-setup',
-    header: '📋 Add New Class',
-    body: "Let's set up your class so we can send the quiz to parents.",
-    buttonText: 'Add Class',
+    header: _copy('add_class_header', lang)(),
+    body: _copy('add_class_body', lang)(),
+    buttonText: _copy('add_class_button', lang)(),
     screen: 'CLASS_INFO',
     flowToken: user.id
   });
   if (!sent) {
-    await WhatsAppService.sendMessage(from, "Sorry, class setup isn't available right now.");
+    await WhatsAppService.sendMessage(from, _copy('add_class_unavailable', lang)());
   }
 }
 
-async function _openEditClassFlow(user, from, cls, focus) {
+async function _openEditClassFlow(user, from, cls, focus, lang = 'en') {
   const EDIT_CLASS_FLOW_ID = nativeFlowIdFor(from, require('../../utils/constants').EDIT_CLASS_FLOW_ID);
   if (!EDIT_CLASS_FLOW_ID) {
-    await WhatsAppService.sendMessage(from, "Sorry, class editing isn't available right now.");
+    await WhatsAppService.sendMessage(from, _copy('edit_class_unavailable', lang)());
     return;
   }
   const display = cls.section ? `${cls.class_name} - ${cls.section}` : cls.class_name;
   await WhatsAppService.sendFlow(from, {
     flowId: EDIT_CLASS_FLOW_ID,
-    header: '📋 Edit Class',
-    body: `Edit roster for ${display}`,
-    buttonText: 'Edit Class',
+    header: _copy('edit_class_header', lang)(),
+    body: _copy('edit_class_body', lang)(display),
+    buttonText: _copy('edit_class_button', lang)(),
     flowToken: `${user.id}:${cls.id}`
   });
   // Note: Edit Class flow opens on its own intro screen — the focus
@@ -182,20 +279,20 @@ async function _handleSendToClass(user, from, intent) {
   const { topic, language } = intent;
 
   const readiness = await checkQuizReadiness(user.id);
+  const lang = language || 'en';
 
   if (readiness.gate === 'ready') {
     await _redisDel(PENDING_INTENT_KEY(user.id));
-    await _openQuizManagerFlow(user, from, topic);
+    await _openQuizManagerFlow(user, from, topic, lang);
     return;
   }
 
   // Stash topic + language so the Add/Edit-Class completion handler can resume
   await _redisSet(PENDING_RESUME_KEY(user.id), JSON.stringify({ topic, language, gate: readiness.gate }), RESUME_TTL_SEC);
 
-  const lang = language || 'en';
   if (readiness.gate === 'no_class') {
     await WhatsAppService.sendMessage(from, _copy('no_class', lang)(topic));
-    await _openAddClassFlow(user, from);
+    await _openAddClassFlow(user, from, lang);
     return;
   }
 
@@ -213,7 +310,7 @@ async function _handleSendToClass(user, from, intent) {
   await WhatsAppService.sendMessage(from,
     readiness.gate === 'no_phones' ? _copy('no_phones', lang)(topic) : _copy('no_students', lang)(topic)
   );
-  await _openEditClassFlow(user, from, cls, readiness.gate === 'no_phones' ? 'EDIT_PHONES' : 'ADD_STUDENTS');
+  await _openEditClassFlow(user, from, cls, readiness.gate === 'no_phones' ? 'EDIT_PHONES' : 'ADD_STUDENTS', lang);
 }
 
 /**
@@ -247,8 +344,7 @@ async function _handleShowInChat(user, from, intent) {
     });
   } catch (err) {
     logToFile('❌ in_chat_preview quiz generation failed', { userId: user.id, topic, error: err.message });
-    await WhatsAppService.sendMessage(from,
-      ({ ur: 'معذرت، کوئز بنانے میں مسئلہ ہوا۔ دوبارہ کوشش کریں یا /quiz لکھیں۔', en: "Sorry, the preview quiz failed to generate. Try again or type /quiz." })[lang] || "Sorry, the preview quiz failed to generate. Try again or type /quiz.");
+    await WhatsAppService.sendMessage(from, _copy('preview_failed', lang)());
     return;
   }
 
@@ -260,29 +356,28 @@ async function _handleShowInChat(user, from, intent) {
     .order('sort_order', { ascending: true });
 
   if (!questions || questions.length === 0) {
-    await WhatsAppService.sendMessage(from,
-      ({ ur: 'معذرت، کوئی سوال نہیں بنا۔', en: "Sorry, no questions were generated." })[lang] || "Sorry, no questions were generated.");
+    await WhatsAppService.sendMessage(from, _copy('no_questions', lang)());
     return;
   }
 
   const previewLines = [];
-  previewLines.push(({ ur: `📝 *"${topic}" — پیش نظری کوئز*`, en: `📝 *Preview quiz: "${topic}"*` })[lang] || `📝 *Preview quiz: "${topic}"*`);
+  previewLines.push(_copy('preview_heading', lang)(topic));
   previewLines.push('');
   questions.slice(0, 5).forEach((q, i) => {
     previewLines.push(`*${i + 1}. ${q.question_text}*`);
     previewLines.push(`A. ${q.option_a}`);
     previewLines.push(`B. ${q.option_b}`);
     previewLines.push(`C. ${q.option_c}`);
-    previewLines.push(`✓ ${({ ur: 'درست جواب', en: 'Correct' })[lang] || 'Correct'}: *${q.correct_option}*`);
+    previewLines.push(`✓ ${_copy('correct_label', lang)()}: *${q.correct_option}*`);
     previewLines.push('');
   });
   await WhatsAppService.sendMessage(from, previewLines.join('\n'));
 
   // Offer a one-tap path to send to a class
   await WhatsAppService.sendInteractiveButtons(from, {
-    body: ({ ur: 'یہ کوئز کلاس کو بھیجنا چاہیں؟', en: 'Want to send this quiz to a class?' })[lang] || 'Want to send this quiz to a class?',
+    body: _copy('send_preview_prompt', lang)(),
     buttons: [
-      { id: 'quiz_send_to_class', title: ({ ur: 'کلاس کو بھیجیں', en: 'Send to class' })[lang] || 'Send to class' }
+      { id: 'quiz_send_to_class', title: _copy('btn_send_to_class', lang)() }
     ]
   });
 
@@ -336,7 +431,7 @@ async function extractQuizTopic(message) {
  * @param {Object} user - users row (must be present)
  * @param {string} from - recipient identifier (phone or a channel-prefixed id)
  * @param {string} messageBody - the raw inbound message
- * @param {string} language - the user's response language ('en' | 'ur')
+ * @param {string} language - the user's response language ('en' | 'ur' | 'pt-BR')
  */
 async function promptQuizConfirmation(user, from, messageBody, language) {
   if (!user || !user.id) {
@@ -352,8 +447,8 @@ async function promptQuizConfirmation(user, from, messageBody, language) {
   await WhatsAppService.sendInteractiveButtons(from, {
     body: _copy('confirm', lang)(topic),
     buttons: [
-      { id: 'quiz_send_to_class', title: lang === 'ur' ? 'کلاس کو بھیجیں' : 'Send to class' },
-      { id: 'quiz_show_in_chat', title: lang === 'ur' ? 'چیٹ میں دکھائیں' : 'Show in chat' }
+      { id: 'quiz_send_to_class', title: _copy('btn_send_to_class', lang)() },
+      { id: 'quiz_show_in_chat', title: _copy('btn_show_in_chat', lang)() }
     ]
   });
 
@@ -373,7 +468,7 @@ async function handleConfirmationButton(buttonId, user, from) {
     return;
   }
 
-  const intent = (await _readPendingIntent(user.id)) || { topic: '', language: 'en' };
+  const intent = (await _readPendingIntent(user.id)) || { topic: '', language: _fallbackLanguage(user) };
 
   if (buttonId === 'quiz_send_to_class') {
     await _handleSendToClass(user, from, intent);
@@ -415,7 +510,7 @@ async function tryResumeAfterClassFlow(user, from) {
 
   const lang = parsed.language || 'en';
   await WhatsAppService.sendMessage(from, _copy('resumed', lang)(parsed.topic));
-  await _openQuizManagerFlow(user, from, parsed.topic);
+  await _openQuizManagerFlow(user, from, parsed.topic, lang);
   await _redisDel(PENDING_RESUME_KEY(user.id));
   logToFile('✅ Quiz resumed after class setup', { userId: user.id, topic: parsed.topic });
   return true;
@@ -431,5 +526,7 @@ module.exports = {
   _RESUME_TTL_SEC: RESUME_TTL_SEC,
   _PENDING_INTENT_TTL_SEC: PENDING_INTENT_TTL_SEC,
   _COPY: COPY,
+  _copy,
+  _fallbackLanguage,
   _extractQuizTopic: extractQuizTopic
 };

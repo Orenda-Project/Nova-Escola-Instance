@@ -24,7 +24,7 @@ const GPT5MiniService = require('../../gpt5-mini.service');
 const { logToFile } = require('../../../utils/logger');
 const { KISWAHILI_STYLE } = require('../kiswahili-style');
 
-const LANG_NAME = { en: 'English', ur: 'Urdu', ar: 'Arabic', sw: 'Kiswahili' };
+const LANG_NAME = { en: 'English', ur: 'Urdu', ar: 'Arabic', sw: 'Kiswahili', 'pt-BR': 'Brazilian Portuguese' };
 const RTL_LANGS = new Set(['ur', 'ar']);
 
 function langRules(language) {
@@ -49,6 +49,13 @@ Kiswahili is naturally gender-neutral — address her as "wewe"/"u-". Keep it wa
 CODE-SWITCH like a real Tanzanian teacher: keep pedagogical/technical terms in ENGLISH (Latin letters) inline rather than inventing Swahili calques — "formative assessment", "open-ended questions", "scaffolding", "think-pair-share", "group work", "gallery walk", "feedback". The connecting Kiswahili words stay Kiswahili.
 
 ${KISWAHILI_STYLE}`;
+  }
+  if (language === 'pt-BR') {
+    return `WRITE every string value in warm, natural BRAZILIAN PORTUGUESE (português do Brasil) — EXCEPT keep her real quotes VERBATIM in the language actually spoken.
+
+GENDER-NEUTRAL (teachers are men AND women — mandatory): address the teacher as "você" and build sentences around what was DONE ("Você fez uma pergunta aberta…", "A turma respondeu…"); never an adjective or participle that agrees with the teacher ("você ficou satisfeito/satisfeita").
+
+Use Brazilian school vocabulary (turma, aula, atividade, roda de conversa, BNCC). Never European Portuguese ("estás", "fazes") or Spanish words.`;
   }
   return 'Write every string value in warm, specific English.';
 }

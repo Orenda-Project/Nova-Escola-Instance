@@ -2,6 +2,22 @@ const { getClient } = require('./llm-client');
 const { jsonrepair } = require('jsonrepair');
 const { OPENAI_API_KEY } = require('../utils/constants');
 const { logToFile } = require('../utils/logger');
+const { getEnglishName } = require('../config/supported-languages');
+
+/**
+ * Language the coaching voice debrief is written in. en/ur keep their names;
+ * any other registered language is named from the registry (e.g. pt-BR →
+ * "Portuguese (Brazil)") instead of silently becoming Urdu; unknown → Urdu
+ * (the historical default).
+ *
+ * @param {string} language
+ * @returns {string}
+ */
+function debriefLanguageName(language) {
+  if (language === 'en') return 'English';
+  const name = getEnglishName(language);
+  return name && name !== language ? name : 'Urdu';
+}
 const supabase = require('../config/supabase');
 const { ownCoaching } = require('./coaching/own-coaching');
 const {
@@ -1644,7 +1660,7 @@ Recommendations: ${JSON.stringify(recommendations)}
 OBSERVATION DATA:
 ${JSON.stringify(observationData, null, 2)}
 
-TARGET LANGUAGE: ${language === 'en' ? 'English' : 'Urdu'}
+TARGET LANGUAGE: ${debriefLanguageName(language)}
 
 STRUCTURE (90 seconds total):
 1. Greeting (10 seconds)

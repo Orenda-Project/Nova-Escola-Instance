@@ -11,6 +11,7 @@
  */
 
 const { logToFile } = require('./logger');
+const { getForcedLanguage } = require('../config/supported-languages');
 
 /**
  * Detect explicitly requested language from user message
@@ -20,6 +21,12 @@ const { logToFile } = require('./logger');
  * @returns {string} Language code ('en', 'ur', 'ar', 'es')
  */
 function detectRequestedLanguage(userMessage) {
+  // Single-language deployment: lesson-plan content is always in that language.
+  const forced = getForcedLanguage();
+  if (forced) {
+    return forced;
+  }
+
   if (!userMessage || typeof userMessage !== 'string') {
     return 'en';
   }

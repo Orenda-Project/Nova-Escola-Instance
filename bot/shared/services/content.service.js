@@ -40,7 +40,7 @@ class ContentService {
 
 ${langConfig.promptSuffix}
 
-Make it visually appealing and suitable for teachers to use in Pakistani classrooms. Include:
+Make it visually appealing and suitable for teachers to use in ${langConfig.classroomContext || 'Pakistani'} classrooms. Include:
 - An introduction slide
 - Multiple content slides covering all requested aspects
 - A conclusion/summary slide`
@@ -61,7 +61,7 @@ ${lpTemplate.inputText}`;
           ? undefined
           : lpTemplate.additionalInstructions,
         textOptions: {
-          language: langConfig.code, // Use detected language instead of hardcoded 'en'
+          language: langConfig.gammaCode || langConfig.code, // Gamma's own code when it differs (pt-BR → pt-br)
           audience: format === 'presentation' ? 'teachers and students' : 'teachers',
           tone: 'educational and engaging',
           amount: format === 'presentation' ? undefined : 'extensive' // Keep all details for lesson plans

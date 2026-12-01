@@ -100,7 +100,17 @@ Tu código de restablecimiento de contraseña del portal Rumi es:
 
 Este código expira en 10 minutos.
 
-Si no solicitaste esto, ignora este mensaje.`
+Si no solicitaste esto, ignora este mensaje.`,
+
+      'pt-BR': `Olá${name}! 👋
+
+Seu código para redefinir a senha do portal Rumi é:
+
+*${code}*
+
+Este código expira em 10 minutos.
+
+Se você não fez esse pedido, é só ignorar esta mensagem.`
     };
 
     // Get localized message (fallback to English)

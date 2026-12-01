@@ -35,7 +35,7 @@ const sender = require('./video-quiz-sender.service');
 // throttle shipped, hit exactly this gap.
 const rateLimiter = require('./video-quiz-rate-limiter.service');
 const Funnel = require('./quiz-funnel');
-const { resolveUx, clampLanguage } = require('../../config/ux-strings');
+const { resolveUx, clampLanguage, gradeLabelFor } = require('../../config/ux-strings');
 
 // Chrome a CHILD reads around the questions, in the quiz language.
 const ux = (key, language, params) => resolveUx(key, { language, params });
@@ -226,6 +226,10 @@ function lessonStrings(language) {
       ack: '🎬 پہلے یہ سبق دیکھیں۔ پھر میں آپ سے اس کے بارے میں سوال کروں گی۔',
       caption: (grade, subject, title) => `📚 ${grade} · ${subject}\n${title}`,
     },
+    'pt-BR': {
+      ack: '🎬 Primeiro, veja a aula. Depois, vou fazer perguntas sobre ela.',
+      caption: (grade, subject, title) => `📚 ${grade} · ${subject}\n${title}`,
+    },
   };
   return map[language] || map.en;
 }
@@ -255,7 +259,10 @@ async function sendLessonFirst(phone, videoId, language) {
       return false;
     }
     const s = lessonStrings(language);
-    const grade = /^\d+$/.test(String(row.grade)) ? `Grade ${row.grade}` : String(row.grade);
+    const numericGrade = /^\d+$/.test(String(row.grade));
+    const grade = numericGrade
+      ? ((language === 'pt-BR' && gradeLabelFor(`grade_${row.grade}`, 'pt-BR')) || `Grade ${row.grade}`)
+      : String(row.grade);
     await WhatsAppService.sendMessage(phone, s.ack);
     const ok = await WhatsAppService.sendVideoFromUrl(
       phone, row.r2_url, s.caption(grade, row.subject, row.clean_title));
@@ -294,6 +301,13 @@ function offerStrings(language) {
         + `یا اسے سیدھا اپنی کلاس کو بھیجیں۔`,
       yes: 'جی، شروع کریں', no: 'ابھی نہیں',
       share: 'کلاس کو بھیجیں',
+    },
+    'pt-BR': {
+      body: (title) => `Quer fazer um quiz rápido sobre “${title}”?\n\n`
+        + `15 perguntas rápidas — depois de cada uma, eu digo como você foi. `
+        + `Ou envie direto para a sua turma.`,
+      yes: 'Sim, começar', no: 'Agora não',
+      share: 'Enviar para a turma',
     },
   };
   return map[language] || map.en;

@@ -18,6 +18,8 @@ function buildGrades() {
 // so the default dropdown uses broadly-applicable primary-school subjects.
 // IDs use title-case English (matches the downstream LP prompt subject string).
 // Deployments that want a region-specific list can extend buildSubjects().
+const { getForcedLanguage, LANGUAGES } = require('../../config/supported-languages');
+
 const DEFAULT_SUBJECTS = [
   { id: 'Math',                  title: 'Math' },
   { id: 'English',               title: 'English' },
@@ -38,6 +40,9 @@ function buildSubjects(region) {
 }
 
 function buildLanguages() {
+  // Single-language deployment: the lesson plan is written in that language only.
+  const forced = getForcedLanguage();
+  if (forced) return [{ id: forced, title: LANGUAGES[forced].native }];
   return [
     { id: 'en', title: 'English' },
     { id: 'ur', title: 'Urdu' },

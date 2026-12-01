@@ -31,19 +31,22 @@ const FEATURE_CONSENT_MESSAGES = {
     en: "I can help you improve your teaching! Want to see how? 🎥",
     ur: "میں آپ کی تدریس بہتر بنانے میں مدد کر سکتی ہوں! دیکھنا چاہتے ہیں؟ 🎥",
     ar: "يمكنني مساعدتك في تحسين تدريسك! هل تريد أن ترى كيف؟ 🎥",
-    es: "¡Puedo ayudarte a mejorar tu enseñanza! ¿Quieres ver cómo? 🎥"
+    es: "¡Puedo ayudarte a mejorar tu enseñanza! ¿Quieres ver cómo? 🎥",
+    'pt-BR': "Posso ajudar você a aprimorar sua prática em sala de aula! Quer ver como? 🎥"
   },
   reading: {
     en: "I can assess your students' reading fluency! Want to see how? 🎥",
     ur: "میں آپ کے طلباء کی ریڈنگ روانی جانچ سکتی ہوں! دیکھنا چاہتے ہیں؟ 🎥",
     ar: "يمكنني تقييم طلاقة القراءة لدى طلابك! هل تريد أن ترى كيف؟ 🎥",
-    es: "¡Puedo evaluar la fluidez lectora de tus estudiantes! ¿Quieres ver cómo? 🎥"
+    es: "¡Puedo evaluar la fluidez lectora de tus estudiantes! ¿Quieres ver cómo? 🎥",
+    'pt-BR': "Posso avaliar a fluência leitora da sua turma! Quer ver como? 🎥"
   },
   lesson_plan: {
     en: "I can create detailed lesson plans for you! Want to see how? 🎥",
     ur: "میں آپ کے لیے تفصیلی لیسن پلان بنا سکتی ہوں! دیکھنا چاہتے ہیں؟ 🎥",
     ar: "يمكنني إنشاء خطط دروس مفصلة لك! هل تريد أن ترى كيف؟ 🎥",
-    es: "¡Puedo crear planes de lección detallados para ti! ¿Quieres ver cómo? 🎥"
+    es: "¡Puedo crear planes de lección detallados para ti! ¿Quieres ver cómo? 🎥",
+    'pt-BR': "Posso criar planos de aula detalhados para você! Quer ver como? 🎥"
   }
 };
 
@@ -55,19 +58,22 @@ const FIRST_USE_INTRO_MESSAGES = {
     en: "Here's a quick look at how reading assessment works! 🎥",
     ur: "دیکھیں ریڈنگ اسیسمنٹ کیسے کام کرتی ہے! 🎥",
     ar: "إليك نظرة سريعة على كيفية عمل تقييم القراءة! 🎥",
-    es: "¡Aquí tienes un vistazo rápido de cómo funciona la evaluación de lectura! 🎥"
+    es: "¡Aquí tienes un vistazo rápido de cómo funciona la evaluación de lectura! 🎥",
+    'pt-BR': "Veja rapidinho como funciona a avaliação de leitura! 🎥"
   },
   lesson_plan: {
     en: "Here's a quick look at how lesson planning works! 🎥",
     ur: "دیکھیں لیسن پلان کیسے کام کرتا ہے! 🎥",
     ar: "إليك نظرة سريعة على كيفية عمل تخطيط الدروس! 🎥",
-    es: "¡Aquí tienes un vistazo rápido de cómo funciona la planificación de lecciones! 🎥"
+    es: "¡Aquí tienes un vistazo rápido de cómo funciona la planificación de lecciones! 🎥",
+    'pt-BR': "Veja rapidinho como funciona o planejamento de aulas! 🎥"
   },
   coaching: {
     en: "Here's a quick look at how classroom coaching works! 🎥",
     ur: "دیکھیں کلاس روم کوچنگ کیسے کام کرتی ہے! 🎥",
     ar: "إليك نظرة سريعة على كيفية عمل التدريب الصفي! 🎥",
-    es: "¡Aquí tienes un vistazo rápido de cómo funciona el coaching de aula! 🎥"
+    es: "¡Aquí tienes un vistazo rápido de cómo funciona el coaching de aula! 🎥",
+    'pt-BR': "Veja rapidinho como funciona o coaching em sala de aula! 🎥"
   }
 };
 
@@ -79,19 +85,22 @@ const CONSENT_BUTTON_LABELS = {
     en: "Show me!",
     ur: "دکھائیں!",
     ar: "أرني!",
-    es: "¡Muéstrame!"
+    es: "¡Muéstrame!",
+    'pt-BR': "Quero ver!"
   },
   maybe_later: {
     en: "Maybe later",
     ur: "بعد میں",
     ar: "ربما لاحقاً",
-    es: "Quizás luego"
+    es: "Quizás luego",
+    'pt-BR': "Talvez depois"
   },
   just_tell_me: {
     en: "Just tell me",
     ur: "بس بتائیں",
     ar: "فقط أخبرني",
-    es: "Solo dime"
+    es: "Solo dime",
+    'pt-BR': "Só me conta"
   }
 };
 

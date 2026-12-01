@@ -4,6 +4,7 @@ const { buildLanguagePrompt, hasEnhancedPrompt } = require('../config/language-p
 const { getTtsProvider } = require('../config/tts-voices');
 const { getConversationHistory: getDbConversationHistory } = require('../database/bot-helpers');
 const { getClient } = require('./llm-client');
+const { isReadingAvailable } = require('./reading/reading-availability');
 
 /**
  * OpenAI Service
@@ -245,6 +246,12 @@ EMOTION TAGS (use naturally in your speech):
         coaching: '"ನಿಮ್ಮ classroom recording ಕೇಳಿ feedback ನೀಡಬಲ್ಲೆ. audio ಅಥವಾ video ಕಳುಹಿಸಿ!"',
         reading: '"ನಾನು reading test ಮಾಡಬಲ್ಲೆ! /reading test ಟೈಪ್ ಮಾಡಿ."'
       },
+      'pt-BR': {
+        lessonPlan: '"Estou preparando um plano de aula completo, em cinco etapas, sobre [topic] para você. Só um instantinho..."',
+        presentation: '"Estou preparando uma apresentação didática sobre [topic] para você. Só um instantinho..."',
+        coaching: '"Posso ouvir a gravação da sua aula e dar um retorno. É só mandar o áudio ou o vídeo!"',
+        reading: '"A avaliação de leitura ainda não está disponível em português — mas posso ajudar com planos de aula, quiz e retorno sobre a sua aula!"'
+      },
       'en': {
         lessonPlan: '"I am creating a detailed five-step lesson plan on [topic] for you. Please wait a moment..."',
         presentation: '"I am preparing an educational presentation on [topic] for you. Please wait a moment..."',
@@ -272,7 +279,8 @@ RESPONSE TEMPLATES:
 - COACHING: ${warmly}${responses.coaching}
 - READING: ${encouragingly}${responses.reading}
 
-CRITICAL: NEVER say "I can't do that" or "I'm unable to" for any of the 4 capabilities above.
+CRITICAL: NEVER say "I can't do that" or "I'm unable to" for any of the 4 capabilities above.${isReadingAvailable(language) ? '' : `
+EXCEPTION: reading assessments are NOT available on this service yet. If asked, say so kindly (use the READING template) and offer lesson plans, quizzes or classroom feedback instead. Never tell the teacher to type /reading test.`}
 
 ANTI-FALSE-PROMISE RULE (CRITICAL - applies to ALL languages):
 - ONLY say "I'm creating/preparing a lesson plan/presentation" if the user EXPLICITLY asked you to CREATE one
@@ -701,6 +709,8 @@ Keep your responses relatively short as they will be sent via WhatsApp messages.
       // Fallback error messages based on language
       if (language === 'en') {
         return 'Sorry, I encountered an error processing your message. Please try again.';
+      } else if (language === 'pt-BR') {
+        return 'Desculpe, tive um problema ao processar sua mensagem. Pode tentar de novo?';
       } else {
         return 'معذرت، آپ کے پیغام کو پروسیس کرتے وقت خرابی آ گئی۔ براہ کرم دوبارہ کوشش کریں۔';
       }

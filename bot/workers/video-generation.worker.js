@@ -33,7 +33,8 @@ const ERROR_MESSAGES = {
   en: "Sorry, there was an error generating your video. Please try again later.",
   ur: "معذرت، ویڈیو بنانے میں مسئلہ ہوا۔ براہ کرم بعد میں دوبارہ کوشش کریں۔",
   ar: "عذراً، حدث خطأ في إنشاء الفيديو. يرجى المحاولة مرة أخرى لاحقاً.",
-  es: "Lo siento, hubo un error al generar tu video. Por favor intenta más tarde."
+  es: "Lo siento, hubo un error al generar tu video. Por favor intenta más tarde.",
+  'pt-BR': "Desculpe, houve um erro ao gerar o seu vídeo. Tente de novo mais tarde."
 };
 
 class VideoGenerationWorker {

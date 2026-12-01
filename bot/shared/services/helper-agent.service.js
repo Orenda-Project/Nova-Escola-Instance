@@ -208,6 +208,7 @@ ${PLATFORM_KNOWLEDGE}
         en: "I'm here to help! Try typing /menu to see all available services, or send me classroom audio for AI coaching.",
         ur: "میں مدد کے لیے حاضر ہوں! تمام خدمات دیکھنے کے لیے /menu ٹائپ کریں، یا AI کوچنگ کے لیے کلاس روم آڈیو بھیجیں۔",
         es: "¡Estoy aquí para ayudar! Escribe /menu para ver todos los servicios disponibles, o envíame audio de clase para coaching con IA.",
+        'pt-BR': "Conte comigo! Digite /menu para ver todos os serviços disponíveis ou me envie o áudio da sua aula para receber coaching com IA.",
         ar: "أنا هنا للمساعدة! اكتب /menu لرؤية جميع الخدمات المتاحة، أو أرسل لي تسجيل صوتي للفصل للحصول على التدريب بالذكاء الاصطناعي."
       };
 
@@ -275,6 +276,7 @@ Respond with just one word, nothing else.`;
           en: "I didn't quite understand. Please reply with:\n*1* to retry the analysis\n*2* to start a new session",
           ur: "میں سمجھ نہیں سکا۔ براہ کرم جواب دیں:\n*1* تجزیہ دوبارہ کرنے کے لیے\n*2* نیا سیشن شروع کرنے کے لیے",
           es: "No entendí bien. Por favor responde con:\n*1* para reintentar el análisis\n*2* para comenzar una nueva sesión",
+          'pt-BR': "Não entendi bem. Por favor, responda com:\n*1* para tentar a análise de novo\n*2* para começar uma nova sessão",
           ar: "لم أفهم جيدًا. يرجى الرد بـ:\n*1* لإعادة التحليل\n*2* لبدء جلسة جديدة"
         };
 
@@ -310,6 +312,7 @@ Respond with just one word, nothing else.`;
         en: "📋 Please choose an option (1-4) from the menu above.\n\nOr type /menu to see the menu again.",
         ur: "📋 براہ کرم اوپر مینو سے ایک آپشن (1-4) منتخب کریں۔\n\nیا دوبارہ مینو دیکھنے کے لیے /menu ٹائپ کریں۔",
         es: "📋 Por favor elige una opción (1-4) del menú de arriba.\n\nO escribe /menu para ver el menú nuevamente.",
+        'pt-BR': "📋 Escolha uma opção (1-4) do menu acima.\n\nOu digite /menu para ver o menu de novo.",
         ar: "📋 يرجى اختيار خيار (1-4) من القائمة أعلاه.\n\nأو اكتب /menu لرؤية القائمة مرة أخرى."
       },
       // Issue #28: Renamed from AWAITING_MEDIA_LIBRARY_QUERY to AWAITING_VIDEO_TOPIC
@@ -317,18 +320,21 @@ Respond with just one word, nothing else.`;
         en: "🎬 What topic would you like a video about?\n\nExample: 'photosynthesis' or 'basics of algebra'\n\nType /menu to return to the main menu.",
         ur: "🎬 آپ کس موضوع پر ویڈیو بنوانا چاہتے ہیں؟\n\nمثال: 'فوٹو سنتھیسز' یا 'الجبرا'\n\nمین مینو پر واپس جانے کے لیے /menu ٹائپ کریں۔",
         es: "🎬 ¿Sobre qué tema te gustaría un video?\n\nEjemplo: 'fotosíntesis' o 'bases del álgebra'\n\nEscribe /menu para volver al menú principal.",
+        'pt-BR': "🎬 Sobre qual tema você gostaria de um vídeo?\n\nExemplo: 'fotossíntese' ou 'noções de álgebra'\n\nDigite /menu para voltar ao menu principal.",
         ar: "🎬 ما الموضوع الذي تريد فيديو عنه؟\n\nمثال: 'التمثيل الضوئي' أو 'أساسيات الجبر'\n\nاكتب /menu للعودة إلى القائمة الرئيسية."
       },
       AWAITING_LESSON_PLAN: {
         en: "📄 Please send your lesson plan as a PDF or Word document.\n\nOr type 'skip' to continue without a lesson plan.",
         ur: "📄 براہ کرم اپنا لیسن پلان PDF یا Word دستاویز کی شکل میں بھیجیں۔\n\nیا لیسن پلان کے بغیر جاری رکھنے کے لیے 'skip' ٹائپ کریں۔",
         es: "📄 Por favor envía tu plan de lección como PDF o documento Word.\n\nO escribe 'skip' para continuar sin plan de lección.",
+        'pt-BR': "📄 Envie o seu plano de aula em PDF ou documento do Word.\n\nOu digite 'skip' para continuar sem plano de aula.",
         ar: "📄 يرجى إرسال خطة الدرس كملف PDF أو Word.\n\nأو اكتب 'skip' للمتابعة بدون خطة درس."
       },
       AWAITING_CLASSROOM_AUDIO: {
         en: "🎙️ Please send your classroom audio or video for AI coaching.\n\nType /menu to explore other services.",
         ur: "🎙️ براہ کرم AI کوچنگ کے لیے اپنی کلاس روم آڈیو یا ویڈیو بھیجیں۔\n\nدیگر خدمات دیکھنے کے لیے /menu ٹائپ کریں۔",
         es: "🎙️ Por favor envía tu audio o video de clase para coaching con IA.\n\nEscribe /menu para explorar otros servicios.",
+        'pt-BR': "🎙️ Envie o áudio ou vídeo da sua aula para receber coaching com IA.\n\nDigite /menu para conhecer outros serviços.",
         ar: "🎙️ يرجى إرسال تسجيل صوتي أو فيديو للفصل للحصول على التدريب بالذكاء الاصطناعي.\n\nاكتب /menu لاستكشاف الخدمات الأخرى."
       }
     };
@@ -343,6 +349,7 @@ Respond with just one word, nothing else.`;
       en: "Type /menu to see all available services, or send classroom audio for AI coaching.",
       ur: "تمام دستیاب خدمات دیکھنے کے لیے /menu ٹائپ کریں، یا AI کوچنگ کے لیے کلاس روم آڈیو بھیجیں۔",
       es: "Escribe /menu para ver todos los servicios disponibles, o envía audio de clase para coaching con IA.",
+      'pt-BR': "Digite /menu para ver todos os serviços disponíveis ou envie o áudio da sua aula para receber coaching com IA.",
       ar: "اكتب /menu لرؤية جميع الخدمات المتاحة، أو أرسل تسجيل صوتي للفصل للحصول على التدريب بالذكاء الاصطناعي."
     };
 

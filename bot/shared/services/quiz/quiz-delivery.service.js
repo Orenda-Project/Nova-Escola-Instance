@@ -17,6 +17,71 @@ const stripPlus = (p) => (p && p.startsWith('+')) ? p.slice(1) : p;
 const REDIS_ACTIVE_KEY = (phone) => `quiz:student:${stripPlus(phone)}:active`;
 const REDIS_QUEUE_KEY  = (phone) => `quiz:student:${stripPlus(phone)}:queue`;
 
+// Placeholder used when the teacher's name can't be looked up. pt-BR has no
+// gender-neutral equivalent of "Your teacher" that reads naturally inside the
+// sentence, so it returns null and buildQuizInvite() switches to wording that
+// doesn't name the teacher at all.
+function defaultTeacherName(language) {
+  if (language === 'ur') return 'آپ کے استاد';
+  if (language === 'pt-BR') return null;
+  return 'Your teacher';
+}
+
+/**
+ * Free-form (in-window / non-template) quiz invitation sent to a parent.
+ * Pure — no I/O — so the copy can be checked per language.
+ *
+ * @param {{ language?: string, teacherName?: string|null, studentName: string, topic: string }} args
+ * @returns {{ header: string, body: string, buttons: Array<{id: string, title: string}> }}
+ */
+function buildQuizInvite({ language = 'en', teacherName, studentName, topic }) {
+  const name = teacherName === undefined ? defaultTeacherName(language) : teacherName;
+  if (language === 'ur') {
+    return {
+      header: `${name} کی طرف سے کوئز`,
+      body: `السلام علیکم! ${studentName} کے استاد ${name} نے "${topic}" پر ایک کوئز بھیجا ہے۔\n\n"کوئز شروع کریں" دبائیں اور چند سوالات کے جواب دیں۔ روکنے کے لیے STOP لکھیں۔`,
+      buttons: [
+        { id: 'quiz_invite_start', title: 'کوئز شروع کریں' },
+        { id: 'quiz_invite_skip', title: 'ابھی نہیں' }
+      ]
+    };
+  }
+  if (language === 'pt-BR') {
+    const opening = name
+      ? `Olá! ${name}, que dá aula para ${studentName}, enviou um quiz sobre "${topic}".`
+      : `Olá! Chegou um quiz da escola sobre "${topic}" para ${studentName}.`;
+    return {
+      header: name ? `Quiz de ${name}` : 'Quiz da turma',
+      body: `${opening}\n\nToque em "Começar quiz" para responder a algumas perguntas curtas. Você pode parar quando quiser enviando STOP.`,
+      buttons: [
+        { id: 'quiz_invite_start', title: 'Começar quiz' },
+        { id: 'quiz_invite_skip', title: 'Agora não' }
+      ]
+    };
+  }
+  return {
+    header: `Quiz from ${name}`,
+    body: `Assalam o Alaikum! ${studentName}'s teacher ${name} has sent a quiz on "${topic}".\n\nTap "Start Quiz" to answer a few short questions. You can stop anytime by typing STOP.`,
+    buttons: [
+      { id: 'quiz_invite_start', title: 'Start Quiz' },
+      { id: 'quiz_invite_skip', title: 'Not now' }
+    ]
+  };
+}
+
+/**
+ * Approved Meta template for the out-of-window invite. Only en + ur exist on
+ * the WABA. There is NO approved pt-BR template yet, so pt-BR (and every other
+ * language) deliberately keeps the English template rather than naming one
+ * Meta would reject. Once a `quiz_invitation_pt_BR` template is approved, add
+ * it here with locale 'pt_BR'.
+ */
+function quizInvitationTemplate(language) {
+  return language === 'ur'
+    ? { name: 'quiz_invitation_ur', locale: 'ur' }
+    : { name: 'quiz_invitation_en', locale: 'en' };
+}
+
 class QuizDeliveryService {
   /**
    * Send the quiz to all students in the class.
@@ -41,7 +106,7 @@ class QuizDeliveryService {
     // users.phone_number is stored without the leading + for ~5932/5933
     // active rows. Try no-plus first (the common case) then fall back to +.
     // Schema fix: column is `first_name`, not `name`.
-    let teacherName = language === 'ur' ? 'آپ کے استاد' : 'Your teacher';
+    let teacherName = defaultTeacherName(language);
     try {
       const noPlus = teacherPhone.startsWith('+') ? teacherPhone.slice(1) : teacherPhone;
       const withPlus = teacherPhone.startsWith('+') ? teacherPhone : `+${teacherPhone}`;
@@ -287,16 +352,12 @@ class QuizDeliveryService {
         if (hasOpenWindow) {
           // Free message — parent has an open 24h window
           logToFile('💬 Sending quiz invite as regular message (24h window open)', { phone: parentPhone.slice(-4) });
-          await WhatsAppService.sendInteractiveButtons(parentPhone, {
-            header: language === 'ur' ? `${teacherName} کی طرف سے کوئز` : `Quiz from ${teacherName}`,
-            body: language === 'ur'
-              ? `السلام علیکم! ${firstStudent.student_name} کے استاد ${teacherName} نے "${quiz.topic}" پر ایک کوئز بھیجا ہے۔\n\n"کوئز شروع کریں" دبائیں اور چند سوالات کے جواب دیں۔ روکنے کے لیے STOP لکھیں۔`
-              : `Assalam o Alaikum! ${firstStudent.student_name}'s teacher ${teacherName} has sent a quiz on "${quiz.topic}".\n\nTap "Start Quiz" to answer a few short questions. You can stop anytime by typing STOP.`,
-            buttons: [
-              { id: 'quiz_invite_start', title: language === 'ur' ? 'کوئز شروع کریں' : 'Start Quiz' },
-              { id: 'quiz_invite_skip', title: language === 'ur' ? 'ابھی نہیں' : 'Not now' }
-            ]
-          });
+          await WhatsAppService.sendInteractiveButtons(parentPhone, buildQuizInvite({
+            language,
+            teacherName,
+            studentName: firstStudent.student_name,
+            topic: quiz.topic
+          }));
         } else {
           // Paid utility template — no open 24h window, fall back to
           // an approved template so cold parents still receive the invite.
@@ -313,8 +374,11 @@ class QuizDeliveryService {
           // teacher-name greeting comes through in the free-message path
           // once the parent taps Start Quiz and the 24h window opens.
           logToFile('📨 Sending quiz invite as template (no 24h window)', { phone: parentPhone.slice(-4) });
-          const templateName = language === 'ur' ? 'quiz_invitation_ur' : 'quiz_invitation_en';
-          await WhatsAppService.sendTemplate(parentPhone, templateName, language === 'ur' ? 'ur' : 'en', [
+          // pt-BR: no approved Portuguese template exists, so the English
+          // one goes out (see quizInvitationTemplate). The free-form path
+          // above is fully Portuguese.
+          const template = quizInvitationTemplate(language);
+          await WhatsAppService.sendTemplate(parentPhone, template.name, template.locale, [
             {
               type: 'body',
               parameters: [
@@ -456,3 +520,7 @@ class QuizDeliveryService {
 }
 
 module.exports = QuizDeliveryService;
+// Pure copy helpers, exposed for tests.
+module.exports.buildQuizInvite = buildQuizInvite;
+module.exports.defaultTeacherName = defaultTeacherName;
+module.exports.quizInvitationTemplate = quizInvitationTemplate;

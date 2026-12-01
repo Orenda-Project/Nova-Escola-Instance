@@ -17,7 +17,7 @@ const axios = require('axios');
 const { logToFile } = require('../../utils/logger');
 const { GAMMA_API_KEY, GAMMA_MAX_ATTEMPTS, GAMMA_POLL_INTERVAL } = require('../../utils/constants');
 
-const SUPPORTED_LANGUAGES = ['en', 'ur', 'sw', 'sd'];
+const SUPPORTED_LANGUAGES = ['en', 'ur', 'sw', 'sd', 'pt-BR'];
 
 const BASE_INSTRUCTIONS = 'LAYOUT: For each daily lesson plan, use a TWO-COLUMN layout — Engage/Explore/Explain on the LEFT column, Practice/Exit Ticket/Homework on the RIGHT column. Use a TIMELINE for the lesson flow overview at the top of each day. CALLOUT DIFFERENTIATION: Use different callout styles — "Teacher says:" QUOTE block, "MODEL ANSWER:" TIP/SUCCESS callout, "Watch out:" WARNING/CAUTION callout. Render BOARD CONTENT as CODE BLOCKS (monospace, bordered, grey) — number lines, place value charts, ASCII diagrams. Display vocabulary as a styled TABLE. Use ICON layouts for materials. NUMBERED LISTS for practice problems. Bold all time allocations. Use TOGGLE blocks for extension activities. Embed scaffolding/extension within Practice — no separate DIFFERENTIATION section.';
 
@@ -37,6 +37,11 @@ function buildLanguageOverrides(language) {
       return {
         gammaLang: 'ur', // Gamma falls back; we coerce via prompt instructions below.
         extraInstructions: ' Write the lesson plan body in Sindhi (سنڌي), using Sindhi-Arabic Naskh script. Keep technical/educational terms in English (e.g., fraction, lesson plan). Where useful, gloss new terms in English first then Sindhi in parentheses.',
+      };
+    case 'pt-BR':
+      return {
+        gammaLang: 'pt-br',
+        extraInstructions: ' Write the whole lesson plan in Brazilian Portuguese (português do Brasil), never European Portuguese. Translate every structural label and callout ("O(a) professor(a) diz:", "RESPOSTA MODELO:", "Atenção:"). Use Brazilian school vocabulary aligned with the BNCC.',
       };
     case 'en':
     default:

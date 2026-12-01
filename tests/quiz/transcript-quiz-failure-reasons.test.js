@@ -56,7 +56,7 @@ const supabase = require('../../bot/shared/config/supabase');
 const WhatsAppService = require('../../bot/shared/services/whatsapp.service');
 const { logEvent } = require('../../bot/shared/utils/structured-logger');
 const { UX_STRINGS } = require('../../bot/shared/config/ux-strings');
-// Every catalogue language the copy is written in (en + ur).
+// Every catalogue language the copy is written in (en + ur + pt-BR).
 const { CATALOGUE_LANGUAGES: LANGUAGE_OFFER } = require('../../bot/shared/config/ux-strings');
 const { genderedTeacherForms } = require('../../bot/shared/services/quiz/transcript-quiz-pedagogy');
 const { installFrom } = require('./helpers/supabase-chain');

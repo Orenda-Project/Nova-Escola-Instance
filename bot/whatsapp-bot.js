@@ -886,7 +886,9 @@ async function handleWebhookPost(req, res) {
               from,
               isUrdu
                 ? '👍 ٹھیک ہے۔ موضوع کی وضاحت کے لیے مجھے ایک اور تصویر بھیج دیں — میں اسے سمجھا دوں گی۔'
-                : "👍 Got it. Send me the page again and I'll explain the topic in detail."
+                : lang === 'pt-BR'
+                  ? '👍 Entendi. Envie a página de novo e eu explico o tema em detalhes.'
+                  : "👍 Got it. Send me the page again and I'll explain the topic in detail."
             );
           } else if (buttonId.startsWith('pic_other_')) {
             logEvent('pic_lp.intent_chosen', { sessionId, intent: 'other' });
@@ -896,7 +898,9 @@ async function handleWebhookPost(req, res) {
               from,
               isUrdu
                 ? '👍 ٹھیک ہے۔ مجھے بتائیں کہ آپ کو کیا چاہیے۔'
-                : "👍 No problem. Just tell me what you'd like help with."
+                : lang === 'pt-BR'
+                  ? '👍 Sem problema. É só me dizer com o que você precisa de ajuda.'
+                  : "👍 No problem. Just tell me what you'd like help with."
             );
           } else if (buttonId.startsWith('pic_more_')) {
             const isUrdu = lang === 'ur';
@@ -904,7 +908,9 @@ async function handleWebhookPost(req, res) {
               from,
               isUrdu
                 ? '📚 ٹھیک ہے، اگلا صفحہ بھیج دیں۔ (زیادہ سے زیادہ 5 صفحات)'
-                : '📚 Great, please send the next page. (Maximum 5 pages)'
+                : lang === 'pt-BR'
+                  ? '📚 Ótimo, envie a próxima página. (Máximo de 5 páginas)'
+                  : '📚 Great, please send the next page. (Maximum 5 pages)'
             );
           } else if (buttonId.startsWith('pic_done_')) {
             await PageCollector.onComplete({ sessionId, from, language: lang, trigger: 'done_clicked' });
@@ -1527,7 +1533,9 @@ async function handleWebhookPost(req, res) {
             // Send confirmation in user's current language
             const confirmMessage = user.preferred_language === 'ur'
               ? '✅ آٹو ڈیٹیکٹ فعال ہو گیا۔ اب میں خودکار طور پر آپ کی زبان پہچانوں گا۔'
-              : '✅ Auto-detect enabled. I will now automatically detect your language.';
+              : user.preferred_language === 'pt-BR'
+                ? '✅ Detecção automática ativada. Agora vou identificar o seu idioma automaticamente.'
+                : '✅ Auto-detect enabled. I will now automatically detect your language.';
 
             await WhatsAppService.sendMessage(from, confirmMessage);
             logToFile('✅ Language set to auto-detect', { userId: user.id });
@@ -1548,6 +1556,7 @@ async function handleWebhookPost(req, res) {
               'ur': '✅ زبان اردو میں تبدیل ہو گئی۔ اب میں اردو میں جواب دوں گا۔',
               'ar': '✅ تم تغيير اللغة إلى العربية. سأرد الآن بالعربية.',
               'es': '✅ Idioma cambiado a español. Ahora responderé en español.',
+              'pt-BR': '✅ Idioma definido como português. A partir de agora, vou responder em português.',
               'pa-PK': '✅ زبان پنجابی تے سیٹ ہو گئی۔ ہن میں پنجابی وچ جواب دیاں گا۔',  // Shahmukhi script
               'sd-PK': '✅ ٻولي سنڌي تي سيٽ ٿي وئي۔ هاڻي مان سنڌي ۾ جواب ڏيندس۔',  // Arabic-Sindhi script
               'ps-PK': '✅ ژبه پښتو ته ټاکل شوه۔ اوس به زه په پښتو ځواب ورکوم۔',  // Pashto script

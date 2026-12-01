@@ -46,12 +46,15 @@ async function handlePortalCommand(user, phoneNumber) {
 
         ar: `بوابة Rumi الخاصة بك نشطة بالفعل!\n\n🔗 *سجل الدخول هنا:*\n${portalBase}/portal/login\n\nاستخدم رقم هاتفك وكلمة المرور التي أنشأتها.`,
 
-        es: `¡Tu portal de Rumi ya está activo!\n\n🔗 *Inicia sesión aquí:*\n${portalBase}/portal/login\n\nUsa tu número de teléfono y la contraseña que creaste.`
+        es: `¡Tu portal de Rumi ya está activo!\n\n🔗 *Inicia sesión aquí:*\n${portalBase}/portal/login\n\nUsa tu número de teléfono y la contraseña que creaste.`,
+
+        'pt-BR': `Seu portal do Rumi já está ativo!\n\n🔗 *Entre por aqui:*\n${portalBase}/portal/login\n\nUse seu número de telefone e a senha que você criou.`
       } : {
         en: 'Your account is already active. Ask your administrator for the portal URL.',
         ur: 'آپ کا اکاؤنٹ پہلے سے فعال ہے۔ پورٹل کے لیے اپنے ایڈمنسٹریٹر سے رابطہ کریں۔',
         ar: 'حسابك نشط بالفعل. اطلب من المسؤول لديك عنوان البوابة.',
-        es: 'Tu cuenta ya está activa. Pide la URL del portal a tu administrador.'
+        es: 'Tu cuenta ya está activa. Pide la URL del portal a tu administrador.',
+        'pt-BR': 'Sua conta já está ativa. Peça o endereço do portal à equipe responsável.'
       },
 
       // PORTAL_URL is not set on this deployment. A permanent configuration
@@ -63,6 +66,7 @@ async function handlePortalCommand(user, phoneNumber) {
         ur: 'اس ڈیپلائمنٹ پر ٹیچر پورٹل ابھی سیٹ اپ نہیں ہے، اس لیے میں آپ کو لنک نہیں بھیج سکتا۔ باقی سب کچھ چیٹ میں کام کرتا ہے — /menu ٹائپ کریں۔',
         ar: 'لم يتم إعداد بوابة المعلم في هذا النظام بعد، لذا لا يوجد رابط لإرساله. كل شيء آخر يعمل هنا في المحادثة — اكتب /menu.',
         es: 'El portal del docente aún no está configurado en esta instalación, así que no hay enlace que enviarte. Todo lo demás funciona aquí en el chat: escribe /menu.',
+        'pt-BR': 'O portal do professor ainda não foi configurado nesta instalação, então não tenho um link para enviar. Todo o resto continua funcionando aqui no chat — digite /menu para ver o que posso fazer.',
       },
 
       // The portal signs in by phone number, and this account has none: a
@@ -74,6 +78,7 @@ async function handlePortalCommand(user, phoneNumber) {
         ur: 'پورٹل میں آپ اپنے فون نمبر سے لاگ ان کرتے ہیں، اور اس چیٹ اکاؤنٹ کے ساتھ کوئی فون نمبر درج نہیں، اس لیے پورٹل لنک سے آپ لاگ ان نہیں کر سکیں گے۔ اپنے ایڈمنسٹریٹر سے کہیں کہ آپ کے Rumi اکاؤنٹ میں آپ کا فون نمبر شامل کریں، پھر دوبارہ /portal بھیجیں۔',
         ar: 'تسجّل الدخول إلى البوابة برقم هاتفك، ولا يوجد رقم هاتف مسجّل لحساب المحادثة هذا، لذا لن يتيح لك رابط البوابة الدخول. اطلب من المسؤول إضافة رقم هاتفك إلى حسابك في Rumi، ثم أرسل /portal مرة أخرى.',
         es: 'El portal te da acceso con tu número de teléfono, y esta cuenta de chat no tiene ninguno registrado, así que un enlace al portal no te serviría. Pide a tu administrador que añada tu número de teléfono a tu cuenta de Rumi y vuelve a enviar /portal.',
+        'pt-BR': 'O portal usa o seu número de telefone para o login, e esta conta de chat não tem um número cadastrado, então um link do portal não permitiria a entrada. Peça à equipe responsável para adicionar seu número de telefone à sua conta do Rumi e envie /portal de novo.',
       },
 
       // Error sending invitation
@@ -84,7 +89,9 @@ async function handlePortalCommand(user, phoneNumber) {
 
         ar: `عذرًا، لم أتمكن من إنشاء دعوة البوابة الخاصة بك الآن. يرجى المحاولة مرة أخرى خلال بضع دقائق أو الاتصال بالدعم.\n\nSorry, I couldn't create your portal invitation right now.`,
 
-        es: `Lo siento, no pude crear tu invitación al portal en este momento. Por favor intenta de nuevo en unos minutos o contacta con soporte.\n\nSorry, I couldn't create your portal invitation right now.`
+        es: `Lo siento, no pude crear tu invitación al portal en este momento. Por favor intenta de nuevo en unos minutos o contacta con soporte.\n\nSorry, I couldn't create your portal invitation right now.`,
+
+        'pt-BR': `Desculpe, não consegui criar o seu convite para o portal agora. Tente de novo em alguns minutos ou fale com o suporte.`
       }
     };
 
@@ -145,7 +152,8 @@ async function handlePortalCommand(user, phoneNumber) {
       en: `Sorry, something went wrong. Please try again later or contact support.\n\nمعذرت، کچھ غلط ہو گیا۔ براہ کرم بعد میں دوبارہ کوشش کریں۔`,
       ur: `معذرت، کچھ غلط ہو گیا۔ براہ کرم بعد میں دوبارہ کوشش کریں یا سپورٹ سے رابطہ کریں۔\n\nSorry, something went wrong. Please try again later.`,
       ar: `عذرًا، حدث خطأ ما. يرجى المحاولة مرة أخرى لاحقًا أو الاتصال بالدعم.\n\nSorry, something went wrong. Please try again later.`,
-      es: `Lo siento, algo salió mal. Por favor intenta de nuevo más tarde o contacta con soporte.\n\nSorry, something went wrong. Please try again later.`
+      es: `Lo siento, algo salió mal. Por favor intenta de nuevo más tarde o contacta con soporte.\n\nSorry, something went wrong. Please try again later.`,
+      'pt-BR': `Desculpe, algo deu errado. Tente de novo mais tarde ou fale com o suporte.`
     };
 
     return errorMessages[language] || errorMessages.en;

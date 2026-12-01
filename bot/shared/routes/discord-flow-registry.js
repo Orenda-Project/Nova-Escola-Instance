@@ -198,6 +198,14 @@ function registerAll() {
     screenToSteps: readingAssessmentView.screenToSteps,
     mergeScreenData: readingAssessmentView.mergeScreenData,
     onFinish: async (response, ctx) => {
+      // A deployment forced to a language without reading norms (e.g. pt-BR) says so plainly.
+      const { getForcedLanguage } = require('../config/supported-languages');
+      const { isReadingAvailable, readingUnavailableMessage } = require('../services/reading/reading-availability');
+      const forced = getForcedLanguage();
+      if (forced && !isReadingAvailable(forced)) {
+        await discordChannel.sendMessage(`discord:${ctx.discordUserId}`, readingUnavailableMessage(forced));
+        return;
+      }
       const data = response.data || {};
       const isAutoMode = String(data.assessment_mode || '').includes('Auto');
       const language = String(data.Language || '').includes('Urdu') ? 'ur' : 'en';

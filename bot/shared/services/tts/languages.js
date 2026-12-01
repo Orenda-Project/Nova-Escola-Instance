@@ -39,6 +39,15 @@ const ARABIC_ROW = Object.freeze({
   keycaps: Object.freeze(['صفر', 'واحد', 'اثنان', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة', 'عشرة']),
 });
 
+const PORTUGUESE_ROW = Object.freeze({
+  stop: '.',
+  or: 'ou',
+  then: ', depois',
+  plus: 'mais',
+  to: 'a',
+  keycaps: Object.freeze(['zero', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez']),
+});
+
 // A language whose symbol words nobody has written yet: end each line with a stop and drop keycaps, but
 // never put an English word into a Tamil or Spanish sentence.
 const STOP_ONLY_ROW = Object.freeze({ stop: '.', or: null, then: null, plus: null, to: null, keycaps: null });
@@ -58,6 +67,9 @@ const LANGUAGES = Object.freeze({
   'bal-PK': row({ script: 'Arabic' }),
   'ta-LK': row({ script: 'Tamil', sonioxCode: 'ta' }),
   es: row({ script: 'Latin', sonioxCode: 'es' }),
+  // Brazilian Portuguese: Soniox speaks `pt`; no default voice until one is verified with
+  // native listeners — name it with SONIOX_TTS_VOICE_PT_BR.
+  'pt-BR': row({ script: 'Latin', sonioxCode: 'pt', symbols: PORTUGUESE_ROW }),
 });
 
 // Loaded on first use, so a note in a language with no number rule never loads one.

@@ -25,8 +25,9 @@ const { deliverTts } = require('./tts/deliver');
 
 // Greetings and acknowledgements that are not names (English, and the
 // romanized forms teachers commonly type in the supported languages).
-const GREETINGS = 'hi|hello|hey|hiya|salam|salaam|assalam(?:u|o)?\\s*(?:o\\s*)?alaikum|aoa|good\\s+(?:morning|afternoon|evening)|hola|marhaba';
-const ACKS = 'ok|okay|yes|no|thanks|thank\\s+you|sure|fine';
+// Portuguese "olá" only with its accent: unaccented "Ola" is a given name.
+const GREETINGS = 'hi|hello|hey|hiya|salam|salaam|assalam(?:u|o)?\\s*(?:o\\s*)?alaikum|aoa|good\\s+(?:morning|afternoon|evening)|hola|marhaba|oi|olá|bom\\s+dia|boa\\s+(?:tarde|noite)';
+const ACKS = 'ok|okay|yes|no|thanks|thank\\s+you|sure|fine|sim|não|nao|obrigad[oa]|valeu|beleza|blz|tudo\\s+bem|tá|certo';
 const GREETING_ONLY_RE = new RegExp(`^(?:${GREETINGS})$`, 'i');
 const ACK_RE = new RegExp(`^(?:${ACKS})$`, 'i');
 // A greeting in front of something else. The separator must hold a space or
@@ -38,20 +39,20 @@ const GREETING_LEAD_RE = new RegExp(`^(${GREETINGS})([\\s,.!]*[\\s,][\\s,.!]*)(\
 // name, not as a greeting to them.
 const NAME_LIKE_GREETING_RE = /^(?:salam|salaam)$/i;
 // What a teacher writes before their name when they introduce themselves.
-const INTRODUCTION_RE = /^(?:my name is|i am|i'm|im|this is|it's|its|call me|mera naam|me llamo|soy|mi nombre es|اسمي|انا|أنا)\s/i;
+const INTRODUCTION_RE = /^(?:my name is|i am|i'm|im|this is|it's|its|call me|mera naam|me llamo|soy|mi nombre es|اسمي|انا|أنا|meu nome é|meu nome e|me chamo|eu me chamo|eu sou o|eu sou a|eu sou|sou o|sou a|sou|pode me chamar de|aqui é o|aqui é a|aqui é)\s/i;
 // A literal placeholder (a client that fills an empty field, or a teacher
 // testing) is never a name; "Teacher: Null" is the bug this guards.
 const PLACEHOLDER_RE = /^(?:null|undefined|none)$/i;
 // "Yes" to "Is "Salam" your name?" is as clear as sending Salam again.
-const AFFIRMATIVE_RE = /^(?:yes|yeah|yep|ok|okay|haan|han|ji|jee|si|sí|نعم|ہاں|جی)$/i;
+const AFFIRMATIVE_RE = /^(?:yes|yeah|yep|ok|okay|haan|han|ji|jee|si|sí|نعم|ہاں|جی|sim|isso|isso mesmo|claro|pode|pode sim|é|é sim)$/i;
 // An introduction in front of the name, for reading what follows it (the
 // greeting before it, if any, already stripped). Wider than INTRODUCTION_RE:
 // it also takes the forms that parseNameReply strips with no greeting first.
-const INTRODUCTION_PREFIX_RE = /^(?:my name is|i am|i'm|i’m|im|this is|it's|its|call me|mera naam|میرا نام|naam|نام|me llamo|soy|mi nombre es|اسمي|انا|أنا)\s+/i;
+const INTRODUCTION_PREFIX_RE = /^(?:my name is|i am|i'm|i’m|im|this is|it's|its|call me|mera naam|میرا نام|naam|نام|me llamo|soy|mi nombre es|اسمي|انا|أنا|meu nome é|meu nome e|me chamo|eu me chamo|eu sou o|eu sou a|eu sou|sou o|sou a|sou|pode me chamar de|aqui é o|aqui é a|aqui é)\s+/i;
 // The introductions that say plainly a name follows, so the name is taken
 // with no confirm while the Matrix offer is open. Not "it's": "it's raining"
 // is chat, and "it's Sadia" still gets the confirm.
-const EXPLICIT_INTRODUCTION_RE = /^(?:my name is|i am|i'm|i’m|im|this is|call me|mera naam|میرا نام|naam|نام|me llamo|soy|mi nombre es|اسمي|انا|أنا)\s+/i;
+const EXPLICIT_INTRODUCTION_RE = /^(?:my name is|i am|i'm|i’m|im|this is|call me|mera naam|میرا نام|naam|نام|me llamo|soy|mi nombre es|اسمي|انا|أنا|meu nome é|meu nome e|me chamo|eu me chamo|eu sou o|eu sou a|eu sou|sou o|sou a|sou|pode me chamar de|aqui é o|aqui é a|aqui é)\s+/i;
 // Words a name reply does not start with: the first word of a question or a
 // request, a pronoun or article, a feature, a word people send after a
 // greeting ("Hello Rumi", "Hi there"), or a thanks or acknowledgement sent
@@ -67,13 +68,21 @@ const NOT_A_NAME_WORDS = new Set([
   'rumi', 'there', 'everyone', 'all', 'sir', 'madam', 'miss', 'teacher',
   'yes', 'no', 'good', 'great', 'nice', 'cool', 'fine',
   'got', 'thank', 'thanks', 'thx', 'shukriya', 'shukria', 'gracias', 'shukran',
+  // Brazilian Portuguese: question/request words, pronouns, articles, feature
+  // and school words, and thanks/acks that open chat rather than a name.
+  // Words that are also given names (Faz, Bem, Ta) are deliberately left out.
+  'como', 'que', 'quê', 'qual', 'quais', 'quando', 'onde', 'quem', 'por', 'porque', 'porquê',
+  'pode', 'posso', 'quero', 'queria', 'preciso', 'faça', 'fazer', 'crie', 'criar', 'manda', 'mande', 'me', 'ajuda', 'ajude',
+  'eu', 'você', 'voce', 'meu', 'minha', 'o', 'os', 'as', 'um', 'uma', 'não', 'nao', 'só', 'muito',
+  'plano', 'planos', 'aula', 'aulas', 'prova', 'atividade', 'atividades', 'turma', 'série', 'ano', 'leitura', 'vídeo', 'presença', 'professor', 'professora',
+  'obrigado', 'obrigada', 'valeu', 'tudo', 'beleza', 'legal', 'ótimo', 'otimo', 'sim', 'oi', 'olá', 'bom', 'boa',
 ]);
 // Letters (any script) and the marks that join a name: Mary-Jane, O'Neil.
 const NAME_WORD_RE = /^[\p{L}\p{M}'’.-]+$/u;
 // "Not now" to an offered name question. Romanized and native forms of the
 // supported languages. Matched against the whole reply, so a sentence that
 // starts with "no" ("no idea how to teach fractions") is not a decline.
-const DECLINE_RE = /^(?:no|nope|nah|no thanks|no thank you|no thx|not now|not yet|not today|later|maybe later|skip|skip it|nahi|nahin|nahi shukriya|baad mein|baad main|phir kabhi|نہیں|بعد میں|ابھی نہیں|لا|لا شكرا|لاحقا|ahora no|más tarde|mas tarde)$/i;
+const DECLINE_RE = /^(?:no|nope|nah|no thanks|no thank you|no thx|not now|not yet|not today|later|maybe later|skip|skip it|nahi|nahin|nahi shukriya|baad mein|baad main|phir kabhi|نہیں|بعد میں|ابھی نہیں|لا|لا شكرا|لاحقا|ahora no|más tarde|mas tarde|não|nao|agora não|agora nao|depois|mais tarde|não obrigado|não obrigada|nao obrigado|nao obrigada|pular|deixa pra depois)$/i;
 
 // The name question, worded for why it is asked. 'requested' and 'offer' are used on
 // Matrix, where a person can register before using a feature; 'offer' comes
@@ -89,19 +98,22 @@ const NAME_QUESTIONS = {
     'sd-PK': "واسي، آئون توهان کي ڇا سڏيان؟",
     'ps-PK': "په لاره، زه تاسو ته څه ووایم؟",
     'pa-PK': "ویسے، میں تہاڈا ناں کی رکھاں؟",
-    'ta-LK': "சொல்லுங்க, உங்களை என்னன்னு கூப்பிடட்டுமா?"
+    'ta-LK': "சொல்லுங்க, உங்களை என்னன்னு கூப்பிடட்டுமா?",
+    'pt-BR': "Aliás, como você gostaria que eu te chamasse?"
   },
   requested: {
     en: "Let's get you registered. What should I call you?",
     ur: "آئیں آپ کو رجسٹر کرتے ہیں۔ میں آپ کو کس نام سے بلاؤں؟",
     ar: "لنسجّلك الآن. ماذا أناديك؟",
-    es: "Vamos a registrarte. ¿Cómo te llamo?"
+    es: "Vamos a registrarte. ¿Cómo te llamo?",
+    'pt-BR': "Vamos fazer seu cadastro. Como você gostaria que eu te chamasse?"
   },
   offer: {
     en: "By the way, what should I call you? Tell me your name to register — or just keep chatting; you can type register any time.",
     ur: "ویسے، میں آپ کو کس نام سے بلاؤں؟ رجسٹر ہونے کے لیے اپنا نام بتا دیں — یا بس بات جاری رکھیں؛ آپ کسی بھی وقت register لکھ سکتے ہیں۔",
     ar: "بالمناسبة، ماذا أناديك؟ أخبرني باسمك للتسجيل — أو تابع الحديث فقط؛ يمكنك كتابة register في أي وقت.",
-    es: "Por cierto, ¿cómo te llamo? Dime tu nombre para registrarte — o simplemente sigue conversando; puedes escribir register cuando quieras."
+    es: "Por cierto, ¿cómo te llamo? Dime tu nombre para registrarte — o simplemente sigue conversando; puedes escribir register cuando quieras.",
+    'pt-BR': "Aliás, como você gostaria que eu te chamasse? Me diga seu nome para fazer o cadastro — ou é só continuar a conversa; você pode digitar register quando quiser."
   }
 };
 
@@ -110,7 +122,8 @@ const DECLINE_MESSAGES = {
   en: "No problem — type register whenever you'd like to.",
   ur: "کوئی بات نہیں — جب چاہیں register لکھ دیں۔",
   ar: "لا مشكلة — اكتب register متى شئت.",
-  es: "No hay problema — escribe register cuando quieras."
+  es: "No hay problema — escribe register cuando quieras.",
+  'pt-BR': "Sem problema — é só digitar register quando quiser."
 };
 
 // The word Rumi asked about ("Is "Salam" your name?", or on Matrix "Shall I
@@ -588,7 +601,9 @@ class FeatureRegistrationService {
       // Arabic
       /^(اسمي|انا|أنا)\s+/i,
       // Spanish
-      /^(me llamo|soy|mi nombre es)\s+/i
+      /^(me llamo|soy|mi nombre es)\s+/i,
+      // Brazilian Portuguese (longest forms first, so "eu sou a" wins over "sou")
+      /^(meu nome é|meu nome e|me chamo|eu me chamo|eu sou o|eu sou a|eu sou|sou o|sou a|sou|pode me chamar de|aqui é o|aqui é a|aqui é)\s+/i
     ];
 
     for (const prefix of prefixes) {
@@ -831,6 +846,7 @@ class FeatureRegistrationService {
         'ps-PK': `ستاسو سره په لیدو خوشحاله شوم، ${firstName}!`,
         'pa-PK': `تہانوں مل کے خوشی ہوئی، ${firstName}!`,
         'ta-LK': `சந்திப்பதில் மகிழ்ச்சி, ${firstName}!`,
+        'pt-BR': `Prazer em te conhecer, ${firstName}! No que vamos trabalhar agora?`,
       };
       const message = noPortal[language] || noPortal.en;
       await WhatsAppService.sendMessage(phoneNumber, message);
@@ -865,6 +881,13 @@ ${portalUrl}
 ${portalUrl}
 
 Este enlace expira en 7 días. ¿En qué te gustaría trabajar a continuación?`,
+
+      'pt-BR': `Prazer em te conhecer, ${firstName}! Também criei o seu portal pessoal da Rumi, onde você acompanha a sua evolução e encontra todos os seus planos de aula, relatórios de coaching e muito mais.
+
+🔗 *Configure o seu portal:*
+${portalUrl}
+
+Este link expira em 7 dias. No que vamos trabalhar agora?`,
 
       'bal-PK': `توارا گُڈ چاتین، ${firstName}! منا توارا Rumi پورٹل ہم جوڑ کتگ، جتا تو وتی ترقی چاراں بکنئے۔
 

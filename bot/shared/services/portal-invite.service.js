@@ -55,6 +55,7 @@ const SIGN_IN_LINE = {
   ur: (n) => `آپ اپنے فون نمبر ${n} سے لاگ ان کریں گے۔`,
   ar: (n) => `ستسجل الدخول برقم هاتفك ${n}.`,
   es: (n) => `Iniciarás sesión con tu número de teléfono, ${n}.`,
+  'pt-BR': (n) => `O login é feito com o seu número de telefone, ${n}.`,
 };
 
 // A coach's portal also has the observe view (dashboard/routes/portal-coach.routes.js).
@@ -63,6 +64,7 @@ const COACH_LINE = {
   ur: 'بطور کوچ، آپ کو پورٹل کے مینو میں *Observations* کے تحت اپنے کلاس روم مشاہدات بھی ملیں گے۔',
   ar: 'بصفتك مدرباً، ستجد أيضاً ملاحظاتك الصفية تحت *Observations* في قائمة البوابة.',
   es: 'Como coach, también encontrarás tus observaciones de aula en *Observations*, en el menú del portal.',
+  'pt-BR': 'Na função de coach, você também encontra suas observações de sala de aula em *Observations*, no menu do portal.',
 };
 
 class PortalInviteService {
@@ -168,7 +170,14 @@ ${portalUrl}
 🔗 *Configura tu portal:*
 ${portalUrl}
 
-Este enlace expira en 7 días. Haz clic en él para crear tu contraseña e iniciar sesión.`
+Este enlace expira en 7 días. Haz clic en él para crear tu contraseña e iniciar sesión.`,
+
+        'pt-BR': `Ótimo! Criei o seu portal pessoal do Rumi, onde você acessa todos os seus planos de aula, apresentações e relatórios de coaching.
+
+🔗 *Configure o seu portal:*
+${portalUrl}
+
+Este link expira em 7 dias. Clique nele para criar sua senha e entrar.`
       };
 
       // Get localized message (fallback to English if language not supported)
@@ -424,6 +433,7 @@ Este enlace expira en 7 días. Haz clic en él para crear tu contraseña e inici
         ur: `شکریہ، ${firstName}! آپ کی رجسٹریشن کامیاب ہو گئی ہے۔ آگے آپ کس چیز پر کام کرنا چاہیں گے؟`,
         ar: `شكراً، ${firstName}! تم تسجيلك بنجاح. ماذا تريد أن تعمل عليه بعد ذلك؟`,
         es: `¡Gracias, ${firstName}! Tu registro fue exitoso. ¿En qué te gustaría trabajar a continuación?`,
+        'pt-BR': `Pronto, ${firstName}! Seu cadastro foi concluído. Em que você gostaria de trabalhar agora?`,
       };
       return noPortal[language] || noPortal.en;
     }
@@ -489,7 +499,22 @@ A través del portal, puedes:
 
 Este enlace expira en 7 días. Configura tu contraseña ahora para comenzar a rastrear tu trayectoria.
 
-¿En qué te gustaría trabajar a continuación?`
+¿En qué te gustaría trabajar a continuación?`,
+
+      'pt-BR': `Pronto, ${firstName}! Seu cadastro foi concluído. Também ativei o seu portal do Rumi.
+
+✅ *Configure o seu portal aqui:*
+${portalUrl}
+
+Pelo portal, você pode:
+• **Acompanhar sua evolução** - Veja como sua prática docente se desenvolve ao longo do tempo
+• **Rever sessões anteriores** - Acesse todos os seus planos de aula, apresentações e relatórios de coaching
+• **Analisar tendências** - Entenda padrões na sua prática em sala de aula com painéis visuais
+• **Montar sua biblioteca** - Guarde todos os seus recursos didáticos em um só lugar
+
+Este link expira em 7 dias. Crie sua senha agora para começar a acompanhar sua trajetória.
+
+Em que você gostaria de trabalhar agora?`
     };
 
     return messages[language] || messages.en;

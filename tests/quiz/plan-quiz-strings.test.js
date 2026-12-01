@@ -13,9 +13,21 @@
  * not come out.
  */
 const { UX_STRINGS, resolveUx } = require('../../bot/shared/config/ux-strings');
-// Every catalogue language the copy is written in (en + ur).
+// Every catalogue language the copy is written in (en + ur + pt-BR).
 const { CATALOGUE_LANGUAGES: LANGUAGE_OFFER } = require('../../bot/shared/config/ux-strings');
 const { genderedTeacherForms } = require('../../bot/shared/services/quiz/transcript-quiz-pedagogy');
+
+// The words each catalogue language uses for "lesson plan", and for the
+// recording/transcript the plan copy must never name. en and ur keep the English
+// term (the Urdu copy writes "lesson plan" in English letters).
+const LESSON_PLAN_WORD = { en: 'lesson plan', ur: 'lesson plan', 'pt-BR': 'plano de aula' };
+const RECORDING_WORDS = { en: /recording|transcript/, ur: /recording|transcript/, 'pt-BR': /recording|transcript|gravação|transcrição/ };
+const RETRY_WORDS = { en: /retry|tap|دوبارہ/, ur: /retry|tap|دوبارہ/, 'pt-BR': /retry|tap|tentar de novo|tente|toque|de novo/ };
+const TOPIC_FORBIDDEN = { en: /recording|transcript|lesson plan/, ur: /recording|transcript|lesson plan/, 'pt-BR': /recording|transcript|lesson plan|gravação|transcrição|plano de aula/ };
+const wordsFor = (map, lang) => {
+  if (!map[lang]) throw new Error(`no vocabulary for catalogue language ${lang} — add it to this test`);
+  return map[lang];
+};
 
 const LP_KEYS = ['tqFailedLpSource', 'tqFailedLpSourceUnusable', 'tqFailedLpModel', 'tqFailedLpAuthor', 'tqFailedLpKeyConflict', 'tqFailedLpKeyDisagreement'];
 const cp = (s) => [...String(s)].length;
@@ -32,8 +44,8 @@ describe('LP-born quiz failure copy', () => {
   test.each(LP_KEYS)('%s names the lesson plan, never a recording or a transcript', (key) => {
     for (const lang of LANGUAGE_OFFER) {
       const s = UX_STRINGS[key][lang];
-      expect(s.toLowerCase()).toContain('lesson plan');
-      expect(s.toLowerCase()).not.toMatch(/recording|transcript/);
+      expect(s.toLowerCase()).toContain(wordsFor(LESSON_PLAN_WORD, lang));
+      expect(s.toLowerCase()).not.toMatch(wordsFor(RECORDING_WORDS, lang));
       // Urdu has its own words for both, and they are just as wrong here.
       expect(s).not.toMatch(/ریکارڈنگ|آواز کی فائل/);
     }
@@ -71,7 +83,7 @@ describe('the plan quiz row status in /quiz', () => {
     for (const lang of LANGUAGE_OFFER) {
       const s = UX_STRINGS.tqRowFailedLp[lang];
       expect(typeof s).toBe('string');
-      expect(s.toLowerCase()).not.toMatch(/retry|tap|دوبارہ/);
+      expect(s.toLowerCase()).not.toMatch(wordsFor(RETRY_WORDS, lang));
       expect(genderedTeacherForms(s, lang)).toEqual([]);
       // status half of a 72-code-point row description
       expect(cp(s)).toBeLessThanOrEqual(30);
@@ -94,7 +106,7 @@ describe('failureCopyKey — the failure copy is picked by the quiz SOURCE', () 
       const key = failureCopyKey(reason, 'topic');
       expect(LP_KEYS).not.toContain(key);
       expect(key).not.toBe('tqCouldNotMake');
-      for (const lang of LANGUAGE_OFFER) expect(UX_STRINGS[key][lang].toLowerCase()).not.toMatch(/recording|transcript|lesson plan/);
+      for (const lang of LANGUAGE_OFFER) expect(UX_STRINGS[key][lang].toLowerCase()).not.toMatch(wordsFor(TOPIC_FORBIDDEN, lang));
     }
   });
 

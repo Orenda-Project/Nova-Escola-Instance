@@ -21,6 +21,36 @@ const PAGE_TIMEOUT_MS = 120000; // 2 minutes — matches coaching
 // timer. The max-reached path bypasses this (fires immediately).
 const PAGE_RECEIPT_DEBOUNCE_MS = 2500;
 
+// Teacher-facing copy. Any language without an entry gets English (as before).
+// Button titles ≤20 chars.
+const COPY = {
+  intentBody: {
+    en: () => '📚 Looks like a textbook page — what would you like to do with it?',
+    ur: () => '📚 یہ کتاب کا صفحہ لگ رہا ہے۔ آپ کیا کرنا چاہیں گی؟',
+    'pt-BR': () => '📚 Parece uma página de livro didático. O que você quer fazer com ela?',
+  },
+  btnGenerateLp: { en: () => 'Generate Lesson Plan', ur: () => 'سبق بنائیں', 'pt-BR': () => 'Gerar plano de aula' },
+  btnExplain: { en: () => 'Explain this topic', ur: () => 'سمجھائیں', 'pt-BR': () => 'Explicar este tema' },
+  btnOther: { en: () => 'Something else', ur: () => 'کچھ اور', 'pt-BR': () => 'Outra coisa' },
+  maxReached: {
+    en: (n) => `📚 Page ${n} received. Maximum reached — generating your lesson plan now.`,
+    ur: (n) => `📚 صفحہ ${n} موصول۔ زیادہ سے زیادہ حد پوری — اب لیسن پلان بنائی جا رہی ہے۔`,
+    'pt-BR': (n) => `📚 Página ${n} recebida. Limite atingido — gerando o seu plano de aula agora.`,
+  },
+  pageReceived: {
+    en: (n) => `📚 Page ${n} received. Would you like to send another page?`,
+    ur: (n) => `📚 صفحہ ${n} موصول۔ کیا آپ ایک اور صفحہ بھیجنا چاہیں گی؟`,
+    'pt-BR': (n) => `📚 Página ${n} recebida. Quer enviar outra página?`,
+  },
+  btnMore: { en: () => 'Add another page', ur: () => 'مزید صفحہ', 'pt-BR': () => 'Mais uma página' },
+  btnDone: { en: () => 'Done', ur: () => 'مکمل', 'pt-BR': () => 'Pronto' },
+};
+
+function pageCopy(key, language, ...args) {
+  const entry = COPY[key];
+  return (entry[language] || entry.en)(...args);
+}
+
 const timers = new Map(); // sessionId → 2-min auto-Done timeoutHandle
 const receiptDebouncers = new Map(); // sessionId → receipt-notification debouncer
 
@@ -29,24 +59,18 @@ const receiptDebouncers = new Map(); // sessionId → receipt-notification debou
  * Asks the teacher what to do with this page (LP / explain / something else).
  */
 async function promptIntent({ sessionId, from, language, captionAlreadyHasIntent }) {
-  const isUrdu = language === 'ur';
-
   if (captionAlreadyHasIntent) {
     // Caption already says "make a lesson plan" or similar — skip the buttons,
     // jump straight into the collect-pages step.
     return startCollectingFromIntent({ sessionId, from, language });
   }
 
-  const body = isUrdu
-    ? '📚 یہ کتاب کا صفحہ لگ رہا ہے۔ آپ کیا کرنا چاہیں گی؟'
-    : '📚 Looks like a textbook page — what would you like to do with it?';
-
   await WhatsAppService.sendInteractiveButtons(from, {
-    body,
+    body: pageCopy('intentBody', language),
     buttons: [
-      { id: `pic_lp_start_${sessionId}`, title: isUrdu ? 'سبق بنائیں' : 'Generate Lesson Plan' },
-      { id: `pic_explain_${sessionId}`,  title: isUrdu ? 'سمجھائیں' : 'Explain this topic' },
-      { id: `pic_other_${sessionId}`,    title: isUrdu ? 'کچھ اور' : 'Something else' },
+      { id: `pic_lp_start_${sessionId}`, title: pageCopy('btnGenerateLp', language) },
+      { id: `pic_explain_${sessionId}`,  title: pageCopy('btnExplain', language) },
+      { id: `pic_other_${sessionId}`,    title: pageCopy('btnOther', language) },
     ],
   });
 }
@@ -93,13 +117,7 @@ async function appendPageAndPrompt({ sessionId, from, language, page }) {
     // Max-reached preempts any pending coalesce debouncer + the inactivity timer.
     cancelReceiptDebouncer(sessionId);
     cancelTimer(sessionId);
-    const isUrdu = language === 'ur';
-    await WhatsAppService.sendMessage(
-      from,
-      isUrdu
-        ? `📚 صفحہ ${pageCount} موصول۔ زیادہ سے زیادہ حد پوری — اب لیسن پلان بنائی جا رہی ہے۔`
-        : `📚 Page ${pageCount} received. Maximum reached — generating your lesson plan now.`
-    );
+    await WhatsAppService.sendMessage(from, pageCopy('maxReached', language, pageCount));
     return { autoComplete: true, pageCount };
   }
 
@@ -141,14 +159,11 @@ function cancelReceiptDebouncer(sessionId) {
  * Send "Page N received. Add another or Done?" buttons.
  */
 async function sendPageReceivedPrompt({ sessionId, from, language, pageCount }) {
-  const isUrdu = language === 'ur';
   await WhatsAppService.sendInteractiveButtons(from, {
-    body: isUrdu
-      ? `📚 صفحہ ${pageCount} موصول۔ کیا آپ ایک اور صفحہ بھیجنا چاہیں گی؟`
-      : `📚 Page ${pageCount} received. Would you like to send another page?`,
+    body: pageCopy('pageReceived', language, pageCount),
     buttons: [
-      { id: `pic_more_${sessionId}`, title: isUrdu ? 'مزید صفحہ' : 'Add another page' },
-      { id: `pic_done_${sessionId}`, title: isUrdu ? 'مکمل' : 'Done' },
+      { id: `pic_more_${sessionId}`, title: pageCopy('btnMore', language) },
+      { id: `pic_done_${sessionId}`, title: pageCopy('btnDone', language) },
     ],
   });
 }
@@ -223,4 +238,7 @@ module.exports = {
   scheduleAutoDone,
   cancelTimer,
   cancelReceiptDebouncer,
+  // Exposed for tests.
+  _COPY: COPY,
+  _pageCopy: pageCopy,
 };

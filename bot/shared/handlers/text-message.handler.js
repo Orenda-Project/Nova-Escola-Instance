@@ -20,6 +20,8 @@ const LessonPlanQueueService = require('../services/lesson-plan-queue.service');
 const handleCurriculumLessonPlan = require('./lesson-plan-v2.handler');
 const RegionFeaturesService = require('../services/region-features.service');
 const { getUserRegion, getUserLanguageRegion } = require('../utils/region');
+const { getForcedLanguage, forcedLanguageNotice } = require('../config/supported-languages');
+const { isReadingAvailable, readingUnavailableMessage } = require('../services/reading/reading-availability');
 const VideoOrchestrator = require('../services/video/video-orchestrator.service');
 const AttendanceDetectorService = require('../services/attendance-detector.service');
 const AttendanceEntryService = require('../services/attendance-entry.service');
@@ -417,7 +419,8 @@ async function handleTextMessage(message, from, messageBody, user = null) {
             en: `Shall I call you ${name}? Reply yes, or tell me your name.`,
             ur: `کیا میں آپ کو ${name} کہہ کر بلاؤں؟ ہاں لکھ دیں، یا اپنا نام بتا دیں۔`,
             ar: `هل أناديك ${name}؟ أجب بنعم، أو أخبرني باسمك.`,
-            es: `¿Te llamo ${name}? Responde sí, o dime tu nombre.`
+            es: `¿Te llamo ${name}? Responde sí, o dime tu nombre.`,
+            'pt-BR': `Posso te chamar de ${name}? Responda sim ou me diga seu nome.`
           };
           await WhatsAppService.sendMessage(from, confirmMessages[userLanguage] || confirmMessages.en);
         } else if (result.confirm) {
@@ -429,7 +432,8 @@ async function handleTextMessage(message, from, messageBody, user = null) {
             en: `Is "${name}" your name? Send it again and I'll use it, or tell me the name you'd like me to use.`,
             ur: `کیا "${name}" آپ کا نام ہے؟ یہی دوبارہ بھیج دیں تو میں یہی نام رکھوں گی، یا وہ نام بتا دیں جس سے آپ کو بلاؤں۔`,
             ar: `هل "${name}" اسمك؟ أرسله مرة أخرى وسأستخدمه، أو أخبرني بالاسم الذي تريد أن أناديك به.`,
-            es: `¿"${name}" es tu nombre? Envíalo otra vez y lo usaré, o dime el nombre que quieres que use.`
+            es: `¿"${name}" es tu nombre? Envíalo otra vez y lo usaré, o dime el nombre que quieres que use.`,
+            'pt-BR': `"${name}" é o seu nome? Envie de novo e eu passo a usá-lo, ou me diga o nome que você quer que eu use.`
           };
           await WhatsAppService.sendMessage(from, confirmMessages[userLanguage] || confirmMessages.en);
         } else {
@@ -439,7 +443,8 @@ async function handleTextMessage(message, from, messageBody, user = null) {
             en: "I didn't quite catch that. What name should I call you by?",
             ur: "میں سمجھ نہیں سکی۔ آپ کو کس نام سے بلاؤں؟",
             ar: "لم أفهم ذلك. ما اسمك؟",
-            es: "No entendí bien. ¿Cómo te llamo?"
+            es: "No entendí bien. ¿Cómo te llamo?",
+            'pt-BR': "Não entendi bem. Como posso te chamar?"
           };
           await WhatsAppService.sendMessage(from, retryMessages[userLanguage] || retryMessages.en);
         }
@@ -483,7 +488,8 @@ async function handleTextMessage(message, from, messageBody, user = null) {
       en: "✅ I've switched to English. How can I help you today?",
       ur: "✅ میں نے اردو میں تبدیل کر دیا ہے۔ آج میں آپ کی کیسے مدد کر سکتی ہوں؟",
       ar: "✅ لقد تحولت إلى اللغة العربية. كيف يمكنني مساعدتك اليوم؟",
-      es: "✅ He cambiado al español. ¿Cómo puedo ayudarte hoy?"
+      es: "✅ He cambiado al español. ¿Cómo puedo ayudarte hoy?",
+      'pt-BR': "✅ Mudei para o português. Como posso ajudar você hoje?"
     };
 
     await WhatsAppService.sendMessage(from, confirmations[overrideLanguage]);
@@ -664,6 +670,13 @@ async function handleTextMessage(message, from, messageBody, user = null) {
   // ============================================================
   if (trimmedMessage === '/reading test' || trimmedMessage === '/readingtest') {
     logToFile('📖 /reading test command detected', { userId: user?.id, phoneNumber: from });
+
+    // A deployment forced to a language without reading norms (e.g. pt-BR) says so plainly.
+    if (!isReadingAvailable(responseLanguage)) {
+      typingController.stop();
+      await WhatsAppService.sendMessage(from, readingUnavailableMessage(responseLanguage));
+      return;
+    }
 
     if (!user) {
       // Edge case: user not found in database
@@ -913,9 +926,11 @@ async function handleTextMessage(message, from, messageBody, user = null) {
       header: '🎬 Student Videos',
       body: ({
         ur: 'اپنی کلاس، مضمون اور موضوع چنیں — میں ویڈیو آپ کی چیٹ میں بھیج دوں گا۔',
+        'pt-BR': 'Escolha a turma, a disciplina e o tema — eu envio o vídeo aqui na conversa.',
       })[responseLanguage] || 'Pick a class, subject and topic — I will send the video to your chat.',
       buttonText: ({
         ur: 'تلاش کریں',
+        'pt-BR': 'Explorar',
       })[responseLanguage] || 'Browse',
       flowToken: videoFlowToken,
     });
@@ -1424,7 +1439,8 @@ async function handleTextMessage(message, from, messageBody, user = null) {
               en: "✅ Okay! Starting fresh.\n\nTo begin a new coaching session, please send me:\n1️⃣ Your classroom audio or video\n2️⃣ Your lesson plan (PDF or text)",
               ur: "✅ ٹھیک ہے! نیا آغاز کرتے ہیں۔\n\nنیا کوچنگ سیشن شروع کرنے کے لیے، براہ کرم بھیجیں:\n1️⃣ اپنی کلاس روم آڈیو یا ویڈیو\n2️⃣ اپنا لیسن پلان (PDF یا ٹیکسٹ)",
               ar: "✅ حسناً! نبدأ من جديد.\n\nلبدء جلسة تدريب جديدة، يرجى إرسال:\n1️⃣ صوت أو فيديو الفصل الدراسي\n2️⃣ خطة الدرس (PDF أو نص)",
-              es: "✅ ¡De acuerdo! Empecemos de nuevo.\n\nPara comenzar una nueva sesión de coaching, envíame:\n1️⃣ Tu audio o video del aula\n2️⃣ Tu plan de lección (PDF o texto)"
+              es: "✅ ¡De acuerdo! Empecemos de nuevo.\n\nPara comenzar una nueva sesión de coaching, envíame:\n1️⃣ Tu audio o video del aula\n2️⃣ Tu plan de lección (PDF o texto)",
+              'pt-BR': "✅ Combinado! Vamos começar do zero.\n\nPara iniciar uma nova sessão de coaching, me envie:\n1️⃣ O áudio ou vídeo da sua aula\n2️⃣ O seu plano de aula (PDF ou texto)"
             };
 
             await WhatsAppService.sendMessage(from, freshMessages[responseLanguage] || freshMessages.en);
@@ -1445,7 +1461,8 @@ async function handleTextMessage(message, from, messageBody, user = null) {
               en: "✅ Got it! I've archived that session. What would you like to do now?",
               ur: "✅ سمجھ گئی! میں نے اس سیشن کو آرکائیو کر دیا۔ اب آپ کیا کرنا چاہتے ہیں؟",
               ar: "✅ فهمت! لقد أرشفت تلك الجلسة. ماذا تريد أن تفعل الآن؟",
-              es: "✅ ¡Entendido! He archivado esa sesión. ¿Qué te gustaría hacer ahora?"
+              es: "✅ ¡Entendido! He archivado esa sesión. ¿Qué te gustaría hacer ahora?",
+              'pt-BR': "✅ Entendi! Arquivei essa sessão. O que você gostaria de fazer agora?"
             };
 
             await WhatsAppService.sendMessage(from, ignoreMessages[responseLanguage] || ignoreMessages.en);
@@ -1457,7 +1474,8 @@ async function handleTextMessage(message, from, messageBody, user = null) {
               en: "I didn't quite understand. Please reply with *1*, *2*, or *3*:",
               ur: "میں سمجھ نہیں پائی۔ براہ کرم *1*، *2*، یا *3* سے جواب دیں:",
               ar: "لم أفهم تماماً. يرجى الرد بـ *1* أو *2* أو *3*:",
-              es: "No entendí bien. Por favor responde con *1*, *2* o *3*:"
+              es: "No entendí bien. Por favor responde con *1*, *2* o *3*:",
+              'pt-BR': "Não entendi bem. Por favor, responda com *1*, *2* ou *3*:"
             };
 
             await WhatsAppService.sendMessage(from, clarificationMessages[responseLanguage] || clarificationMessages.en);
@@ -1554,7 +1572,8 @@ async function handleTextMessage(message, from, messageBody, user = null) {
     // Guide user to use a feature instead (only for users with 0 features)
     const guideMessages = {
       en: "I'll ask for your name after you try one of my features! You can:\n\n• Request a *lesson plan* - just tell me a topic\n• Start a *reading assessment* - type /reading test\n• Get *coaching feedback* - send me your classroom audio\n• Create a *video* - type /video\n\nWhat would you like to try?",
-      ur: "میں آپ کا نام پوچھوں گی جب آپ میری کوئی feature استعمال کریں گے!\n\n• *لیسن پلان* کی درخواست کریں - بس موضوع بتائیں\n• *ریڈنگ ٹیسٹ* شروع کریں - /reading test ٹائپ کریں\n• *کوچنگ فیڈبیک* حاصل کریں - اپنی کلاس کی آڈیو بھیجیں\n• *ویڈیو* بنائیں - /video ٹائپ کریں\n\nآپ کیا آزمانا چاہیں گے؟"
+      ur: "میں آپ کا نام پوچھوں گی جب آپ میری کوئی feature استعمال کریں گے!\n\n• *لیسن پلان* کی درخواست کریں - بس موضوع بتائیں\n• *ریڈنگ ٹیسٹ* شروع کریں - /reading test ٹائپ کریں\n• *کوچنگ فیڈبیک* حاصل کریں - اپنی کلاس کی آڈیو بھیجیں\n• *ویڈیو* بنائیں - /video ٹائپ کریں\n\nآپ کیا آزمانا چاہیں گے؟",
+      'pt-BR': "Vou perguntar o seu nome depois que você experimentar um dos meus recursos! Você pode:\n\n• Pedir um *plano de aula* - é só me dizer um tema\n• Receber *feedback de coaching* - envie o áudio da sua aula\n• Criar um *vídeo* - digite /video\n\nO que você gostaria de experimentar?"
     };
 
     await WhatsAppService.sendMessage(from, guideMessages[responseLanguage] || guideMessages.en);
@@ -1566,14 +1585,24 @@ async function handleTextMessage(message, from, messageBody, user = null) {
     logToFile('🌐 Language command detected');
     typingController.stop();
 
+    // Single-language deployment (FORCED_LANGUAGE): there is no choice to offer.
+    const forcedLanguage = getForcedLanguage();
+    if (forcedLanguage) {
+      await WhatsAppService.sendMessage(from, forcedLanguageNotice(forcedLanguage));
+      return;
+    }
+
     // Check if user is in an active coaching session
     if (sessionId && user?.id) {
       const sessionType = await redisService.get(`session:${sessionId}:type`);
       if (sessionType === 'coaching' || sessionType === 'coaching_active') {
         // Block language change during coaching session
-        const blockMessage = responseLanguage === 'ur'
-          ? '⚠️ آپ ابھی کوچنگ سیشن میں ہیں۔ سیشن ختم ہونے کے بعد زبان تبدیل کر سکتے ہیں۔'
-          : 'You can change language after the coaching session completes.';
+        const blockMessages = {
+          ur: '⚠️ آپ ابھی کوچنگ سیشن میں ہیں۔ سیشن ختم ہونے کے بعد زبان تبدیل کر سکتے ہیں۔',
+          'pt-BR': '⚠️ Você está em uma sessão de coaching. Dá para trocar o idioma quando a sessão terminar.'
+        };
+        const blockMessage = blockMessages[responseLanguage]
+          || 'You can change language after the coaching session completes.';
         await WhatsAppService.sendMessage(from, blockMessage);
         return;
       }
@@ -1599,6 +1628,7 @@ async function handleTextMessage(message, from, messageBody, user = null) {
         const blockMessage = ({
           ur: '⚠️ آپ ابھی کوچنگ سیشن میں ہیں۔ سیشن ختم ہونے کے بعد سیٹنگز تبدیل کر سکتے ہیں۔',
           sw: '⚠️ Uko katika kipindi cha kufundisha sasa. Unaweza kubadilisha mipangilio baada ya kipindi kukamilika.',
+          'pt-BR': '⚠️ Você está em uma sessão de coaching. Dá para mudar as configurações quando a sessão terminar.',
         })[responseLanguage] || 'You can change settings after the coaching session completes.';
         await WhatsAppService.sendMessage(from, blockMessage);
         return;
@@ -1615,6 +1645,7 @@ async function handleTextMessage(message, from, messageBody, user = null) {
         body: ({
           ur: 'اپنی زبان اور آبزرویشن ٹول کی ترجیحات اپ ڈیٹ کریں۔',
           sw: 'Sasisha mapendeleo yako ya lugha na zana ya uchunguzi.',
+          'pt-BR': 'Atualize suas preferências de idioma e de ferramenta de observação.',
         })[responseLanguage] || 'Update your language and observation tool preferences.',
         buttons: [{ id: 'open_modal:settings', title: 'Open Settings' }],
       });
@@ -1631,6 +1662,7 @@ async function handleTextMessage(message, from, messageBody, user = null) {
         body: ({
           ur: 'اپنی زبان اور آبزرویشن ٹول کی ترجیحات اپ ڈیٹ کریں۔',
           sw: 'Sasisha mapendeleo yako ya lugha na zana ya uchunguzi.',
+          'pt-BR': 'Atualize suas preferências de idioma e de ferramenta de observação.',
         })[responseLanguage] || 'Update your language and observation tool preferences.',
         buttons: [{ id: 'discord_start_flow:settings', title: 'Open Settings' }],
       });
@@ -1650,10 +1682,12 @@ async function handleTextMessage(message, from, messageBody, user = null) {
       body: ({
         ur: 'اپنی زبان اور آبزرویشن ٹول کی ترجیحات اپ ڈیٹ کریں۔',
         sw: 'Sasisha mapendeleo yako ya lugha na zana ya uchunguzi.',
+        'pt-BR': 'Atualize suas preferências de idioma e de ferramenta de observação.',
       })[responseLanguage] || 'Update your language and observation tool preferences.',
       buttonText: ({
         ur: 'سیٹنگز کھولیں',
         sw: 'Fungua Mipangilio',
+        'pt-BR': 'Abrir configurações',
       })[responseLanguage] || 'Open Settings',
       flowToken
     });
@@ -1739,9 +1773,11 @@ async function handleTextMessage(message, from, messageBody, user = null) {
           header: 'Homework',
           body: ({
             ur: 'اپنی جماعت، مضمون اور وہ ابواب منتخب کریں جو آپ پڑھا چکے ہیں۔',
+            'pt-BR': 'Escolha a turma, a disciplina e os capítulos que você já trabalhou.',
           })[responseLanguage] || 'Pick your class, subject and the chapters you have already taught.',
           buttonText: ({
             ur: 'ہوم ورک حاصل کریں',
+            'pt-BR': 'Gerar lição de casa',
           })[responseLanguage] || 'Get Homework',
           flowToken,
         });
@@ -1751,6 +1787,7 @@ async function handleTextMessage(message, from, messageBody, user = null) {
       // Guard: unregistered user or flow id not configured.
       await WhatsAppService.sendMessage(from, ({
         ur: 'ہوم ورک فی الحال دستیاب نہیں ہے۔ براہ کرم بعد میں دوبارہ کوشش کریں۔',
+        'pt-BR': 'A lição de casa não está disponível agora. Tente de novo mais tarde.',
       })[responseLanguage] || 'Homework is not available right now. Please try again later.');
       return;
     }
@@ -1928,7 +1965,8 @@ async function handleTextMessage(message, from, messageBody, user = null) {
 
     const guideMessages = {
       en: "I'll ask for your name after you try one of my features! You can:\n\n• Request a *lesson plan* - just tell me a topic\n• Start a *reading assessment* - type /reading test\n• Get *coaching feedback* - send me your classroom audio\n• Create a *video* - type /video\n\nWhat would you like to try?",
-      ur: "میں آپ کا نام پوچھوں گی جب آپ میری کوئی feature استعمال کریں گے!\n\n• *لیسن پلان* کی درخواست کریں - بس موضوع بتائیں\n• *ریڈنگ ٹیسٹ* شروع کریں - /reading test ٹائپ کریں\n• *کوچنگ فیڈبیک* حاصل کریں - اپنی کلاس کی آڈیو بھیجیں\n• *ویڈیو* بنائیں - /video ٹائپ کریں\n\nآپ کیا آزمانا چاہیں گے؟"
+      ur: "میں آپ کا نام پوچھوں گی جب آپ میری کوئی feature استعمال کریں گے!\n\n• *لیسن پلان* کی درخواست کریں - بس موضوع بتائیں\n• *ریڈنگ ٹیسٹ* شروع کریں - /reading test ٹائپ کریں\n• *کوچنگ فیڈبیک* حاصل کریں - اپنی کلاس کی آڈیو بھیجیں\n• *ویڈیو* بنائیں - /video ٹائپ کریں\n\nآپ کیا آزمانا چاہیں گے؟",
+      'pt-BR': "Vou perguntar o seu nome depois que você experimentar um dos meus recursos! Você pode:\n\n• Pedir um *plano de aula* - é só me dizer um tema\n• Receber *feedback de coaching* - envie o áudio da sua aula\n• Criar um *vídeo* - digite /video\n\nO que você gostaria de experimentar?"
     };
 
     await WhatsAppService.sendMessage(from, guideMessages[responseLanguage] || guideMessages.en);
@@ -2111,6 +2149,9 @@ async function handleTextMessage(message, from, messageBody, user = null) {
       // Spanish
       'hacer un video', 'crear video', 'generar video', 'hazme un video',
       'crea un video', 'haz un video sobre',
+      // Portuguese (Brazil)
+      'faça um vídeo', 'faz um vídeo', 'crie um vídeo', 'criar um vídeo', 'gere um vídeo',
+      'gerar um vídeo', 'gerar vídeo', 'fazer um vídeo', 'me faça um vídeo',
       // Punjabi
       'ویڈیو بنا', 'ویڈیو بناؤ جی', 'video bana ji',
       // Sindhi
@@ -2285,6 +2326,12 @@ async function handleLessonPlanRequest(from, messageBody, user, sessionId, respo
         successWithPdf: (topic) => `✅ ¡Tu plan de lección está listo!\n\nTema: ${topic}\n\nEste plan de lección de cinco pasos está listo para usar en tu clase.`,
         successWithoutPdf: (topic, url) => `✅ ¡Tu plan de lección está listo!\n\n📊 Tema: ${topic}\n\n🔗 Enlace: ${url}\n\nNota: PDF no disponible. Por favor ver desde el enlace de Gamma.`,
         error: "Lo siento, hubo un error al crear el plan de lección. Por favor intenta de nuevo."
+      },
+      'pt-BR': {
+        preparing: "Estou preparando um plano de aula detalhado em cinco etapas para você. Aguarde um instante...",
+        successWithPdf: (topic) => `✅ Seu plano de aula está pronto!\n\nTema: ${topic}\n\nEste plano de aula em cinco etapas já pode ser usado na sua turma.`,
+        successWithoutPdf: (topic, url) => `✅ Seu plano de aula está pronto!\n\n📊 Tema: ${topic}\n\n🔗 Link: ${url}\n\nObs.: o PDF não está disponível. Veja pelo link do Gamma.`,
+        error: "Desculpe, houve um erro ao criar o plano de aula. Tente de novo, por favor."
       }
     };
 
@@ -2356,7 +2403,8 @@ async function handleLessonPlanRequest(from, messageBody, user, sessionId, respo
       en: "Sorry, there was an error creating the lesson plan. Please try again.",
       ur: 'معذرت، سبق کا منصوبہ بناتے وقت خرابی آ گئی۔ براہ کرم دوبارہ کوشش کریں۔',
       ar: "عذرًا، حدث خطأ في إنشاء خطة الدرس. يرجى المحاولة مرة أخرى.",
-      es: "Lo siento, hubo un error al crear el plan de lección. Por favor intenta de nuevo."
+      es: "Lo siento, hubo un error al crear el plan de lección. Por favor intenta de nuevo.",
+      'pt-BR': "Desculpe, houve um erro ao criar o plano de aula. Tente de novo, por favor."
     };
 
     await WhatsAppService.sendMessage(
@@ -2416,6 +2464,12 @@ async function handlePresentationRequest(from, messageBody, user, sessionId, res
         successWithPdf: (topic) => `✅ ¡Tu presentación está lista!\n\n📊 Tema: ${topic}\n\nEsta presentación está lista para usar en tu clase.`,
         successWithoutPdf: (topic, url) => `✅ ¡Tu presentación está lista!\n\n📊 Tema: ${topic}\n\n🔗 Enlace: ${url}\n\nNota: PDF no disponible. Por favor ver desde el enlace de Gamma.`,
         error: "Lo siento, hubo un error al crear la presentación. Por favor intenta de nuevo."
+      },
+      'pt-BR': {
+        preparing: "Estou preparando uma apresentação didática para você. Aguarde um instante...",
+        successWithPdf: (topic) => `✅ Sua apresentação está pronta!\n\n📊 Tema: ${topic}\n\nEsta apresentação já pode ser usada na sua turma.`,
+        successWithoutPdf: (topic, url) => `✅ Sua apresentação está pronta!\n\n📊 Tema: ${topic}\n\n🔗 Link: ${url}\n\nObs.: o PDF não está disponível. Veja pelo link do Gamma.`,
+        error: "Desculpe, houve um erro ao criar a apresentação. Tente de novo, por favor."
       }
     };
 
@@ -2487,7 +2541,8 @@ async function handlePresentationRequest(from, messageBody, user, sessionId, res
       en: "Sorry, there was an error creating the presentation. Please try again.",
       ur: 'معذرت، پریزنٹیشن بناتے وقت خرابی آ گئی۔ براہ کرم دوبارہ کوشش کریں۔',
       ar: "عذرًا، حدث خطأ في إنشاء العرض التقديمي. يرجى المحاولة مرة أخرى.",
-      es: "Lo siento, hubo un error al crear la presentación. Por favor intenta de nuevo."
+      es: "Lo siento, hubo un error al crear la presentación. Por favor intenta de nuevo.",
+      'pt-BR': "Desculpe, houve um erro ao criar a apresentação. Tente de novo, por favor."
     };
 
     await WhatsAppService.sendMessage(
@@ -2624,7 +2679,12 @@ async function showStuckSessionReminder(from, userId, language) {
               "1️⃣ Completarla\n" +
               "2️⃣ Empezar de nuevo\n" +
               "3️⃣ Ignorarla (la archivaré)\n\n" +
-              "Responde con 1, 2 o 3"
+              "Responde con 1, 2 o 3",
+          'pt-BR': "📝 A propósito, você tem uma sessão de coaching que ficou sem terminar. Você gostaria de:\n" +
+              "1️⃣ Concluir a sessão\n" +
+              "2️⃣ Começar do zero\n" +
+              "3️⃣ Ignorar (eu arquivo a sessão)\n\n" +
+              "Responda com 1, 2 ou 3"
         };
 
         await WhatsAppService.sendMessage(from, reminderMessages[language] || reminderMessages.en);

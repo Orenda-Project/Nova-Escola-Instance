@@ -60,7 +60,8 @@ async function generateRandomWords(wordCount, gradeLevel, language) {
       en: 'English',
       ur: 'Urdu',
       ar: 'Arabic',
-      es: 'Spanish'
+      es: 'Spanish',
+      'pt-BR': 'Brazilian Portuguese'
     };
 
     const prompt = `Generate 20-30 age-appropriate words for a reading fluency assessment.

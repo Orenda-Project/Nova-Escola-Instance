@@ -20,6 +20,81 @@ const DailyCaps = require('../limits/daily-caps');
 const LessonPlanAvailability = require('../lesson-plan-availability');
 const QuizInsightService = require('./quiz-insight.service');
 const { logToFile } = require('../../utils/logger');
+const { getForcedLanguage } = require('../../config/supported-languages');
+
+// Teacher-facing copy: English (unchanged, also what Urdu teachers get) and
+// pt-BR. Any language without an entry falls back to English.
+const COPY = {
+  registerFirst: {
+    en: () => 'Please register first — type /register and we\'ll continue.',
+    'pt-BR': () => 'Primeiro, faça o seu cadastro — envie /register e a gente continua.'
+  },
+  quizGone: {
+    en: () => "I couldn't find that quiz anymore. Type /quiz to start a fresh one.",
+    'pt-BR': () => 'Não encontrei mais esse quiz. Envie /quiz para começar um novo.'
+  },
+  nextTopicAsk: {
+    en: () => 'What\'s the next topic you\'re planning?',
+    'pt-BR': () => 'Qual é o próximo tema que você vai planejar?'
+  },
+  nextTopicOtherBtn: {
+    en: () => 'Type a different topic',
+    'pt-BR': () => 'Digitar outro tema'
+  },
+  nextTopicAskFree: {
+    en: () => 'What\'s the next topic you\'re planning? (Just type the topic name.)',
+    'pt-BR': () => 'Qual é o próximo tema que você vai planejar? (É só digitar o nome do tema.)'
+  },
+  nextTopicTypeIt: {
+    en: () => 'OK — type the next topic you\'re planning to teach.',
+    'pt-BR': () => 'OK — digite o próximo tema que você vai ensinar.'
+  },
+  nextTopicUnclear: {
+    en: () => 'I didn\'t catch that. Type the next topic name (e.g. "Atomic Structures").',
+    'pt-BR': () => 'Não entendi. Digite o nome do próximo tema (por exemplo: "Estrutura atômica").'
+  }
+};
+
+function followUpCopy(key, language) {
+  const entry = COPY[key];
+  return (entry[language] || entry.en)();
+}
+
+/** Language for a teacher row; a forced pt-BR deployment covers a missing row. */
+function teacherLanguage(user) {
+  return (user && user.preferred_language) || getForcedLanguage() || 'en';
+}
+
+/**
+ * The "Got it, building …" ack once the next topic is known. English keeps its
+ * original wording exactly; pt-BR gets its own sentence per follow-up kind.
+ */
+function buildFollowUpAck(kind, priorTopic, nextTopic, language) {
+  if (language === 'pt-BR') {
+    if (kind === 'extension_after_mastery') {
+      return `Entendi. Vou montar uma aula de aprofundamento sobre ${priorTopic} (avançando para ${nextTopic}). ~30 seg…`;
+    }
+    if (kind === 'next_topic_bridge') {
+      return `Entendi. Vou montar uma aula de transição de ${priorTopic} para ${nextTopic}. ~30 seg…`;
+    }
+    if (kind === 'revision_only') {
+      return `Entendi. Vou montar uma aula de revisão de 35 min sobre ${priorTopic}. ~30 seg…`;
+    }
+    return `Entendi. Vou montar uma aula de 35 min sobre ${nextTopic} que começa com 5 min de revisão de ${priorTopic}. ~30 seg…`;
+  }
+  const verbForBand = (kind === 'extension_after_mastery') ? 'an extension lesson on'
+                    : (kind === 'next_topic_bridge')        ? 'a next-topic lesson bridging from'
+                    : (kind === 'revision_only')            ? 'a 35-min revision lesson on'
+                    :                                          'a 35-min lesson on';
+  const target = (kind === 'next_topic_bridge')
+    ? `${priorTopic} into ${nextTopic}`
+    : (kind === 'extension_after_mastery')
+      ? `${priorTopic} (extending into ${nextTopic})`
+      : (kind === 'revision_only')
+        ? `${priorTopic}`
+        : `${nextTopic} that opens with a 5-min revision of ${priorTopic}`;
+  return `Got it. I'll build ${verbForBand} ${target}. ~30 sec…`;
+}
 
 const AWAITING_KEY = (userId) => `quiz:awaiting_next_topic:${userId}`;
 const AWAITING_TTL = 3600;     // 1h — comfortably under the 24h ceiling
@@ -42,8 +117,7 @@ const KIND_BY_PREFIX = {
 async function handleFollowUpButton(buttonId, user, from) {
   if (!user?.id) {
     logToFile('⚠️ quiz follow-up button tapped without registered user', { buttonId, from });
-    await WhatsAppService.sendMessage(from,
-      'Please register first — type /register and we\'ll continue.');
+    await WhatsAppService.sendMessage(from, followUpCopy('registerFirst', teacherLanguage(user)));
     return;
   }
 
@@ -54,6 +128,7 @@ async function handleFollowUpButton(buttonId, user, from) {
   }
   const kind = KIND_BY_PREFIX[prefix];
   const quizId = buttonId.slice(prefix.length);
+  const lang = teacherLanguage(user);
 
   logToFile('🎯 Follow-up button tapped', { kind, quizId, userId: user.id });
 
@@ -77,8 +152,7 @@ async function handleFollowUpButton(buttonId, user, from) {
     .single();
 
   if (!quiz) {
-    await WhatsAppService.sendMessage(from,
-      "I couldn't find that quiz anymore. Type /quiz to start a fresh one.");
+    await WhatsAppService.sendMessage(from, followUpCopy('quizGone', lang));
     return;
   }
 
@@ -118,11 +192,11 @@ async function handleFollowUpButton(buttonId, user, from) {
   if (comingUp.length > 0) {
     // WhatsApp interactive list (up to 10 rows). We use up to 3 + 1 fallback row.
     await WhatsAppService.sendInteractiveButtons(from, {
-      body: 'What\'s the next topic you\'re planning?',
+      body: followUpCopy('nextTopicAsk', lang),
       buttons: comingUp.map((t, i) => ({
         id: `quiz_next_topic_${i}`,
         title: t.length > 20 ? t.slice(0, 17) + '...' : t
-      })).concat([{ id: 'quiz_next_topic_other', title: 'Type a different topic' }]).slice(0, 3)
+      })).concat([{ id: 'quiz_next_topic_other', title: followUpCopy('nextTopicOtherBtn', lang) }]).slice(0, 3)
     });
     // Persist the comingUp options too so we can resolve a tapped row id
     // back to the full topic string.
@@ -132,8 +206,7 @@ async function handleFollowUpButton(buttonId, user, from) {
       JSON.stringify(comingUp)
     );
   } else {
-    await WhatsAppService.sendMessage(from,
-      'What\'s the next topic you\'re planning? (Just type the topic name.)');
+    await WhatsAppService.sendMessage(from, followUpCopy('nextTopicAskFree', lang));
   }
 }
 
@@ -171,14 +244,12 @@ async function handleNextTopicReply(userId, from, language, replyText) {
     } catch (_) { /* fall through to free-text */ }
   } else if (replyText === 'quiz_next_topic_other') {
     // Teacher tapped "Type a different topic" — re-prompt for free text
-    await WhatsAppService.sendMessage(from,
-      'OK — type the next topic you\'re planning to teach.');
+    await WhatsAppService.sendMessage(from, followUpCopy('nextTopicTypeIt', language));
     return true;     // consumed, but don't clear state
   }
 
   if (!nextTopic || nextTopic.length < 2) {
-    await WhatsAppService.sendMessage(from,
-      'I didn\'t catch that. Type the next topic name (e.g. "Atomic Structures").');
+    await WhatsAppService.sendMessage(from, followUpCopy('nextTopicUnclear', language));
     return true;
   }
 
@@ -194,20 +265,8 @@ async function handleNextTopicReply(userId, from, language, replyText) {
   if (!(await DailyCaps.allowOrExplainForUserId(userId, 'lesson_plan', from))) return true;
 
   // Friendly chat ack while LP generates (~30s)
-  const verbForBand = (state.kind === 'extension_after_mastery') ? 'an extension lesson on'
-                    : (state.kind === 'next_topic_bridge')        ? 'a next-topic lesson bridging from'
-                    : (state.kind === 'revision_only')            ? 'a 35-min revision lesson on'
-                    :                                                'a 35-min lesson on';
-  const target = (state.kind === 'next_topic_bridge')
-    ? `${state.priorTopic} into ${nextTopic}`
-    : (state.kind === 'extension_after_mastery')
-      ? `${state.priorTopic} (extending into ${nextTopic})`
-      : (state.kind === 'revision_only')
-        ? `${state.priorTopic}`
-        : `${nextTopic} that opens with a 5-min revision of ${state.priorTopic}`;
-
   await WhatsAppService.sendMessage(from,
-    `Got it. I'll build ${verbForBand} ${target}. ~30 sec…`);
+    buildFollowUpAck(state.kind, state.priorTopic, nextTopic, language));
 
   // Queue the LP. The worker (lesson-plan-generation.worker.js → content.service)
   // reads followUpContext and prepends a revision-phase preamble when present.
@@ -235,5 +294,9 @@ module.exports = {
   handleFollowUpButton,
   getAwaitingState,
   handleNextTopicReply,
-  AWAITING_KEY
+  AWAITING_KEY,
+  // Exposed for tests.
+  _COPY: COPY,
+  _followUpCopy: followUpCopy,
+  _buildFollowUpAck: buildFollowUpAck
 };

@@ -46,6 +46,14 @@ const GAP_MEDIA_MS = 1200;
 /** Picker chrome in the quiz language ('en' when the context carries none). */
 const chrome = (key, ctx, params) => resolveUx(key, { language: ctx && ctx.language, params });
 
+// Picture-question copy with no catalogue key yet: English for every language
+// as before, plus pt-BR.
+const PICTURE_COPY = {
+  ask: { en: 'Which picture is right?', 'pt-BR': 'Qual é a figura certa?' },
+  flowButton: { en: 'Tap the picture', 'pt-BR': 'Toque na figura' },
+};
+const pictureCopy = (key, ctx) => PICTURE_COPY[key][ctx && ctx.language] || PICTURE_COPY[key].en;
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
@@ -304,7 +312,7 @@ async function sendPictureFlow(phone, m, ctx) {
   if (flowId && complete) {
     const ok = await WhatsAppService.sendFlow(phone, {
       flowId,
-      buttonText: 'Tap the picture',
+      buttonText: pictureCopy('flowButton', ctx),
       body: withCounter(m, m.body, ctx),
       screen: 'ASK',
       flowToken: `vq:${ctx.sessionId || 'none'}:${ctx.questionId}`,
@@ -322,7 +330,7 @@ async function sendPictureFlow(phone, m, ctx) {
     });
   }
   return WhatsAppService.sendInteractiveMessage(phone, {
-    body: { text: withCounter(m, 'Which picture is right?', ctx) },
+    body: { text: withCounter(m, pictureCopy('ask', ctx), ctx) },
     action: {
       button: chrome('vqChooseAnswer', ctx),
       sections: [{ title: chrome('vqOptions', ctx), rows: listRows(m.options, ctx, m.optionIndices) }],

@@ -253,6 +253,7 @@ class ElevenLabsService {
         fr: 'nova',      // French
         de: 'onyx',      // German
         pt: 'nova',      // Portuguese
+        'pt-BR': 'nova', // Brazilian Portuguese
         tr: 'alloy',     // Turkish
         fa: 'shimmer'    // Farsi/Persian
       };

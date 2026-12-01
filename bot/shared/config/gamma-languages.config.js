@@ -103,6 +103,20 @@ const GAMMA_LANGUAGE_CONFIG = {
     promptSuffix: 'Generate all content in French (Français). Use clear, standard classroom French suitable for teachers and pupils.',
     lessonPlanIntro: 'Rédige en français un plan de leçon complet, directement utilisable en classe',
     presentationIntro: 'Rédige en français une présentation pédagogique'
+  },
+
+  // ── Brazil (LTR) ──
+  // `code` stays the registry code (it keys lp-localization); `gammaCode` is
+  // what Gamma's textOptions.language expects.
+  'pt-BR': {
+    code: 'pt-BR',
+    gammaCode: 'pt-br',
+    name: 'Portuguese (Brazil)',
+    textDirection: 'ltr',
+    classroomContext: 'Brazilian',
+    promptSuffix: 'Generate all content in Brazilian Portuguese (português do Brasil), never European Portuguese. Align with the BNCC and use Brazilian school vocabulary (plano de aula, turma, atividade, 1º ano do Ensino Fundamental).',
+    lessonPlanIntro: 'Escreva em português do Brasil um plano de aula completo, pronto para usar em sala',
+    presentationIntro: 'Escreva em português do Brasil uma apresentação didática'
   }
 };
 

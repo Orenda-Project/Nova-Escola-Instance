@@ -13,6 +13,7 @@
 
 const supabase = require('../../config/supabase');
 const { logToFile } = require('../../utils/logger');
+const { getForcedLanguage } = require('../../config/supported-languages');
 
 class CoachingHelpersService {
   /**
@@ -64,6 +65,10 @@ class CoachingHelpersService {
    * @returns {Promise<string>} Language code ('ur', 'en', etc.)
    */
   static async determineOutputLanguage(userId, sessionId, transcriptLanguage) {
+    // Single-language deployment: the debrief is always in that language.
+    const forced = getForcedLanguage();
+    if (forced) return forced;
+
     try {
       // Get recent conversation messages to detect user's communication language
       const { data: recentMessages } = await supabase
