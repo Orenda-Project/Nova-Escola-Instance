@@ -923,7 +923,7 @@ async function handleTextMessage(message, from, messageBody, user = null) {
     const pickerSent = await WhatsAppService.sendFlow(from, {
       flowId: STUDENT_VIDEOS_FLOW_ID,
       flowKind: 'student-videos',
-      header: '🎬 Student Videos',
+      header: responseLanguage === 'pt-BR' ? '🎬 Vídeos para a turma' : '🎬 Student Videos',
       body: ({
         ur: 'اپنی کلاس، مضمون اور موضوع چنیں — میں ویڈیو آپ کی چیٹ میں بھیج دوں گا۔',
         'pt-BR': 'Escolha a turma, a disciplina e o tema — eu envio o vídeo aqui na conversa.',
@@ -1515,7 +1515,9 @@ async function handleTextMessage(message, from, messageBody, user = null) {
 
     // Check if user is already registered (has first_name)
     if (user?.first_name) {
-      await WhatsAppService.sendMessage(from, `✅ You're already registered, ${user.first_name}! What would you like to do next?`);
+      await WhatsAppService.sendMessage(from, responseLanguage === 'pt-BR'
+        ? `✅ Seu cadastro já está feito, ${user.first_name}! No que vamos trabalhar agora?`
+        : `✅ You're already registered, ${user.first_name}! What would you like to do next?`);
       return;
     }
 
@@ -1678,7 +1680,7 @@ async function handleTextMessage(message, from, messageBody, user = null) {
     const settingsSent = await WhatsAppService.sendFlow(from, {
       flowId: process.env.SETTINGS_FLOW_ID || '',
       flowKind: 'settings',
-      header: 'Rumi Settings',
+      header: responseLanguage === 'pt-BR' ? 'Configurações da Rumi' : 'Rumi Settings',
       body: ({
         ur: 'اپنی زبان اور آبزرویشن ٹول کی ترجیحات اپ ڈیٹ کریں۔',
         sw: 'Sasisha mapendeleo yako ya lugha na zana ya uchunguzi.',
@@ -1745,9 +1747,10 @@ async function handleTextMessage(message, from, messageBody, user = null) {
         // summary inline so the command at least answers the question.
         const TeacherStateService = require('../services/teacher-state.service');
         const items = await TeacherStateService.listActiveResources(user.id);
+        const pt = responseLanguage === 'pt-BR';
         const summary = items.length === 0
-          ? "Nothing's running right now."
-          : `Running for you:\n${items.map(it => `• ${it.title}`).join('\n')}`;
+          ? (pt ? 'Nada em andamento agora.' : "Nothing's running right now.")
+          : `${pt ? 'Em andamento para você:' : 'Running for you:'}\n${items.map(it => `• ${it.title}`).join('\n')}`;
         await WhatsAppService.sendMessage(from, summary);
       }
     } catch (error) {
@@ -1804,7 +1807,9 @@ async function handleTextMessage(message, from, messageBody, user = null) {
 
     const EDIT_CLASS_FLOW_ID = nativeFlowIdFor(from, process.env.EDIT_CLASS_FLOW_ID);
     if (!EDIT_CLASS_FLOW_ID) {
-      await WhatsAppService.sendMessage(from, 'Sorry, class editing is not available yet. Please try again later.');
+      await WhatsAppService.sendMessage(from, responseLanguage === 'pt-BR'
+        ? 'Desculpe, a edição de turmas ainda não está disponível. Tente de novo mais tarde.'
+        : 'Sorry, class editing is not available yet. Please try again later.');
       return;
     }
 
@@ -1816,7 +1821,9 @@ async function handleTextMessage(message, from, messageBody, user = null) {
       .order('created_at', { ascending: false });
 
     if (!classes || classes.length === 0) {
-      await WhatsAppService.sendMessage(from, "You don't have any classes yet. Say \"add class\" to create one first!");
+      await WhatsAppService.sendMessage(from, responseLanguage === 'pt-BR'
+        ? 'Você ainda não tem turmas. Envie "add class" para criar a primeira!'
+        : "You don't have any classes yet. Say \"add class\" to create one first!");
       return;
     }
 
@@ -1885,16 +1892,18 @@ async function handleTextMessage(message, from, messageBody, user = null) {
     const addClassSent = await WhatsAppService.sendFlow(from, {
       flowId: ATTENDANCE_SETUP_FLOW_ID,
       flowKind: 'class-setup',
-      header: '📋 Add New Class',
-      body: "Let's set up a new class for attendance tracking!",
-      buttonText: 'Add Class',
+      header: responseLanguage === 'pt-BR' ? '📋 Nova turma' : '📋 Add New Class',
+      body: responseLanguage === 'pt-BR' ? 'Vamos cadastrar uma nova turma para registrar a presença!' : "Let's set up a new class for attendance tracking!",
+      buttonText: responseLanguage === 'pt-BR' ? 'Adicionar turma' : 'Add Class',
       screen: 'CLASS_INFO',
       flowToken: user.id  // Pass user ID so endpoint can create class for correct user
     });
     if (addClassSent) {
       logToFile('📋 Sent add class flow', { userId: user.id, flowId: ATTENDANCE_SETUP_FLOW_ID });
     } else {
-      await WhatsAppService.sendMessage(from, 'Sorry, class setup is not available right now. Please try again later.');
+      await WhatsAppService.sendMessage(from, responseLanguage === 'pt-BR'
+        ? 'Desculpe, o cadastro de turmas não está disponível agora. Tente de novo mais tarde.'
+        : 'Sorry, class setup is not available right now. Please try again later.');
       logToFile('⚠️ Class setup unavailable on this channel', { userId: user.id });
     }
     return;
@@ -1920,7 +1929,9 @@ async function handleTextMessage(message, from, messageBody, user = null) {
     // Check if user is already registered
     if (user?.first_name) {
       // User already registered - confirm and guide to menu
-      await WhatsAppService.sendMessage(from, `✅ You're already registered, ${user.first_name}! Type /menu to see what I can help you with.`);
+      await WhatsAppService.sendMessage(from, responseLanguage === 'pt-BR'
+        ? `✅ Seu cadastro já está feito, ${user.first_name}! Envie /menu para ver como posso ajudar.`
+        : `✅ You're already registered, ${user.first_name}! Type /menu to see what I can help you with.`);
       return;
     }
 

@@ -452,6 +452,9 @@ function t(lang, key, vars = {}) {
   return fill(observeStrings(lang)[key], { fw: frameworkLabel(), ...vars });
 }
 
+// Shipped language packs (partial packs fall back to English key by key).
+registerLanguagePack('pt-BR', require('./observe-strings.pt-BR'));
+
 module.exports = {
   observeStrings, observeLang, registerLanguagePack, availableLanguages, fill, t, frameworkLabel,
 };
