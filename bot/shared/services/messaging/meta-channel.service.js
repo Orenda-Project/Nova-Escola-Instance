@@ -17,6 +17,7 @@
  * up with.
  */
 const axios = require('axios');
+const { featureMenuFor } = require('./feature-menu-copy');
 const FormData = require('form-data');
 const fs = require('fs');
 const { WHATSAPP_TOKEN, PHONE_NUMBER_ID, TEMP_DIR } = require('../../utils/constants');
@@ -1787,7 +1788,12 @@ class WhatsAppService {
    * @param {string} to - Recipient phone number
    * @returns {Promise<boolean>}
    */
-  static async sendFeatureMenuCarousel(to) {
+  static async sendFeatureMenuCarousel(to, language) {
+    // The approved carousel template is English; a language with its own menu
+    // (feature-menu-copy.js) gets the translated list instead.
+    if (featureMenuFor(language)) {
+      return this.sendFeatureMenuListFallback(to, language);
+    }
     try {
       logToFile('Sending feature menu carousel', { to });
 
@@ -1837,11 +1843,30 @@ class WhatsAppService {
    * @param {string} to - Recipient phone number
    * @returns {Promise<boolean>}
    */
-  static async sendFeatureMenuListFallback(to) {
+  static async sendFeatureMenuListFallback(to, language) {
     try {
-      logToFile('Sending feature menu list fallback', { to });
+      logToFile('Sending feature menu list fallback', { to, language });
 
-      const payload = {
+      // A language with its own menu (feature-menu-copy.js) replaces the English one.
+      const translatedMenu = featureMenuFor(language);
+      const translatedPayload = translatedMenu && {
+        messaging_product: 'whatsapp',
+        recipient_type: 'individual',
+        to: to,
+        type: 'interactive',
+        interactive: {
+          type: 'list',
+          header: { type: 'text', text: translatedMenu.header },
+          body: { text: translatedMenu.body },
+          footer: { text: translatedMenu.footer },
+          action: {
+            button: translatedMenu.button,
+            sections: [{ title: translatedMenu.sectionTitle, rows: translatedMenu.options }]
+          }
+        }
+      };
+
+      const englishPayload = {
         messaging_product: 'whatsapp',
         recipient_type: 'individual',
         to: to,
@@ -1895,6 +1920,8 @@ class WhatsAppService {
           }
         }
       };
+
+      const payload = translatedPayload || englishPayload;
 
       const response = await fetch(
         `${GRAPH_API_BASE}/${PHONE_NUMBER_ID}/messages`,
