@@ -1,9 +1,8 @@
 'use strict';
 /**
- * Soniox voice for Brazilian Portuguese. Soniox speaks Portuguese (`pt`), but no
- * voice is shipped as the default until one is verified with native listeners —
- * the same rule as Spanish — so pt-BR speaks with Soniox only once an operator
- * names a voice in SONIOX_TTS_VOICE_PT_BR; until then today's voice speaks.
+ * Soniox voice for Brazilian Portuguese. Soniox speaks Portuguese (`pt`); the
+ * default voice is Thiago (chosen for Nova Escola), and SONIOX_TTS_VOICE_PT_BR
+ * still overrides it.
  * Symbol words are Portuguese, never English, inside a Portuguese sentence.
  */
 
@@ -15,12 +14,12 @@ describe('Soniox voice table: pt-BR', () => {
     expect(L.nativeScript('pt-BR')).toBe('Latin');
   });
 
-  it('holds pt-BR back until an operator names a voice', () => {
-    expect(L.sonioxVoiceFor('pt-BR', {})).toBeNull();
-    expect(L.sonioxSkipReason('pt-BR', {})).toBe('no_voice');
+  it('speaks with Thiago by default (chosen for Nova Escola)', () => {
+    expect(L.sonioxVoiceFor('pt-BR', {})).toBe('Thiago');
+    expect(L.sonioxSkipReason('pt-BR', {})).toBeNull();
   });
 
-  it('speaks with the voice named in SONIOX_TTS_VOICE_PT_BR', () => {
+  it('lets SONIOX_TTS_VOICE_PT_BR override the default', () => {
     const env = { SONIOX_TTS_VOICE_PT_BR: 'SomeVoice' };
     expect(L.sonioxVoiceFor('pt-BR', env)).toBe('SomeVoice');
     expect(L.sonioxSkipReason('pt-BR', env)).toBeNull();
