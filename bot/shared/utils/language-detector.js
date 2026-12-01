@@ -17,7 +17,7 @@
 
 const { logToFile } = require('./logger');
 const { VALID_LANGUAGES, DEFAULT_LANGUAGE } = require('./language-cache');
-const { LANGUAGES } = require('../config/supported-languages');
+const { LANGUAGES, getForcedLanguage } = require('../config/supported-languages');
 
 // Minimum confidence threshold for language detection (0-1)
 const MIN_CONFIDENCE_THRESHOLD = 0.5;
@@ -28,7 +28,8 @@ const LANGUAGE_CODE_MAPPINGS = {
   'ps': 'ps-PK',  // Pashto → Pakistani Pashto
   'sd': 'sd-PK',  // Sindhi → Pakistani Sindhi
   'ta': 'ta-LK',  // Tamil → Sri Lankan Tamil
-  'bal': 'bal-PK' // Balochi
+  'bal': 'bal-PK', // Balochi
+  'pt': 'pt-BR'    // Portuguese → Brazilian Portuguese (pt, pt-PT, pt-BR)
 };
 
 /**
@@ -212,6 +213,16 @@ const LANGUAGE_OVERRIDE_COMMANDS = {
     /talk in french/i,
     /use french/i,
     /french please/i
+  ],
+  // Brazil. Latin script, so no Unicode rule — explicit commands + Soniox `pt`.
+  'pt-BR': [
+    /(fale|falar|responda|responder|escreva|escrever) em portugu[êe]s/i,
+    /em portugu[êe]s,? (por favor|pfv)/i,
+    /switch to portuguese/i,
+    /speak in portuguese/i,
+    /talk in portuguese/i,
+    /use portuguese/i,
+    /portuguese please/i
   ]
 };
 
@@ -306,6 +317,11 @@ function calculateDominantLanguage(tokens) {
  */
 function detectLanguageOverride(text) {
   if (!text || typeof text !== 'string') {
+    return null;
+  }
+
+  // Single-language deployment: there is nothing to switch to.
+  if (getForcedLanguage()) {
     return null;
   }
 

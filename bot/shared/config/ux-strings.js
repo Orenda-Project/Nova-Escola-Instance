@@ -6,11 +6,13 @@
  * clamp answers "which language can this surface render in", and the catalogue
  * answers "what does it say in that language".
  *
- * THE CATALOGUE LANGUAGES are English and Urdu (the `ur` language pack). A teacher
- * or child whose language has no copy here reads English — the floor — while the
- * quiz QUESTIONS can still be written in any language the deployment offers
- * (QUIZ_LANGUAGES). Adding a language pack is one more key per entry below plus
- * its code in CATALOGUE_LANGUAGES; never control flow.
+ * THE CATALOGUE LANGUAGES are English, Urdu (the `ur` language pack) and
+ * Brazilian Portuguese (`pt-BR`, kept in its own file, ux-strings.pt-BR.js, and
+ * merged into every entry below at load). A teacher or child whose language has no
+ * copy here reads English — the floor — while the quiz QUESTIONS can still be
+ * written in any language the deployment offers (QUIZ_LANGUAGES). Adding a language
+ * pack is one more key per entry below (or one more pack file merged the same way)
+ * plus its code in CATALOGUE_LANGUAGES; never control flow.
  *
  * WHY THIS IS NOT config/system-messages.js. That file is the platform's
  * customisation seam (docs/agent-customization.md points adopters at it), with
@@ -22,12 +24,32 @@
  */
 
 const { isRTL, getEnglishName } = require('./supported-languages');
+const PT_BR = require('./ux-strings.pt-BR');
 
 /** The emergency floor: what a surface renders in when nothing else can be determined. */
 const FLOOR = 'en';
 
 /** The languages this catalogue carries copy for. */
-const CATALOGUE_LANGUAGES = Object.freeze(['en', 'ur']);
+const CATALOGUE_LANGUAGES = Object.freeze(['en', 'ur', 'pt-BR']);
+
+/**
+ * A NEW map whose every entry carries one more language, taken from a pack file
+ * ({ key: text }). The literals are never mutated. Throws at load on a key the
+ * pack misses or a key the map does not know: a missing translation silently
+ * falling back to English, or a typo'd key that never renders, is exactly what
+ * the catalogue exists to prevent.
+ */
+function withLanguagePack(map, lang, pack, what) {
+  const unknown = Object.keys(pack).filter((key) => !Object.prototype.hasOwnProperty.call(map, key));
+  if (unknown.length) throw new Error(`ux-strings: ${lang} ${what} pack has unknown keys: ${unknown.join(', ')}`);
+  return Object.fromEntries(Object.entries(map).map(([key, variants]) => {
+    const text = pack[key];
+    if (typeof text !== 'string' || !text.length) {
+      throw new Error(`ux-strings: ${lang} ${what} pack is missing "${key}"`);
+    }
+    return [key, { ...variants, [lang]: text }];
+  }));
+}
 
 /**
  * Collapse any language code to one this catalogue can render.
@@ -46,8 +68,8 @@ function clampLanguage(lang, offered = CATALOGUE_LANGUAGES) {
   return offered.includes(code) && CATALOGUE_LANGUAGES.includes(code) ? code : FLOOR;
 }
 
-/** The copy. One entry per key, one string per catalogue language. */
-const UX_STRINGS = {
+/** The copy. One entry per key, one string per catalogue language (pt-BR merged from its pack). */
+const UX_STRINGS = withLanguagePack({
   lineDirMark: {
     en: '‎',
     ur: '‏',
@@ -1296,13 +1318,13 @@ const UX_STRINGS = {
     en: '⁨{name}⁩, ⁨{cls}⁩',
     ur: '⁨{name}⁩، ⁨{cls}⁩',
   },
-};
+}, 'pt-BR', PT_BR.strings, 'strings');
 
 /**
  * Grade and subject display labels, keyed by canonical codes. Every label fits the
  * 20-code-point button cap, the tightest teacher-facing field.
  */
-const GRADE_LABELS = {
+const GRADE_LABELS = withLanguagePack({
   early_years: { en: 'Early Years (KG)', ur: 'ابتدائی سال' },
   grade_1: { en: 'Grade 1', ur: 'جماعت اول' },
   grade_2: { en: 'Grade 2', ur: 'جماعت دوم' },
@@ -1316,16 +1338,16 @@ const GRADE_LABELS = {
   grade_10: { en: 'Grade 10', ur: 'جماعت دہم' },
   grade_11: { en: 'Grade 11', ur: 'جماعت یازدہم' },
   grade_12: { en: 'Grade 12', ur: 'جماعت دوازدہم' },
-};
+}, 'pt-BR', PT_BR.gradeLabels, 'grade');
 
-const SUBJECT_LABELS = {
+const SUBJECT_LABELS = withLanguagePack({
   urdu: { en: 'Urdu', ur: 'اردو' },
   english: { en: 'English', ur: 'انگریزی' },
   maths: { en: 'Mathematics', ur: 'ریاضی' },
   science: { en: 'General Science', ur: 'سائنس' },
   social_studies: { en: 'Social Studies', ur: 'معاشرتی علوم' },
   general_knowledge: { en: 'General Knowledge', ur: 'عمومی معلومات' },
-};
+}, 'pt-BR', PT_BR.subjectLabels, 'subject');
 
 /**
  * Look up a label from one of the maps above.

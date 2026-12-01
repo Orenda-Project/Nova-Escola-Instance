@@ -5,6 +5,41 @@ const { logToFile } = require('../../utils/logger');
 const supabase = require('../../config/supabase');
 const WhatsAppService = require('../whatsapp.service');
 const { ownCoaching } = require('../coaching/own-coaching');
+const { getForcedLanguage } = require('../../config/supported-languages');
+
+/**
+ * Post-LP quiz nudge for the teacher. English is unchanged (and is what every
+ * non-pt-BR language gets, as before).
+ */
+function buildQuizNudge(lp, language) {
+  if (language === 'pt-BR') {
+    return {
+      body: `Oi! Hoje mais cedo você gerou um plano de aula sobre "${lp.topic}".\n\nQuer enviar um quiz para a turma e verificar a compreensão? 📝`,
+      buttons: [
+        { id: `quiz_yes_send_${lp.id}`, title: 'Sim, enviar quiz ✓' },
+        { id: 'quiz_maybe_later', title: 'Talvez depois' }
+      ]
+    };
+  }
+  return {
+    body: `Hi! You generated a lesson plan on "${lp.topic}" earlier today.\n\nWould you like to send a quiz to your students to check their understanding? 📝`,
+    buttons: [
+      { id: `quiz_yes_send_${lp.id}`, title: 'Yes, send quiz ✓' },
+      { id: 'quiz_maybe_later', title: 'Maybe later' }
+    ]
+  };
+}
+
+/** Idle reminder to a parent mid-quiz (quiz_sessions carry no language). */
+function buildIdleReminder(studentName, language) {
+  if (language === 'pt-BR') {
+    const greeting = studentName ? `Oi, ${studentName}!` : 'Oi!';
+    return `${greeting} Ainda há perguntas do quiz esperando por você. ` +
+      `Toque em uma resposta para continuar ou envie STOP se quiser parar. 😊`;
+  }
+  return `Hey ${studentName || 'there'}! You still have quiz questions waiting. ` +
+    `Tap an answer to continue, or type STOP if you're done. 😊`;
+}
 
 class QuizSchedulerService {
   /**
@@ -109,13 +144,8 @@ class QuizSchedulerService {
     }
 
     // Send nudge
-    await WhatsAppService.sendInteractiveButtons(teacher.phone_number, {
-      body: `Hi! You generated a lesson plan on "${lp.topic}" earlier today.\n\nWould you like to send a quiz to your students to check their understanding? 📝`,
-      buttons: [
-        { id: `quiz_yes_send_${lp.id}`, title: 'Yes, send quiz ✓' },
-        { id: 'quiz_maybe_later', title: 'Maybe later' }
-      ]
-    });
+    await WhatsAppService.sendInteractiveButtons(teacher.phone_number,
+      buildQuizNudge(lp, teacher.preferred_language || getForcedLanguage() || 'en'));
 
     // Mark nudge sent
     await supabase
@@ -197,11 +227,8 @@ class QuizSchedulerService {
           const stateRaw = await redisService.redis.get(`quiz:student:${session.parent_phone}:active`);
           if (!stateRaw) continue;
 
-          const studentName = session.students?.student_name || 'there';
           await WhatsAppService.sendMessage(session.parent_phone,
-            `Hey ${studentName}! You still have quiz questions waiting. ` +
-            `Tap an answer to continue, or type STOP if you're done. 😊`
-          );
+            buildIdleReminder(session.students?.student_name, getForcedLanguage() || 'en'));
 
           await supabase
             .from('quiz_sessions')
@@ -279,3 +306,6 @@ class QuizSchedulerService {
 }
 
 module.exports = QuizSchedulerService;
+// Pure copy helpers, exposed for tests.
+module.exports.buildQuizNudge = buildQuizNudge;
+module.exports.buildIdleReminder = buildIdleReminder;

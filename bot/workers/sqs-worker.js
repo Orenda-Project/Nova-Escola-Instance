@@ -892,7 +892,8 @@ async function recoverStaleLessonPlanRequests() {
             en: "I'm sorry, there was a problem creating your lesson plan. Please try again by sending your request one more time.",
             ur: "معذرت، آپ کا لیسن پلان بنانے میں مسئلہ ہوا۔ براہ کرم اپنی درخواست دوبارہ بھیج کر کوشش کریں۔",
             ar: "عذراً، حدثت مشكلة في إنشاء خطة درسك. يرجى المحاولة مرة أخرى بإرسال طلبك مرة أخرى.",
-            es: "Lo siento, hubo un problema al crear tu plan de lección. Por favor intenta de nuevo enviando tu solicitud una vez más."
+            es: "Lo siento, hubo un problema al crear tu plan de lección. Por favor intenta de nuevo enviando tu solicitud una vez más.",
+            'pt-BR': "Desculpe, houve um problema ao criar o seu plano de aula. Tente de novo enviando o seu pedido mais uma vez."
           };
           await WhatsAppService.sendMessage(
             request.phone_number,
@@ -978,7 +979,8 @@ async function recoverStaleVideoRequests() {
               en: "I'm sorry, there was a problem creating your video about \"" + request.topic + "\". Please try again by sending /video.",
               ur: "معذرت، آپ کی ویڈیو \"" + request.topic + "\" بنانے میں مسئلہ ہوا۔ براہ کرم /video بھیج کر دوبارہ کوشش کریں۔",
               ar: "عذراً، حدثت مشكلة في إنشاء الفيديو عن \"" + request.topic + "\". يرجى المحاولة مرة أخرى بإرسال /video.",
-              es: "Lo siento, hubo un problema al crear tu video sobre \"" + request.topic + "\". Por favor intenta de nuevo enviando /video."
+              es: "Lo siento, hubo un problema al crear tu video sobre \"" + request.topic + "\". Por favor intenta de nuevo enviando /video.",
+              'pt-BR': "Desculpe, houve um problema ao criar o seu vídeo sobre \"" + request.topic + "\". Tente de novo enviando /video."
             };
             await WhatsAppService.sendMessage(
               request.recipient_identifier,

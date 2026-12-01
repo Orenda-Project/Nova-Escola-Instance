@@ -27,6 +27,7 @@ const { downloadFromR2 } = require('../shared/storage/r2');
 const { logToFile } = require('../shared/utils/logger');
 const { logEvent } = require('../shared/utils/structured-logger');
 const { privateTempPath, removePrivateTemp } = require('../shared/utils/private-temp');
+const { gradeLabelFor, subjectLabelFor } = require('../shared/config/ux-strings');
 
 const SUBJECT_DISPLAY = { maths: 'Maths', english: 'English', urdu: 'Urdu' };
 
@@ -50,6 +51,12 @@ function localizedDeliveryCaption({ grade, subject, chapterNumbers, language }) 
   const isUrduLike = language === 'ur' || language === 'sd' || language === 'pa';
   if (isUrduLike) {
     return `📄 ہوم ورک — جماعت ${grade} ${subj} (ابواب ${chList})`;
+  }
+  if (language === 'pt-BR') {
+    // Brazilian grade/subject names come from the shared pt-BR label pack.
+    const gradeLabel = gradeLabelFor(`grade_${grade}`, 'pt-BR') || `${grade}º ano`;
+    const subjectLabel = subjectLabelFor(subject, 'pt-BR') || subj;
+    return `📄 Tarefa de casa — ${gradeLabel}, ${subjectLabel} (capítulos ${chList})`;
   }
   return `📄 Homework — Grade ${grade} ${subj} (Chapters ${chList})`;
 }

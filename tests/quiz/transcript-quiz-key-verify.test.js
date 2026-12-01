@@ -499,7 +499,7 @@ describe('the solver\'s contract, asserted in code', () => {
 });
 
 describe('the failure copy', () => {
-  // Every catalogue language the copy is written in (en + ur).
+  // Every catalogue language the copy is written in (en + ur + pt-BR).
 const { CATALOGUE_LANGUAGES: LANGUAGE_OFFER } = require('../../bot/shared/config/ux-strings');
   const { resolveUx } = require('../../bot/shared/config/ux-strings');
   const { genderedTeacherForms } = require('../../bot/shared/services/quiz/transcript-quiz-pedagogy');
@@ -513,7 +513,7 @@ const { CATALOGUE_LANGUAGES: LANGUAGE_OFFER } = require('../../bot/shared/config
       expect(s).not.toMatch(/\b(she|her|hers|herself|he|him|his|himself)\b/i);
       expect(genderedTeacherForms(s, lang)).toEqual([]);
       // It says what happened — the answers — not a recording or transcript fault.
-      expect(s.toLowerCase()).not.toMatch(/recording|transcript/);
+      expect(s.toLowerCase()).not.toMatch(lang === 'pt-BR' ? /recording|transcript|gravação|transcrição/ : /recording|transcript/);
       expect(s).not.toBe(UX_STRINGS.tqCouldNotMake[lang]);
       expect(s).not.toBe(UX_STRINGS.tqFailedLpKeyConflict[lang]);
     }

@@ -1,4 +1,5 @@
 const supabase = require('../config/supabase');
+const { isReadingAvailable, readingUnavailableMessage } = require('./reading/reading-availability');
 const { logToFile } = require('../utils/logger');
 const WhatsAppService = require('./whatsapp.service');
 const { getClient } = require('./llm-client');
@@ -105,6 +106,11 @@ class MenuService {
           break;
 
         case 'menu_reading':
+          // A deployment forced to a language without reading norms (e.g. pt-BR) says so plainly.
+          if (!isReadingAvailable(language)) {
+            await WhatsAppService.sendMessage(from, readingUnavailableMessage(language));
+            break;
+          }
           // /009 FIX: Use WhatsApp Flow (same as /reading test command)
           // Old ReadingAssessmentService.initiateAssessment() didn't ask for student name
           // WhatsApp Flow collects all info in proper multi-screen form
@@ -192,6 +198,7 @@ class MenuService {
       ur: "السلام علیکم! میں رومی ہوں، آپ کی ٹیچنگ اسسٹنٹ!\n\nمیں آپ کی مدد کر سکتی ہوں:\n📚 لیسن پلانز اور پریزنٹیشنز\n🎓 کلاس روم کوچنگ\n📖 ریڈنگ ٹیسٹ\n🎬 AI ویڈیوز\n\nبتائیں، کیا چاہیے؟",
       ar: "مرحباً! أنا رومي، مساعدتك التعليمية!\n\nيمكنني مساعدتك في:\n📚 خطط الدروس والعروض التقديمية\n🎓 التدريب الصفي\n📖 تقييم القراءة\n🎬 إنشاء فيديو بالذكاء الاصطناعي\n\nأخبرني بما تحتاج!",
       es: "¡Hola! Soy Rumi, tu asistente de enseñanza.\n\nPuedo ayudarte con:\n📚 Planes de Lección y Presentaciones\n🎓 Coaching de Aula\n📖 Evaluación de Lectura\n🎬 Creación de Videos con IA\n\n¡Dime qué necesitas!",
+      'pt-BR': "Oi! Eu sou Rumi e estou aqui para apoiar o seu trabalho em sala de aula!\n\nPosso ajudar com:\n📚 Planos de aula e apresentações\n🎓 Coaching em sala de aula\n🎬 Criação de vídeos com IA\n\nÉ só me dizer do que você precisa!",
       'bal-PK': "سلام! من رومی آں، شما ءِ تدریسی معاون!\n\nمن شما ءِ کمک کن کیا:\n📚 سبق ءِ منصوبہ\n🎓 کلاس روم کوچنگ\n📖 پڑھائی ءِ ٹیسٹ\n🎬 AI ویڈیو\n\nبگوشیت چہ چیز چاہیت؟",
       'sd-PK': "سلام! مان رومي آهيان، توهان جي تدريسي معاون!\n\nمان توهان جي مدد ڪري سگهان ٿي:\n📚 سبق جو منصوبو\n🎓 ڪلاس روم ڪوچنگ\n📖 پڙهائي جو ٽيسٽ\n🎬 AI ويڊيو\n\nٻڌايو، ڇا گهرجي؟",
       'ps-PK': "سلام! زه رومي یم، ستاسو د تدریس معاون!\n\nزه تاسو سره مرسته کولی شم:\n📚 د درس پلان\n🎓 صنفي کوچنګ\n📖 د لوستلو ازموینه\n🎬 AI ویډیو\n\nراته ووایئ څه غواړئ!",
@@ -267,7 +274,9 @@ class MenuService {
   static async _handleClassroomCoachingChoice(userId, sessionId, from, language) {
     const message = language === 'ur'
       ? 'بہترین! اپنے کلاس روم کی آڈیو ریکارڈنگ بھیجیں تاکہ میں تدریسی تجزیہ شروع کر سکوں۔\n\nآڈیو فائل 15 منٹ سے زیادہ ہونی چاہیے۔'
-      : "Great! Please upload your classroom recording audio to get started with pedagogical analysis.\n\nThe audio should be at least 15 minutes long.";
+      : language === 'pt-BR'
+        ? 'Ótimo! Envie a gravação em áudio da sua aula para começarmos a análise pedagógica.\n\nO áudio deve ter pelo menos 15 minutos.'
+        : "Great! Please upload your classroom recording audio to get started with pedagogical analysis.\n\nThe audio should be at least 15 minutes long.";
 
     await WhatsAppService.sendMessage(from, message);
 
@@ -289,7 +298,9 @@ class MenuService {
 
     const message = language === 'ur'
       ? 'بہترین! آپ کس موضوع پر لیسن پلان یا پریزنٹیشن چاہتے ہیں؟\n\nمثال کے طور پر: "گریڈ 5 کے لیے فوٹو سنتھیسس"'
-      : "What topic would you like a lesson plan or presentation on?\n\nFor example: 'Photosynthesis for Grade 5'";
+      : language === 'pt-BR'
+        ? "Sobre qual tema você quer um plano de aula ou uma apresentação?\n\nPor exemplo: 'Fotossíntese para o 5º ano'"
+        : "What topic would you like a lesson plan or presentation on?\n\nFor example: 'Photosynthesis for Grade 5'";
 
     await WhatsAppService.sendMessage(from, message);
 
@@ -377,7 +388,9 @@ class MenuService {
   static async _handleOtherChoice(userId, sessionId, from, language) {
     const message = language === 'ur'
       ? 'بہترین! میں آپ کی کیسے مدد کر سکتا ہوں؟'
-      : "How can I help you today?";
+      : language === 'pt-BR'
+        ? 'Como posso ajudar você hoje?'
+        : "How can I help you today?";
 
     await WhatsAppService.sendMessage(from, message);
 

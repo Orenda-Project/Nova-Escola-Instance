@@ -124,7 +124,8 @@ async function handleVoiceMessage(message, from, user = null) {
               en: "I didn't quite catch your name. Could you say it again?",
               ur: "میں آپ کا نام سمجھ نہیں سکی۔ براہ کرم دوبارہ بتائیں؟",
               ar: "لم أفهم اسمك. هل يمكنك قوله مرة أخرى؟",
-              es: "No entendí tu nombre. ¿Puedes repetirlo?"
+              es: "No entendí tu nombre. ¿Puedes repetirlo?",
+              'pt-BR': "Não entendi bem o seu nome. Pode repetir, por favor?"
             };
             const retryMessage = retryMessages[userLanguage] || retryMessages.en;
             const retryVoice = await tts.synthesize({
@@ -402,7 +403,8 @@ async function handleVoiceMessage(message, from, user = null) {
                 en: "I've recorded all your answers but encountered an error generating the report. Please try /reading test again.",
                 ur: "میں نے آپ کے تمام جوابات ریکارڈ کر لیے ہیں لیکن رپورٹ بناتے وقت خرابی آگئی۔ براہ کرم /reading test دوبارہ کریں۔",
                 ar: "لقد سجلت جميع إجاباتك ولكن حدث خطأ عند إنشاء التقرير. يرجى المحاولة مرة أخرى باستخدام /reading test",
-                es: "He registrado todas tus respuestas pero ocurrió un error al generar el informe. Por favor intenta /reading test nuevamente."
+                es: "He registrado todas tus respuestas pero ocurrió un error al generar el informe. Por favor intenta /reading test nuevamente.",
+                'pt-BR': "Registrei todas as suas respostas, mas houve um erro ao gerar o relatório. Tente /reading test de novo, por favor."
               };
 
               const userLanguage = user.preferred_language || 'en';
@@ -500,7 +502,8 @@ async function handleVoiceMessage(message, from, user = null) {
               en: "I found an assessment that's no longer active. Please start a new reading assessment with /reading test",
               ur: "مجھے ایک تشخیص ملا جو اب فعال نہیں ہے۔ براہ کرم /reading test کے ساتھ نیا reading assessment شروع کریں",
               ar: "وجدت تقييمًا لم يعد نشطًا. يرجى بدء تقييم قراءة جديد باستخدام /reading test",
-              es: "Encontré una evaluación que ya no está activa. Por favor, inicia una nueva evaluación de lectura con /reading test"
+              es: "Encontré una evaluación que ya no está activa. Por favor, inicia una nueva evaluación de lectura con /reading test",
+              'pt-BR': "Encontrei uma avaliação que não está mais ativa. Comece uma nova avaliação de leitura com /reading test"
             };
 
             const userLanguage = user.preferred_language || 'en';
@@ -658,7 +661,8 @@ async function handleVoiceMessage(message, from, user = null) {
               en: "Sorry, there was an error processing the reading assessment. Please try again with /reading test",
               ur: "معذرت، reading assessment پر کارروائی کرتے وقت خرابی آ گئی۔ براہ کرم /reading test کے ساتھ دوبارہ کوشش کریں",
               ar: "عذراً، حدث خطأ أثناء معالجة تقييم القراءة. يرجى المحاولة مرة أخرى باستخدام /reading test",
-              es: "Lo siento, hubo un error al procesar la evaluación de lectura. Por favor, inténtalo de nuevo con /reading test"
+              es: "Lo siento, hubo un error al procesar la evaluación de lectura. Por favor, inténtalo de nuevo con /reading test",
+              'pt-BR': "Desculpe, houve um erro ao processar a avaliação de leitura. Tente de novo com /reading test"
             };
 
             const userLanguage = user.preferred_language || 'en';
@@ -965,6 +969,7 @@ async function handleVoiceMessage(message, from, user = null) {
         ur: "میں نے اردو میں تبدیل کر دیا ہے۔ آج میں آپ کی کیسے مدد کر سکتی ہوں؟",
         ar: "لقد تحولت إلى اللغة العربية. كيف يمكنني مساعدتك اليوم؟",
         es: "He cambiado al español. ¿Cómo puedo ayudarte hoy?",
+        'pt-BR': "Mudei para o português. Como posso ajudar você hoje?",
         'pa-PK': "میں پنجابی وچ بدل گئی ہاں۔ آج میں تہاڈی کیویں مدد کر سکدی ہاں؟",
         'ps-PK': "زه پښتو ته بدل شوم. نن زه ستاسو څنګه مرسته کولای شم؟",
         'sd-PK': "مون سنڌيءَ ۾ تبديل ڪيو. اڄ مان توهان جي ڪيئن مدد ڪري سگهان ٿي؟",
@@ -1270,7 +1275,8 @@ async function handleVoiceMessage(message, from, user = null) {
     } else {
       const errorMessages = {
         en: 'Sorry, there was an error processing your voice message.',
-        ur: 'معذرت، آواز پیغام پر کارروائی کرتے وقت خرابی آ گئی۔'
+        ur: 'معذرت، آواز پیغام پر کارروائی کرتے وقت خرابی آ گئی۔',
+        'pt-BR': 'Desculpe, houve um erro ao processar a sua mensagem de voz.'
       };
       const userLanguage = user?.preferred_language || 'en';
       await WhatsAppService.sendMessage(from, errorMessages[userLanguage] || errorMessages.en);

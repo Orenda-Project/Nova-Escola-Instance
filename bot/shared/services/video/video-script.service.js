@@ -147,6 +147,7 @@ class VideoScriptService {
       ur: 'Urdu (Roman script for any Urdu words, keep English technical terms)',
       ar: 'Arabic',
       es: 'Spanish',
+      'pt-BR': 'Brazilian Portuguese (natural Brazilian wording, never European Portuguese or Spanish)',
       'pa-PK': `Punjabi Shahmukhi (پنجابی).
 
 === CRITICAL PUNJABI LANGUAGE RULES ===

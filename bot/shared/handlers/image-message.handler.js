@@ -133,7 +133,9 @@ async function handleImageMessage(message, from, user = null) {
               from,
               userLang === 'ur'
                 ? '📸 آپ زیادہ سے زیادہ 3 تصاویر بھیج سکتی ہیں۔ اب تجزیہ شروع کیا جا رہا ہے۔'
-                : '📸 You can upload a maximum of 3 photos. Starting analysis now.'
+                : userLang === 'pt-BR'
+                  ? '📸 Você pode enviar no máximo 3 fotos. Vou começar a análise agora.'
+                  : '📸 You can upload a maximum of 3 photos. Starting analysis now.'
             );
             if (await advanceToPlanStepIfFidelity(photoSession.id, from, user)) {
               typingController.stop();
@@ -170,7 +172,9 @@ async function handleImageMessage(message, from, user = null) {
               from,
               userLang === 'ur'
                 ? `📸 تصویر ${existingPhotos.length} موصول۔ زیادہ سے زیادہ حد پوری ہو گئی ہے، اب تجزیہ شروع کیا جا رہا ہے۔`
-                : `📸 Photo ${existingPhotos.length} received. Maximum reached, starting analysis now.`
+                : userLang === 'pt-BR'
+                  ? `📸 Foto ${existingPhotos.length} recebida. O limite foi atingido; vou começar a análise agora.`
+                  : `📸 Photo ${existingPhotos.length} received. Maximum reached, starting analysis now.`
             );
             if (!(await advanceToPlanStepIfFidelity(photoSession.id, from, user))) {
               const CoachingSessionService = require('../services/coaching/coaching-session.service');
@@ -185,12 +189,14 @@ async function handleImageMessage(message, from, user = null) {
           } else {
             const confirmMsg = userLang === 'ur'
               ? `📸 تصویر ${existingPhotos.length} موصول۔ کیا آپ ایک اور تصویر شامل کرنا چاہیں گی؟`
-              : `📸 Photo ${existingPhotos.length} received. Would you like to add another photo?`;
+              : userLang === 'pt-BR'
+                ? `📸 Foto ${existingPhotos.length} recebida. Quer adicionar mais uma foto?`
+                : `📸 Photo ${existingPhotos.length} received. Would you like to add another photo?`;
             await WhatsAppService.sendInteractiveButtons(from, {
               body: confirmMsg,
               buttons: [
-                { id: `photo_more_${photoSession.id}`, title: userLang === 'ur' ? 'مزید تصویر' : 'Add another' },
-                { id: `photo_done_${photoSession.id}`, title: userLang === 'ur' ? 'مکمل' : 'Done' }
+                { id: `photo_more_${photoSession.id}`, title: userLang === 'ur' ? 'مزید تصویر' : userLang === 'pt-BR' ? 'Adicionar outra' : 'Add another' },
+                { id: `photo_done_${photoSession.id}`, title: userLang === 'ur' ? 'مکمل' : userLang === 'pt-BR' ? 'Concluir' : 'Done' }
               ]
             });
           }
@@ -292,7 +298,8 @@ async function handleImageMessage(message, from, user = null) {
           en: "Sorry, there was an error processing your image. Please try again.\n\nمعذرت، تصویر پر کارروائی کرتے وقت خرابی آ گئی۔",
           ur: "معذرت، تصویر پر کارروائی کرتے وقت خرابی آ گئی۔ براہ کرم دوبارہ کوشش کریں۔",
           ar: "عذرًا، حدث خطأ أثناء معالجة صورتك. يرجى المحاولة مرة أخرى.",
-          es: "Lo siento, hubo un error al procesar tu imagen. Por favor intenta de nuevo."
+          es: "Lo siento, hubo un error al procesar tu imagen. Por favor intenta de nuevo.",
+          'pt-BR': "Desculpe, houve um erro ao processar a sua imagem. Tente de novo, por favor."
         };
 
         await WhatsAppService.sendMessage(
@@ -515,7 +522,8 @@ async function runImageAnalysis({
       en: "Sorry, I couldn't analyze this image. Please try again with a clearer photo.\n\nTip: Make sure the image is well-lit and not blurry.",
       ur: "معذرت، میں اس تصویر کا تجزیہ نہیں کر سکی۔ براہ کرم ایک صاف تصویر کے ساتھ دوبارہ کوشش کریں۔\n\nمشورہ: یقینی بنائیں کہ تصویر روشن اور واضح ہو۔",
       ar: "عذرًا، لم أتمكن من تحليل هذه الصورة. يرجى المحاولة مرة أخرى بصورة أوضح.\n\nنصيحة: تأكد من أن الصورة مضاءة جيدًا وغير ضبابية.",
-      es: "Lo siento, no pude analizar esta imagen. Por favor intenta de nuevo con una foto más clara.\n\nConsejo: Asegúrate de que la imagen esté bien iluminada y no borrosa."
+      es: "Lo siento, no pude analizar esta imagen. Por favor intenta de nuevo con una foto más clara.\n\nConsejo: Asegúrate de que la imagen esté bien iluminada y no borrosa.",
+      'pt-BR': "Desculpe, não consegui analisar esta imagem. Tente de novo com uma foto mais nítida.\n\nDica: confira se a imagem está bem iluminada e sem borrões."
     };
 
     responseMessage = errorMessages[userLanguage] || errorMessages.en;
@@ -732,7 +740,9 @@ async function handleCoalescedBatch({ user, from, batch }) {
       // Fall back to a polite single message if vision-feedback also failed.
       const fallback = isUrdu
         ? '📷 آپ کی تصاویر مل گئیں۔ اگر آپ لیسن پلان چاہتی ہیں، براہ کرم کسی نصابی کتاب کے صفحے کی واضح تصویر بھیجیں۔ مدد کے لیے "menu" لکھیں۔'
-        : "📷 Got your image(s). For a lesson plan, please send a clear photo of a textbook page. Type \"menu\" to see other things I can help with.";
+        : language === 'pt-BR'
+          ? '📷 Recebi sua(s) imagem(ns). Para um plano de aula, envie uma foto nítida de uma página do livro didático. Digite "menu" para ver outras coisas em que posso ajudar.'
+          : "📷 Got your image(s). For a lesson plan, please send a clear photo of a textbook page. Type \"menu\" to see other things I can help with.";
       await WhatsAppService.sendMessage(from, fallback);
     }
     return;

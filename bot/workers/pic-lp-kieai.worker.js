@@ -121,14 +121,16 @@ function makeFilename({ grade, subject, topic }) {
 
 function localizedDeliveryCaption(language) {
   const isUrduLike = language === 'ur' || language === 'sd' || language === 'pa';
-  return isUrduLike ? '📄 آپ کا لیسن پلان تیار ہے۔' : '📄 Your lesson plan is ready.';
+  if (isUrduLike) return '📄 آپ کا لیسن پلان تیار ہے۔';
+  if (language === 'pt-BR') return '📄 Seu plano de aula está pronto.';
+  return '📄 Your lesson plan is ready.';
 }
 
 function localizedErrorMessage(language) {
   const isUrduLike = language === 'ur' || language === 'sd' || language === 'pa';
-  return isUrduLike
-    ? '⚠️ معذرت، لیسن پلان بنانے میں مسئلہ آیا۔ براہ کرم دوبارہ کوشش کریں۔'
-    : '⚠️ Sorry, I had trouble generating that lesson plan. Please try again.';
+  if (isUrduLike) return '⚠️ معذرت، لیسن پلان بنانے میں مسئلہ آیا۔ براہ کرم دوبارہ کوشش کریں۔';
+  if (language === 'pt-BR') return '⚠️ Desculpe, tive um problema ao gerar esse plano de aula. Tente de novo.';
+  return '⚠️ Sorry, I had trouble generating that lesson plan. Please try again.';
 }
 
 /**
@@ -364,4 +366,4 @@ async function process({ sessionId, formData, from }) {
   }
 }
 
-module.exports = { process, assemblePDF };
+module.exports = { process, assemblePDF, localizedDeliveryCaption, localizedErrorMessage };

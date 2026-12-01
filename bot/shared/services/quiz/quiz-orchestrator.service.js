@@ -7,6 +7,19 @@ const supabase = require('../../config/supabase');
 const WhatsAppService = require('../whatsapp.service');
 const DailyCaps = require('../limits/daily-caps');
 const redisService = require('../cache/railway-redis.service');
+const { getForcedLanguage } = require('../../config/supported-languages');
+
+const { COPY, t, DATE_LOCALE, DEFAULT_DATE_LOCALE } = require('./quiz-orchestrator.copy');
+
+/**
+ * Some callers pass a placeholder 'en' (e.g. whatsapp-bot.js uses the
+ * non-existent `user.language`). A pt-BR teacher keeps Portuguese; every
+ * other user gets exactly the language passed in.
+ */
+function teacherLanguage(language, user) {
+  if ((!language || language === 'en') && user && user.preferred_language === 'pt-BR') return 'pt-BR';
+  return language || 'en';
+}
 
 class QuizOrchestrator {
   // ─── Trigger 1: /quiz command ─────────────────────────────────────────────
@@ -22,6 +35,7 @@ class QuizOrchestrator {
    * @param {string|null} preTopic  - Optional pre-supplied topic (from /quiz fractions)
    */
   static async initiateQuizRequest(user, from, sessionId, language = 'en', preTopic = null) {
+    language = teacherLanguage(language, user);
     try {
       // defensive LP-shelf flush on real feature switches
       try {
@@ -42,10 +56,7 @@ class QuizOrchestrator {
         .limit(10);
 
       if (classErr || !classes || classes.length === 0) {
-        await WhatsAppService.sendMessage(from,
-          '📚 To send quizzes, you need to set up a class first with your students\' phone numbers.\n\n' +
-          'Type "set up class" or say "class setup" to get started!'
-        );
+        await WhatsAppService.sendMessage(from, t('noClass', language));
         return;
       }
 
@@ -53,7 +64,7 @@ class QuizOrchestrator {
       const rows = classes.map(c => ({
         id: `quiz_class_${c.id}`,
         title: c.section ? `${c.class_name} - ${c.section}` : c.class_name,
-        description: 'Tap to select this class'
+        description: t('classRowDesc', language)
       }));
 
       // Store state (including pre-supplied topic if any) — non-fatal if Redis is down
@@ -65,19 +76,17 @@ class QuizOrchestrator {
 
       logToFile('📋 Sending class selection list', { classCount: classes.length });
       await WhatsAppService.sendInteractiveMessage(from, {
-        header: 'Send a quiz',
-        body: 'Which class should receive this quiz?',
+        header: t('sendAQuiz', language),
+        body: t('whichClass', language),
         action: {
-          button: 'Select class',
-          sections: [{ title: 'Your classes', rows }]
+          button: t('selectClassBtn', language),
+          sections: [{ title: t('yourClasses', language), rows }]
         }
       });
 
     } catch (err) {
       logToFile('❌ QuizOrchestrator.initiateQuizRequest error', { error: err.message, userId: user?.id });
-      await WhatsAppService.sendMessage(from,
-        'Sorry, something went wrong starting the quiz. Please try again.\n\nمعذرت، کوئز شروع کرنے میں کچھ غلط ہو گیا۔'
-      );
+      await WhatsAppService.sendMessage(from, t('startError', language));
     }
   }
 
@@ -99,6 +108,7 @@ class QuizOrchestrator {
    * @param {string} sessionId - Session ID
    */
   static async continueWithClass(user, from, classId, language = 'en', sessionId = null) {
+    language = teacherLanguage(language, user);
     try {
       logToFile('📝 QuizOrchestrator.continueWithClass', { userId: user.id, classId });
 
@@ -110,7 +120,7 @@ class QuizOrchestrator {
         .single();
 
       if (classErr || !classData) {
-        await WhatsAppService.sendMessage(from, 'Sorry, that class was not found. Please try /quiz again.');
+        await WhatsAppService.sendMessage(from, t('classNotFound', language));
         return;
       }
 
@@ -127,21 +137,14 @@ class QuizOrchestrator {
         const classDisplay = classData.section
           ? `${classData.class_name} - ${classData.section}`
           : classData.class_name;
-        await WhatsAppService.sendMessage(from,
-          `📱 Your class "${classDisplay}" doesn't have any parent phone numbers yet.\n\n` +
-          `To send quizzes, add parent WhatsApp numbers when setting up your class.\n\n` +
-          `Type "edit class" or set up a new class with phone numbers.`
-        );
+        await WhatsAppService.sendMessage(from, t('classNoParentPhones', language, classDisplay));
         return;
       }
 
       // Check for active quiz on this class
       const activeQuiz = await this._getActiveQuiz(classId);
       if (activeQuiz) {
-        await WhatsAppService.sendMessage(from,
-          `⚠️ You already have an active quiz on "${activeQuiz.topic}" sent to this class.\n\n` +
-          `Please wait for it to complete before sending a new one.`
-        );
+        await WhatsAppService.sendMessage(from, t('activeQuizClass', language, activeQuiz.topic));
         return;
       }
 
@@ -185,7 +188,7 @@ class QuizOrchestrator {
 
     } catch (err) {
       logToFile('❌ QuizOrchestrator.continueWithClass error', { error: err.message });
-      await WhatsAppService.sendMessage(from, 'Sorry, something went wrong. Please try /quiz again.');
+      await WhatsAppService.sendMessage(from, t('genericErrorTryQuiz', language));
     }
   }
 
@@ -200,6 +203,7 @@ class QuizOrchestrator {
    * @param {string|null} classId  - Pre-selected class (skips class gate if provided)
    */
   static async initiateFromLessonPlan(user, from, lessonPlanId, language = 'en', classId = null) {
+    language = teacherLanguage(language, user);
     try {
       logToFile('📝 QuizOrchestrator.initiateFromLessonPlan', { userId: user.id, lessonPlanId, classId });
 
@@ -208,7 +212,7 @@ class QuizOrchestrator {
       let classData = null;
 
       if (!targetClassId) {
-        const gateResult = await this._checkClassGate(user.id, from);
+        const gateResult = await this._checkClassGate(user.id, from, language);
         if (!gateResult.proceed) return;
         targetClassId = gateResult.targetClass.id;
         classData = gateResult.targetClass;
@@ -229,19 +233,14 @@ class QuizOrchestrator {
         .single();
 
       if (error || !lp) {
-        await WhatsAppService.sendMessage(from,
-          'I could not find that lesson plan. Please try /quiz to start a new quiz.'
-        );
+        await WhatsAppService.sendMessage(from, t('lpNotFound', language));
         return;
       }
 
       // Check for active quiz on this class
       const activeQuiz = await this._getActiveQuiz(targetClassId);
       if (activeQuiz) {
-        await WhatsAppService.sendMessage(from,
-          `⚠️ You already have an active quiz on "${activeQuiz.topic}" sent to this class. ` +
-          `Wait for it to complete before sending a new one.`
-        );
+        await WhatsAppService.sendMessage(from, t('activeQuizClassShort', language, activeQuiz.topic));
         return;
       }
 
@@ -249,9 +248,7 @@ class QuizOrchestrator {
         ? (classData.section ? `${classData.class_name} - ${classData.section}` : classData.class_name)
         : '';
 
-      await WhatsAppService.sendMessage(from,
-        `📝 Creating a quiz on "${lp.topic}"${classDisplay ? ` for ${classDisplay}` : ''}... This takes about 30 seconds.`
-      );
+      await WhatsAppService.sendMessage(from, t('creating', language, lp.topic, classDisplay));
 
       const QuizGenerationService = require('./quiz-generation.service');
       const { planContentForPrompt } = require('../coaching/fidelity/lesson-plan-text');
@@ -273,9 +270,7 @@ class QuizOrchestrator {
 
     } catch (err) {
       logToFile('❌ QuizOrchestrator.initiateFromLessonPlan error', { error: err.message });
-      await WhatsAppService.sendMessage(from,
-        'Sorry, something went wrong creating the quiz. Please try /quiz to start again.\n\nمعذرت، کوئز بنانے میں کچھ غلط ہو گیا۔'
-      );
+      await WhatsAppService.sendMessage(from, t('createErrorRestart', language));
     }
   }
 
@@ -285,8 +280,8 @@ class QuizOrchestrator {
    * Shared gate: checks class, students with phones, active quiz.
    * Returns { proceed, targetClass, reason }.
    */
-  static async quizTriggerGate(userId, phone) {
-    return this._checkClassGate(userId, phone);
+  static async quizTriggerGate(userId, phone, language = 'en') {
+    return this._checkClassGate(userId, phone, language);
   }
 
   // ───: Cancel an active quiz ────────────────────────────────────────
@@ -383,9 +378,8 @@ class QuizOrchestrator {
         const QuizDeliveryService = require('./quiz-delivery.service');
         const hasWindow = await QuizDeliveryService._hasOpenMessageWindow(phone);
         if (hasWindow && s.status === 'in_progress') {
-          await WhatsAppService.sendMessage(phone,
-            `Your child's teacher cancelled this quiz on "${quiz.topic}". You don't need to answer the rest. Thanks for participating!`
-          );
+          // quizzes carry no language column; a pt-BR deployment says it in Portuguese.
+          await WhatsAppService.sendMessage(phone, t('parentCancelled', getForcedLanguage() || 'en', quiz.topic));
         }
         phonesNotified.add(phone);
       } catch (sErr) {
@@ -440,14 +434,12 @@ class QuizOrchestrator {
         logToFile('⚠️ quiz:awaiting_lp_selection Redis read failed (non-fatal)', { error: redisErr.message });
       }
 
-      const language = saved.language || user.preferred_language || 'en';
+      const language = teacherLanguage(saved.language || user.preferred_language || 'en', user);
       const classId = saved.classId;
 
       if (!classId) {
         logToFile('⚠️ quiz LP-list tap with no classId in Redis — sending recovery', { listId, sessionId });
-        await WhatsAppService.sendMessage(from,
-          'Sorry, the quiz session expired. Please type /quiz to start again.'
-        );
+        await WhatsAppService.sendMessage(from, t('sessionExpired', language));
         return;
       }
 
@@ -475,9 +467,7 @@ class QuizOrchestrator {
       logToFile('⚠️ Unrecognised quiz LP-list row', { listId });
     } catch (err) {
       logToFile('❌ QuizOrchestrator.handleLPListSelection error', { error: err.message });
-      await WhatsAppService.sendMessage(from,
-        'Sorry, something went wrong. Please type /quiz to start again.'
-      );
+      await WhatsAppService.sendMessage(from, t('genericErrorRestart', teacherLanguage(user && user.preferred_language, user)));
     }
   }
 
@@ -519,15 +509,11 @@ class QuizOrchestrator {
         return;
       }
 
-      const msg = language === 'ur'
-        ? `کیا آپ "${topic}" پر اپنے طلباء کو کوئز بھیجنا چاہیں گے؟`
-        : `Would you like to send a quiz on "${topic}" to your students?`;
-
       await WhatsAppService.sendInteractiveButtons(phone, {
-        body: msg,
+        body: t('offerBody', language, topic),
         buttons: [
-          { id: `quiz_yes_send_${lessonPlanId}`, title: language === 'ur' ? 'ہاں، بھیجیں' : 'Yes, send quiz' },
-          { id: 'quiz_not_now', title: language === 'ur' ? 'ابھی نہیں' : 'Not right now' }
+          { id: `quiz_yes_send_${lessonPlanId}`, title: t('offerYes', language) },
+          { id: 'quiz_not_now', title: t('offerNo', language) }
         ]
       });
 
@@ -543,7 +529,7 @@ class QuizOrchestrator {
    * Auto-selects single class, prompts for selection if multiple.
    * @private
    */
-  static async _checkClassGate(userId, from) {
+  static async _checkClassGate(userId, from, language = 'en') {
     const { data: classes, error: classErr } = await supabase
       .from('student_lists')
       .select('id, class_name, section')
@@ -552,10 +538,7 @@ class QuizOrchestrator {
       .limit(10);
 
     if (classErr || !classes || classes.length === 0) {
-      await WhatsAppService.sendMessage(from,
-        '📚 To send quizzes, you need to set up a class first with your students\' phone numbers.\n\n' +
-        'Type "set up class" or say "class setup" to get started!'
-      );
+      await WhatsAppService.sendMessage(from, t('noClass', language));
       return { proceed: false, reason: 'no_class' };
     }
 
@@ -573,11 +556,7 @@ class QuizOrchestrator {
         .limit(1);
 
       if (!studentsWithPhones || studentsWithPhones.length === 0) {
-        await WhatsAppService.sendMessage(from,
-          `📱 Your class "${targetClass.class_name}" doesn't have any phone numbers yet.\n\n` +
-          `To send quizzes, you need to add parent WhatsApp numbers for your students.\n\n` +
-          `Type "edit class" to add phone numbers.`
-        );
+        await WhatsAppService.sendMessage(from, t('classNoPhones', language, targetClass.class_name));
         return { proceed: false, reason: 'no_phone_numbers' };
       }
 
@@ -585,9 +564,7 @@ class QuizOrchestrator {
     }
 
     // Multiple classes — prompt selection via button reply
-    await WhatsAppService.sendMessage(from,
-      'You have multiple classes. Please use /quiz to select which class should receive the quiz.'
-    );
+    await WhatsAppService.sendMessage(from, t('multipleClasses', language));
     return { proceed: false, reason: 'multiple_classes_use_quiz' };
   }
 
@@ -600,9 +577,9 @@ class QuizOrchestrator {
       const d = new Date(iso);
       const now = new Date();
       const diffHours = (now - d) / 3600000;
-      if (diffHours < 24) return 'today';
-      if (diffHours < 48) return 'yesterday';
-      return d.toLocaleDateString('en-PK', { month: 'short', day: 'numeric' });
+      if (diffHours < 24) return t('today', language);
+      if (diffHours < 48) return t('yesterday', language);
+      return d.toLocaleDateString(DATE_LOCALE[language] || DEFAULT_DATE_LOCALE, { month: 'short', day: 'numeric' });
     };
 
     const rows = recentLPs.map(lp => ({
@@ -614,8 +591,8 @@ class QuizOrchestrator {
     // Add "new topic" option
     rows.push({
       id: 'quiz_new_topic',
-      title: 'New topic',
-      description: 'Not from a lesson plan'
+      title: t('newTopicTitle', language),
+      description: t('newTopicDesc', language)
     });
 
     // Store state so we can resume after list selection
@@ -626,11 +603,11 @@ class QuizOrchestrator {
     );
 
     await WhatsAppService.sendInteractiveMessage(from, {
-      header: classDisplay ? `Quiz for ${classDisplay}` : 'Send a quiz',
-      body: 'Which topic should the quiz cover?',
+      header: classDisplay ? t('quizFor', language, classDisplay) : t('sendAQuiz', language),
+      body: t('whichTopic', language),
       action: {
-        button: 'Choose topic',
-        sections: [{ title: 'Recent lesson plans', rows }]
+        button: t('chooseTopicBtn', language),
+        sections: [{ title: t('recentPlans', language), rows }]
       }
     });
   }
@@ -646,11 +623,7 @@ class QuizOrchestrator {
       JSON.stringify({ sessionId, language, classId })
     );
 
-    await WhatsAppService.sendMessage(from,
-      '📝 What topic should the quiz cover?\n\n' +
-      'For example: "Fractions", "Water Cycle", "Parts of Speech"\n\n' +
-      'موضوع کیا ہونا چاہیے؟'
-    );
+    await WhatsAppService.sendMessage(from, t('topicPrompt', language));
   }
 
   /**
@@ -659,7 +632,8 @@ class QuizOrchestrator {
    * @private
    */
   static async _handleTopicReply(user, from, topicText, state) {
-    const { language, classId } = state;
+    const { classId } = state;
+    const language = teacherLanguage(state.language, user);
 
     // Fetch class for grade inference and display
     const { data: classData } = await supabase
@@ -671,14 +645,11 @@ class QuizOrchestrator {
     // Check for active quiz
     const activeQuiz = await this._getActiveQuiz(classId);
     if (activeQuiz) {
-      await WhatsAppService.sendMessage(from,
-        `⚠️ You already have an active quiz on "${activeQuiz.topic}" sent to your students. ` +
-        `Wait for it to complete before sending a new one.`
-      );
+      await WhatsAppService.sendMessage(from, t('activeQuizStudents', language, activeQuiz.topic));
       return;
     }
 
-    await this._generateAndDeliver(user, from, topicText, classId, classData, language || 'en');
+    await this._generateAndDeliver(user, from, topicText, classId, classData, language);
   }
 
   /**
@@ -694,9 +665,7 @@ class QuizOrchestrator {
       : '';
     const grade = classData?.class_name || null;
 
-    await WhatsAppService.sendMessage(from,
-      `📝 Creating a quiz on "${topic}"${classDisplay ? ` for ${classDisplay}` : ''}... This takes about 30 seconds.`
-    );
+    await WhatsAppService.sendMessage(from, t('creating', language, topic, classDisplay));
 
     try {
       const QuizGenerationService = require('./quiz-generation.service');
@@ -715,9 +684,7 @@ class QuizOrchestrator {
 
     } catch (err) {
       logToFile('❌ QuizOrchestrator._generateAndDeliver error', { error: err.message });
-      await WhatsAppService.sendMessage(from,
-        'Sorry, something went wrong creating the quiz. Please try /quiz again.'
-      );
+      await WhatsAppService.sendMessage(from, t('createErrorRetry', language));
     }
   }
 
@@ -740,3 +707,7 @@ class QuizOrchestrator {
 }
 
 module.exports = QuizOrchestrator;
+// Exposed for tests.
+module.exports._COPY = COPY;
+module.exports._t = t;
+module.exports._teacherLanguage = teacherLanguage;

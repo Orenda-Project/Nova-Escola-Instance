@@ -14,6 +14,7 @@ const {
   OPENAI_API_KEY
 } = require('../utils/constants');
 const { logToFile } = require('../utils/logger');
+const { getForcedLanguage } = require('../config/supported-languages');
 const { privateTempPath, removePrivateTemp } = require('../utils/private-temp');
 const OpenAI = require('openai');
 
@@ -37,12 +38,82 @@ ffmpeg.setFfprobePath(ffprobePath);
 // Soniox-supported languages (ISO 639-1, region-stripped before sending).
 // Indian languages (hi/bn/mr/te/ta/kn) are supported by Soniox and route here
 // automatically since they are absent from MMS_LANGUAGES below.
-const SONIOX_LANGUAGES = ['en', 'ur', 'ar', 'es', 'ta', 'ta-LK', 'pa', 'pa-PK', 'hi', 'bn', 'mr', 'te', 'kn', 'fr'];
+const SONIOX_LANGUAGES = ['en', 'ur', 'ar', 'es', 'ta', 'ta-LK', 'pa', 'pa-PK', 'hi', 'bn', 'mr', 'te', 'kn', 'fr', 'pt', 'pt-BR'];
 
 // Multi-language auto-detect hints for Soniox, used when no explicit language is
 // set (coaching / general voice notes). Region-stripped ISO 639-1 codes, only
 // languages Soniox supports. Exposed on the class for regression tests.
+// `pt` is deliberately absent: a pt-BR deployment is single-language and hints
+// only `pt` via FORCED_LANGUAGE (languageHintsFor), and adding it here would bias
+// every other deployment's auto-detection.
 const SONIOX_AUTODETECT_HINTS = ['en', 'ur', 'es', 'ar', 'pa', 'ta', 'hi', 'bn', 'mr', 'te', 'kn', 'fr'];
+
+/**
+ * Soniox `language_hints` for one transcription. An explicit language (e.g. a
+ * reading assessment) wins; otherwise a single-language deployment
+ * (FORCED_LANGUAGE) hints only its own language, and everyone else gets the
+ * multi-language auto-detect list. Soniox wants region-stripped ISO 639-1 codes.
+ *
+ * @param {string|null} language explicit language for this audio, if any
+ * @returns {string[]}
+ */
+function languageHintsFor(language) {
+  const explicit = language || getForcedLanguage();
+  return explicit ? [explicit.split('-')[0]] : SONIOX_AUTODETECT_HINTS;
+}
+
+// What the transcriber is told about the recording (Soniox context + Whisper
+// prompt). Keyed by language; `default` is the original Pakistan classroom
+// context. A single-language deployment gets its own country's classroom.
+const CLASSROOM_AUDIO_CONTEXT = {
+  default: {
+    text: 'This is a classroom observation recording of a teacher in Pakistan teaching a lesson to approximately 30 students. The recording captures the teacher delivering instruction, asking questions, explaining concepts, and interacting with students. Students may be heard responding to questions, participating in activities, or asking questions. The lesson may cover subjects like science, math, Urdu, English, social studies, or other academic topics taught in Pakistani schools. The teacher may give instructions, provide examples, conduct assessments, and manage classroom activities.',
+    terms: [
+      'school',
+      'classroom',
+      'students',
+      'teacher',
+      'ustaad',
+      'taleem',
+      'lesson',
+      'activity',
+      'exercise',
+      'homework',
+      'question',
+      'answer',
+      'board',
+      'copy',
+      'notebook',
+      'group work',
+      'assessment',
+      'learning objective'
+    ],
+    whisperPrompt: 'This is a classroom observation recording from Pakistan. The recording contains a teacher teaching a lesson to students. Languages may include Urdu, English, Punjabi, or a mix.',
+    whisperLanguage: undefined,
+  },
+  'pt-BR': {
+    text: 'This is a classroom observation recording of a teacher in Brazil teaching a lesson in Brazilian Portuguese to approximately 30 students. The recording captures the teacher delivering instruction, asking questions, explaining concepts, and interacting with students. Students may be heard responding to questions, participating in activities, or asking questions. The lesson may cover subjects like Português, Matemática, Ciências, História, Geografia, or other subjects taught in Brazilian public schools (BNCC). The teacher may give instructions, provide examples, conduct assessments, and manage classroom activities.',
+    terms: [
+      'escola', 'sala de aula', 'alunos', 'turma', 'professor', 'professora', 'aula',
+      'atividade', 'exercício', 'lição de casa', 'pergunta', 'resposta', 'quadro',
+      'caderno', 'trabalho em grupo', 'avaliação', 'objetivo de aprendizagem', 'BNCC',
+    ],
+    whisperPrompt: 'Gravação de uma aula numa escola pública brasileira. O professor ou a professora fala em português do Brasil com a turma.',
+    whisperLanguage: 'pt',
+  },
+};
+
+/**
+ * Transcriber context for a classroom recording: the explicit language when
+ * given, else the deployment's forced language, else the original default.
+ *
+ * @param {string|null} language
+ * @returns {{text: string, terms: string[], whisperPrompt: string, whisperLanguage: (string|undefined)}}
+ */
+function classroomAudioContext(language) {
+  const code = language || getForcedLanguage();
+  return CLASSROOM_AUDIO_CONTEXT[code] || CLASSROOM_AUDIO_CONTEXT.default;
+}
 const MMS_LANGUAGES = {
   'bal-PK': 'bcc-script_arabic',  // Southern Balochi with Arabic script
   'sd-PK': 'snd',                  // Sindhi
@@ -100,6 +171,7 @@ class AudioService {
    * @private
    */
   static async _attemptTranscription(fileId, modelVersion, timeoutSeconds, enableDiarization = false, language = null) {
+    const audioContext = classroomAudioContext(language);
     let transcriptionId = null;
 
     try {
@@ -117,9 +189,7 @@ class AudioService {
       const normalizedLanguage = language ? language.split('-')[0] : null;
       // Multi-language auto-detect hints (used when no specific language is set,
       // e.g. coaching audio). Covers PK + India scripts for a shared deployment.
-      const languageHints = normalizedLanguage
-        ? [normalizedLanguage]
-        : SONIOX_AUTODETECT_HINTS;
+      const languageHints = languageHintsFor(language);
 
       const requestBody = {
         file_id: fileId,
@@ -167,27 +237,8 @@ class AudioService {
             { key: 'topic', value: 'Classroom teaching, lesson delivery, student learning activities' },
             { key: 'organization', value: 'Education' }
           ],
-          text: 'This is a classroom observation recording of a teacher in Pakistan teaching a lesson to approximately 30 students. The recording captures the teacher delivering instruction, asking questions, explaining concepts, and interacting with students. Students may be heard responding to questions, participating in activities, or asking questions. The lesson may cover subjects like science, math, Urdu, English, social studies, or other academic topics taught in Pakistani schools. The teacher may give instructions, provide examples, conduct assessments, and manage classroom activities.',
-          terms: [
-            'school',
-            'classroom',
-            'students',
-            'teacher',
-            'ustaad',
-            'taleem',
-            'lesson',
-            'activity',
-            'exercise',
-            'homework',
-            'question',
-            'answer',
-            'board',
-            'copy',
-            'notebook',
-            'group work',
-            'assessment',
-            'learning objective'
-          ]
+          text: audioContext.text,
+          terms: audioContext.terms
         };
 
         logToFile('Using V3 with advanced features', {
@@ -410,6 +461,7 @@ class AudioService {
    * @private
    */
   static async _transcribeWithWhisper(audioPath) {
+    const whisperContext = classroomAudioContext(null);
     try {
       logToFile('🎙️ Starting OpenAI Whisper transcription...', { audioPath });
 
@@ -435,9 +487,9 @@ class AudioService {
       const transcription = await openai.audio.transcriptions.create({
         file: audioFile,
         model: "whisper-1",
-        language: undefined, // Let Whisper auto-detect the language
+        language: whisperContext.whisperLanguage, // undefined = let Whisper auto-detect
         response_format: "verbose_json", // Get detailed response with language info
-        prompt: "This is a classroom observation recording from Pakistan. The recording contains a teacher teaching a lesson to students. Languages may include Urdu, English, Punjabi, or a mix."
+        prompt: whisperContext.whisperPrompt
       });
 
       const elapsedTime = (Date.now() - startTime) / 1000;
@@ -1145,6 +1197,8 @@ class AudioService {
 // Expose the Soniox auto-detect hint list for regression tests (see
 // tests/language/french-stt.test.js) without loading the transcription path.
 AudioService.SONIOX_AUTODETECT_HINTS = SONIOX_AUTODETECT_HINTS;
+AudioService.languageHintsFor = languageHintsFor;
+AudioService.classroomAudioContext = classroomAudioContext;
 
 // The two routing tables that decide which engine hears which language. Same
 // reason as the line above — read by callers that want to DESCRIBE the routing

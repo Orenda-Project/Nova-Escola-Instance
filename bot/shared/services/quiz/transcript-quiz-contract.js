@@ -24,9 +24,13 @@ const DEFAULT_QUESTIONS = 8;
  * end, after the whole figure contract.
  */
 function languageRule(language) {
-  return language === 'ur'
-    ? 'Write EVERYTHING in Urdu script; keep English technical terms in English letters exactly as the teacher used them.'
-    : 'Write EVERYTHING in English — every stem, option, explanation and feedback — even though the lesson was taught in Urdu: translate the teacher\'s own words and keep the lesson\'s own examples, numbers and names. An Urdu word may appear only when quoting a term the class used, in quotation marks.';
+  if (language === 'ur') {
+    return 'Write EVERYTHING in Urdu script; keep English technical terms in English letters exactly as the teacher used them.';
+  }
+  if (language === 'pt-BR') {
+    return 'Write EVERYTHING in Brazilian Portuguese (português do Brasil) — every stem, option, explanation and feedback: use the teacher\'s own words and keep the lesson\'s own examples, numbers and names. Never European Portuguese, Spanish or English.';
+  }
+  return 'Write EVERYTHING in English — every stem, option, explanation and feedback — even though the lesson was taught in Urdu: translate the teacher\'s own words and keep the lesson\'s own examples, numbers and names. An Urdu word may appear only when quoting a term the class used, in quotation marks.';
 }
 
 /**

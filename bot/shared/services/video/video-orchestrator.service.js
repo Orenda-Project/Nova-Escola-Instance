@@ -6,6 +6,7 @@
  */
 
 const { logToFile } = require('../../utils/logger');
+const { getForcedLanguage } = require('../../config/supported-languages');
 const WhatsAppService = require('../whatsapp.service');
 const VideoSessionService = require('./video-session.service');
 const VideoJobQueueService = require('./video-job-queue.service');
@@ -67,7 +68,8 @@ class VideoOrchestrator {
           en: "🎬 Our video service is very busy right now. Please try again in 30 minutes.\n\nWe're generating videos for other users and want to ensure quality for everyone!",
           ur: "🎬 ہماری ویڈیو سروس ابھی بہت مصروف ہے۔ براہ کرم 30 منٹ بعد دوبارہ کوشش کریں۔\n\nہم دوسرے صارفین کے لیے ویڈیوز بنا رہے ہیں!",
           ar: "🎬 خدمة الفيديو مشغولة جداً الآن. يرجى المحاولة مرة أخرى بعد 30 دقيقة.",
-          es: "🎬 Nuestro servicio de video está muy ocupado ahora. Por favor, inténtelo de nuevo en 30 minutos."
+          es: "🎬 Nuestro servicio de video está muy ocupado ahora. Por favor, inténtelo de nuevo en 30 minutos.",
+          'pt-BR': "🎬 Nosso serviço de vídeo está muito ocupado agora. Tente de novo daqui a 30 minutos.\n\nEstamos gerando vídeos para outras pessoas e queremos garantir a qualidade para todo mundo!"
         };
         await WhatsAppService.sendMessage(from, busyMessages[language] || busyMessages.en);
         logToFile('Video request rejected - queue full', { userId: user.id, queueDepth });
@@ -82,7 +84,8 @@ class VideoOrchestrator {
           en: `🎬 Starting your video! You're #${position} in queue (~${estimatedWait} min wait).`,
           ur: `🎬 آپ کی ویڈیو شروع ہو رہی ہے! آپ قطار میں #${position} ہیں (~${estimatedWait} منٹ انتظار)۔`,
           ar: `🎬 جاري بدء الفيديو! أنت رقم ${position} في الانتظار (~${estimatedWait} دقيقة).`,
-          es: `🎬 ¡Iniciando tu video! Eres el #${position} en la cola (~${estimatedWait} min de espera).`
+          es: `🎬 ¡Iniciando tu video! Eres el #${position} en la cola (~${estimatedWait} min de espera).`,
+          'pt-BR': `🎬 Começando o seu vídeo! Sua posição na fila é #${position} (~${estimatedWait} min de espera).`
         };
         await WhatsAppService.sendMessage(from, positionMessages[language] || positionMessages.en);
         logToFile('Video queue position shown', { userId: user.id, position, queueDepth });
@@ -123,7 +126,8 @@ class VideoOrchestrator {
       en: "🎬 What topic would you like me to create a video about?\n\nExamples:\n• Gravity and orbits\n• Volume of 3D shapes\n• Photosynthesis\n• The water cycle\n\nReply with your topic:",
       ur: "🎬 آپ کس موضوع پر ویڈیو بنوانا چاہتے ہیں?\n\nمثالیں:\n• کشش ثقل\n• 3D اشکال کا حجم\n• فتح تناسب\n\nاپنا موضوع لکھیں:",
       ar: "🎬 ما الموضوع الذي تريد إنشاء فيديو عنه?\n\nأمثلة:\n• الجاذبية والمدارات\n• حجم الأشكال ثلاثية الأبعاد\n\nاكتب موضوعك:",
-      es: "🎬 ¿Sobre qué tema te gustaría que creara un video?\n\nEjemplos:\n• Gravedad y órbitas\n• Volumen de formas 3D\n\nEscribe tu tema:"
+      es: "🎬 ¿Sobre qué tema te gustaría que creara un video?\n\nEjemplos:\n• Gravedad y órbitas\n• Volumen de formas 3D\n\nEscribe tu tema:",
+      'pt-BR': "🎬 Sobre qual tema você quer que eu crie um vídeo?\n\nExemplos:\n• Gravidade e órbitas\n• Volume de sólidos geométricos\n• Fotossíntese\n• O ciclo da água\n\nResponda com o seu tema:"
     };
 
     // Store state in Redis - awaiting video topic from this user
@@ -180,6 +184,13 @@ class VideoOrchestrator {
    * @param {string} topic - Video topic (already confirmed)
    */
   static async askForLanguage(from, userId, sessionId, topic) {
+    // Single-language deployment: no question — narrate in that language.
+    const forced = getForcedLanguage();
+    if (forced) {
+      await this.askForCustomization(from, userId, sessionId, forced, topic);
+      return;
+    }
+
     // ISSUE #9: All 9 platform languages supported
     const languageOptions = [
       // Tier 1: Core languages (ElevenLabs TTS)
@@ -259,7 +270,7 @@ class VideoOrchestrator {
    */
   static async handleLanguageSelection(user, from, selectedLanguage, sessionId, topic) {
     // All 9 platform languages
-    const supportedLanguages = ['en', 'ur', 'ar', 'es', 'ps-PK', 'pa-PK', 'sd-PK', 'bal-PK', 'ta-LK'];
+    const supportedLanguages = ['en', 'ur', 'ar', 'es', 'ps-PK', 'pa-PK', 'sd-PK', 'bal-PK', 'ta-LK', 'pt-BR'];
 
     if (!supportedLanguages.includes(selectedLanguage)) {
       logToFile('Invalid language selection', { userId: user.id, selectedLanguage });
@@ -303,7 +314,9 @@ class VideoOrchestrator {
       // Fallback to generic suggestions
       suggestions = language === 'ur'
         ? '• بچوں کے لیے آسان بنائیں\n• گہرائی میں جائیں'
-        : '• Make it simple for beginners\n• Go in-depth with details';
+        : language === 'pt-BR'
+          ? '• Deixar simples para iniciantes\n• Aprofundar com detalhes'
+          : '• Make it simple for beginners\n• Go in-depth with details';
     }
 
     // Issue #35: Updated wording - there's still style selection after this
@@ -311,7 +324,8 @@ class VideoOrchestrator {
       en: `🎬 Great! I'll create a video about "${topic}".\n\nWould you like me to focus on any specific aspect?\n\n${suggestions}\n\nReply with your preference, or say "skip" to continue.`,
       ur: `🎬 بہت خوب! میں "${topic}" پر ویڈیو بناؤں گا۔\n\nکیا آپ کسی خاص پہلو پر توجہ چاہتے ہیں؟\n\n${suggestions}\n\nجواب دیں یا "skip" لکھیں۔`,
       ar: `🎬 رائع! سأنشئ فيديو عن "${topic}".\n\nهل تريدني التركيز على جانب معين؟\n\n${suggestions}\n\nاكتب تفضيلك أو "skip" للمتابعة.`,
-      es: `🎬 ¡Genial! Crearé un video sobre "${topic}".\n\n¿Te gustaría que me enfoque en algún aspecto específico?\n\n${suggestions}\n\nEscribe tu preferencia o "skip" para continuar.`
+      es: `🎬 ¡Genial! Crearé un video sobre "${topic}".\n\n¿Te gustaría que me enfoque en algún aspecto específico?\n\n${suggestions}\n\nEscribe tu preferencia o "skip" para continuar.`,
+      'pt-BR': `🎬 Ótimo! Vou criar um vídeo sobre "${topic}".\n\nQuer que eu dê foco a algum aspecto específico?\n\n${suggestions}\n\nResponda com sua preferência ou digite "skip" para continuar.`
     };
 
     // Store state in Redis - awaiting customization from this user
@@ -341,7 +355,8 @@ class VideoOrchestrator {
       en: 'English',
       ur: 'Urdu',
       ar: 'Arabic',
-      es: 'Spanish'
+      es: 'Spanish',
+      'pt-BR': 'Brazilian Portuguese'
     };
     const langName = languageNames[language] || 'English';
 
@@ -601,6 +616,12 @@ class VideoOrchestrator {
         infographic: 'Infográfico',
         cartoon: 'Dibujo animado',
         sketch: 'Boceto'
+      },
+      'pt-BR': {
+        photorealistic: 'Fotorrealista',
+        infographic: 'Infográfico',
+        cartoon: 'Desenho animado',
+        sketch: 'Esboço'
       }
     };
 
@@ -610,7 +631,8 @@ class VideoOrchestrator {
       en: `🎬 Starting video generation for "${topic}"!\n\n🎨 Style: ${styleName}\n\nThis takes about 10-12 minutes. I'll send you updates as each step completes.`,
       ur: `🎬 "${topic}" کے لیے ویڈیو بنانا شروع!\n\n🎨 انداز: ${styleName}\n\nیہ تقریباً 10-12 منٹ لے گا۔ میں آپ کو ہر مرحلے کی اپ ڈیٹ بھیجوں گا۔`,
       ar: `🎬 بدء إنشاء فيديو عن "${topic}"!\n\n🎨 النمط: ${styleName}\n\nيستغرق هذا حوالي 10-12 دقيقة. سأرسل لك تحديثات عند اكتمال كل خطوة.`,
-      es: `🎬 ¡Comenzando la generación de video para "${topic}"!\n\n🎨 Estilo: ${styleName}\n\nEsto toma aproximadamente 10-12 minutos. Te enviaré actualizaciones a medida que se complete cada paso.`
+      es: `🎬 ¡Comenzando la generación de video para "${topic}"!\n\n🎨 Estilo: ${styleName}\n\nEsto toma aproximadamente 10-12 minutos. Te enviaré actualizaciones a medida que se complete cada paso.`,
+      'pt-BR': `🎬 Começando a gerar o vídeo sobre "${topic}"!\n\n🎨 Estilo: ${styleName}\n\nIsso leva cerca de 10 a 12 minutos. Vou enviando atualizações a cada etapa concluída.`
     };
 
     await WhatsAppService.sendMessage(from, messages[language] || messages.en);

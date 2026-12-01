@@ -394,7 +394,16 @@ Creaste un video sobre "${topic}" hace ${hoursAgo} horas. Podrás crear uno nuev
 Mientras tanto, ¿te gustaría:
 1. Crear un plan de lección sobre tu nuevo tema (¡sin límite!)
 2. Ver o compartir tu video actual
-3. Pedirme ayuda con algo más`
+3. Pedirme ayuda con algo más`,
+
+      'pt-BR': `Eu adoraria ajudar você a criar um vídeo novo! Mas a geração de vídeos usa muitos recursos, então cada docente pode criar 1 vídeo por dia.
+
+Você criou um vídeo sobre "${topic}" há ${hoursAgo} horas. Poderá criar um novo daqui a ${hoursRemaining} horas.
+
+Enquanto isso, você gostaria de:
+1. Criar um plano de aula sobre o seu novo tema (sem limite!)
+2. Ver ou compartilhar o seu vídeo atual
+3. Pedir ajuda com outra coisa`
     };
 
     return messages[language] || messages.en;

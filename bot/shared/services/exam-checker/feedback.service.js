@@ -118,8 +118,149 @@ class FeedbackService {
           'قدم بہ قدم سیکھیں'
         ]
       }
+    },
+    'pt-BR': {
+      high: {
+        feedBack: [
+          'Excelente trabalho!',
+          'Incrível!',
+          'Muito bem!',
+          'Resposta perfeita!',
+          'Ótimo trabalho!'
+        ],
+        feedForward: [
+          'Desafie-se com problemas mais difíceis',
+          'Tente explicar isso para alguém da turma',
+          'Explore conceitos mais avançados',
+          'Crie as suas próprias questões de prática',
+          'Ajude outras pessoas a entender este tema'
+        ]
+      },
+      mid: {
+        feedBack: [
+          'Bom esforço!',
+          'Boa tentativa!',
+          'Você está no caminho certo!',
+          'Bom raciocínio!',
+          'Mostra compreensão!'
+        ],
+        feedForward: [
+          'Revise os conceitos principais',
+          'Pratique problemas parecidos',
+          'Preste atenção aos detalhes',
+          'Compare com as respostas-modelo',
+          'Pergunte sobre o que não ficou claro'
+        ]
+      },
+      low: {
+        feedBack: [
+          'Continue tentando!',
+          'Não desista!',
+          'Você pode melhorar!',
+          'Aprender é uma jornada!',
+          'Toda tentativa ensina alguma coisa!'
+        ],
+        feedForward: [
+          'Comece pelo básico',
+          'Revise as suas anotações',
+          'Peça ajuda em sala de aula',
+          'Assista a vídeos explicativos',
+          'Pratique passo a passo'
+        ]
+      }
     }
   };
+
+  // Fixed sentences around the templates. 'en' and 'ur' reproduce the
+  // original inline strings exactly; any other language falls back to 'en'.
+  static phrases = {
+    en: {
+      emptyFeedUp: 'Exam assessment complete.',
+      emptyFeedBack: 'No questions were graded.',
+      emptyFeedForward: 'Please check the exam setup.',
+      overallFeedUp: (n) => `This exam assessed your knowledge across ${n} questions.`,
+      overallFeedBack: (c, p, i) => `You got ${c} correct, ${p} partially correct, and ${i} incorrect.`,
+      learningGoal: (o) => `Learning goal: ${o}`,
+      testsTopic: (t) => `This question tests your understanding of ${t}.`,
+      correct: (praise) => `${praise} Your answer is correct.`,
+      incorrectWithAnswer: (a) => `Incorrect. The correct answer is: ${a}`,
+      incorrect: 'Incorrect. Please review and try again.',
+      partial: (a, m) => `Partial credit: ${a}/${m}. Your answer shows understanding but needs improvement.`,
+      overallHigh: 'Keep up the excellent work! Challenge yourself with advanced topics.',
+      overallMid: (n) => `Focus on the ${n} questions you missed and practice similar problems.`,
+      overallLow: 'Review the basic concepts and seek help from your teacher.',
+      headingGoal: '📚 *Learning Goal*',
+      headingPerformance: '📝 *Your Performance*',
+      headingNext: '🎯 *Next Steps*'
+    },
+    ur: {
+      overallFeedUp: (n) => `اس امتحان میں ${n} سوالات تھے۔`,
+      overallFeedBack: (c, p, i) => `آپ نے ${c} سوال مکمل درست، ${p} جزوی درست، اور ${i} غلط کیے۔`,
+      learningGoal: (o) => `مقصد: ${o}`,
+      testsTopic: (t) => `یہ سوال آپ کی ${t} کی سمجھ کو جانچتا ہے۔`,
+      correct: (praise) => `${praise} آپ کا جواب درست ہے۔`,
+      incorrectWithAnswer: (a) => `جواب غلط ہے۔ درست جواب: ${a}`,
+      incorrect: `جواب غلط ہے۔ دوبارہ کوشش کریں۔`,
+      partial: (a, m) => `جزوی نمبر: ${a}/${m}۔ آپ کے جواب میں کچھ درست نکات ہیں۔`,
+      overallHigh: 'شاباش! اپنی محنت جاری رکھیں اور نئے موضوعات سیکھیں۔',
+      overallMid: (n) => `${n} سوالات پر توجہ دیں اور دوبارہ مشق کریں۔`,
+      overallLow: 'بنیادی تصورات دہرائیں اور استاد سے مدد لیں۔'
+    },
+    'pt-BR': {
+      emptyFeedUp: 'Correção da prova concluída.',
+      emptyFeedBack: 'Nenhuma questão foi corrigida.',
+      emptyFeedForward: 'Confira a configuração da prova.',
+      overallFeedUp: (n) => `Esta prova avaliou o seu conhecimento em ${n} questões.`,
+      overallFeedBack: (c, p, i) => `Você acertou ${c}, acertou em parte ${p} e errou ${i}.`,
+      learningGoal: (o) => `Objetivo de aprendizagem: ${o}`,
+      testsTopic: (t) => `Esta questão avalia a sua compreensão de ${t}.`,
+      correct: (praise) => `${praise} Sua resposta está correta.`,
+      incorrectWithAnswer: (a) => `Resposta incorreta. A resposta correta é: ${a}`,
+      incorrect: 'Resposta incorreta. Revise e tente de novo.',
+      partial: (a, m) => `Nota parcial: ${a}/${m}. Sua resposta mostra compreensão, mas precisa melhorar.`,
+      overallHigh: 'Continue com o excelente trabalho! Desafie-se com temas mais avançados.',
+      overallMid: (n) => `Concentre-se nas ${n} questões que você errou e pratique problemas parecidos.`,
+      overallLow: 'Revise os conceitos básicos e peça ajuda em sala de aula.',
+      headingGoal: '📚 *Objetivo de aprendizagem*',
+      headingPerformance: '📝 *Seu desempenho*',
+      headingNext: '🎯 *Próximos passos*'
+    }
+  };
+
+  // Subject names used inside "tests your understanding of …".
+  static topicNames = {
+    en: {
+      math: 'mathematics',
+      science: 'science',
+      english: 'English language',
+      islamiat: 'Islamic studies',
+      pak_studies: 'Pakistan studies',
+      urdu: 'Urdu language',
+      _none: 'this subject',
+      _unknown: 'this concept'
+    },
+    'pt-BR': {
+      math: 'matemática',
+      science: 'ciências',
+      english: 'língua inglesa',
+      islamiat: 'estudos islâmicos',
+      pak_studies: 'estudos sobre o Paquistão',
+      urdu: 'língua urdu',
+      _none: 'esta matéria',
+      _unknown: 'este conceito'
+    }
+  };
+
+  /** Supported feedback language for `language` ('en' when not supported). */
+  static _lang(language) {
+    return language === 'ur' || language === 'pt-BR' ? language : 'en';
+  }
+
+  /** Fixed phrase `key` in `lang`, falling back to English. */
+  static _phrase(lang, key) {
+    const own = this.phrases[lang];
+    return own && own[key] !== undefined ? own[key] : this.phrases.en[key];
+  }
 
   // Topic inference patterns
   static topicPatterns = {
@@ -149,7 +290,7 @@ class FeedbackService {
 
     const percentage = maxMarks > 0 ? (awarded / maxMarks) * 100 : 0;
     const tier = this._getTier(percentage);
-    const lang = language === 'ur' ? 'ur' : 'en';
+    const lang = this._lang(language);
 
     // Feed Up: What was the learning goal?
     const feedUp = this._generateFeedUp(question, learningObjective, lang);
@@ -172,16 +313,18 @@ class FeedbackService {
    * @returns {object} Overall feedback
    */
   static generateOverall(questionResults, language = 'en') {
+    // The empty case was English for every language; only pt-BR gets its own.
+    const emptyLang = language === 'pt-BR' ? 'pt-BR' : 'en';
     if (!questionResults || questionResults.length === 0) {
       return {
-        feedUp: 'Exam assessment complete.',
-        feedBack: 'No questions were graded.',
-        feedForward: 'Please check the exam setup.',
+        feedUp: this._phrase(emptyLang, 'emptyFeedUp'),
+        feedBack: this._phrase(emptyLang, 'emptyFeedBack'),
+        feedForward: this._phrase(emptyLang, 'emptyFeedForward'),
         summary: { correct: 0, partial: 0, incorrect: 0 }
       };
     }
 
-    const lang = language === 'ur' ? 'ur' : 'en';
+    const lang = this._lang(language);
 
     const totalAwarded = questionResults.reduce((sum, r) => sum + (r.marksAwarded || r.awarded || 0), 0);
     const totalMax = questionResults.reduce((sum, r) => sum + (r.maxMarks || r.max || 0), 0);
@@ -196,16 +339,8 @@ class FeedbackService {
     }).length;
     const incorrect = questionResults.filter(r => (r.marksAwarded || r.awarded) === 0).length;
 
-    const feedUp = lang === 'ur'
-      ? `اس امتحان میں ${questionResults.length} سوالات تھے۔`
-      : `This exam assessed your knowledge across ${questionResults.length} questions.`;
-
-    let feedBack;
-    if (lang === 'ur') {
-      feedBack = `آپ نے ${correct} سوال مکمل درست، ${partial} جزوی درست، اور ${incorrect} غلط کیے۔`;
-    } else {
-      feedBack = `You got ${correct} correct, ${partial} partially correct, and ${incorrect} incorrect.`;
-    }
+    const feedUp = this._phrase(lang, 'overallFeedUp')(questionResults.length);
+    const feedBack = this._phrase(lang, 'overallFeedBack')(correct, partial, incorrect);
 
     const feedForward = this._generateOverallFeedForward(percentage, tier, incorrect, lang);
 
@@ -238,15 +373,11 @@ class FeedbackService {
    */
   static _generateFeedUp(question, learningObjective, lang) {
     if (learningObjective) {
-      return lang === 'ur'
-        ? `مقصد: ${learningObjective}`
-        : `Learning goal: ${learningObjective}`;
+      return this._phrase(lang, 'learningGoal')(learningObjective);
     }
 
-    const topic = this._inferTopic(question);
-    return lang === 'ur'
-      ? `یہ سوال آپ کی ${topic} کی سمجھ کو جانچتا ہے۔`
-      : `This question tests your understanding of ${topic}.`;
+    const topic = this._inferTopic(question, lang);
+    return this._phrase(lang, 'testsTopic')(topic);
   }
 
   /**
@@ -264,27 +395,17 @@ class FeedbackService {
 
     if (awarded === maxMarks) {
       const praise = this._randomChoice(templates[tier].feedBack);
-      return lang === 'ur'
-        ? `${praise} آپ کا جواب درست ہے۔`
-        : `${praise} Your answer is correct.`;
+      return this._phrase(lang, 'correct')(praise);
     }
 
     if (awarded === 0) {
-      if (lang === 'ur') {
-        return correctAnswer
-          ? `جواب غلط ہے۔ درست جواب: ${correctAnswer}`
-          : `جواب غلط ہے۔ دوبارہ کوشش کریں۔`;
-      }
       return correctAnswer
-        ? `Incorrect. The correct answer is: ${correctAnswer}`
-        : `Incorrect. Please review and try again.`;
+        ? this._phrase(lang, 'incorrectWithAnswer')(correctAnswer)
+        : this._phrase(lang, 'incorrect');
     }
 
     // Partial credit
-    if (lang === 'ur') {
-      return `جزوی نمبر: ${awarded}/${maxMarks}۔ آپ کے جواب میں کچھ درست نکات ہیں۔`;
-    }
-    return `Partial credit: ${awarded}/${maxMarks}. Your answer shows understanding but needs improvement.`;
+    return this._phrase(lang, 'partial')(awarded, maxMarks);
   }
 
   /**
@@ -307,46 +428,29 @@ class FeedbackService {
    * @returns {string}
    */
   static _generateOverallFeedForward(percentage, tier, incorrectCount, lang) {
-    if (tier === 'high') {
-      return lang === 'ur'
-        ? 'شاباش! اپنی محنت جاری رکھیں اور نئے موضوعات سیکھیں۔'
-        : 'Keep up the excellent work! Challenge yourself with advanced topics.';
-    }
-
-    if (tier === 'mid') {
-      return lang === 'ur'
-        ? `${incorrectCount} سوالات پر توجہ دیں اور دوبارہ مشق کریں۔`
-        : `Focus on the ${incorrectCount} questions you missed and practice similar problems.`;
-    }
-
-    return lang === 'ur'
-      ? 'بنیادی تصورات دہرائیں اور استاد سے مدد لیں۔'
-      : 'Review the basic concepts and seek help from your teacher.';
+    if (tier === 'high') return this._phrase(lang, 'overallHigh');
+    if (tier === 'mid') return this._phrase(lang, 'overallMid')(incorrectCount);
+    return this._phrase(lang, 'overallLow');
   }
 
   /**
    * Infer topic from question text
    * @param {string} question
+   * @param {string} [lang='en'] - names are English except for pt-BR (Urdu
+   *   sentences have always embedded the English subject name)
    * @returns {string}
    */
-  static _inferTopic(question) {
-    if (!question) return 'this subject';
+  static _inferTopic(question, lang = 'en') {
+    const names = this.topicNames[lang] || this.topicNames.en;
+    if (!question) return names._none;
 
     for (const [topic, pattern] of Object.entries(this.topicPatterns)) {
       if (pattern.test(question)) {
-        const topicNames = {
-          math: 'mathematics',
-          science: 'science',
-          english: 'English language',
-          islamiat: 'Islamic studies',
-          pak_studies: 'Pakistan studies',
-          urdu: 'Urdu language'
-        };
-        return topicNames[topic] || topic;
+        return names[topic] || topic;
       }
     }
 
-    return 'this concept';
+    return names._unknown;
   }
 
   /**
@@ -362,18 +466,20 @@ class FeedbackService {
   /**
    * Format feedback for WhatsApp display
    * @param {object} feedback - Structured feedback object
+   * @param {string} [language='en'] - headings are English except for pt-BR
    * @returns {string} Formatted message
    */
-  static formatForWhatsApp(feedback) {
+  static formatForWhatsApp(feedback, language = 'en') {
     const { feedUp, feedBack, feedForward } = feedback;
+    const lang = language === 'pt-BR' ? 'pt-BR' : 'en';
 
-    return `📚 *Learning Goal*
+    return `${this._phrase(lang, 'headingGoal')}
 ${feedUp}
 
-📝 *Your Performance*
+${this._phrase(lang, 'headingPerformance')}
 ${feedBack}
 
-🎯 *Next Steps*
+${this._phrase(lang, 'headingNext')}
 ${feedForward}`;
   }
 }

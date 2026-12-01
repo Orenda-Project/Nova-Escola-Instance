@@ -31,6 +31,7 @@ const redisService = require('./cache/railway-redis.service');
 const WhatsAppService = require('./whatsapp.service');
 const { logEvent } = require('../utils/structured-logger');
 const { logToFile } = require('../utils/logger');
+const { getForcedLanguage } = require('../config/supported-languages');
 
 // 30s after video delivery (mirrors lp-feedback FEEDBACK_DELAY_MS).
 const FEEDBACK_DELAY_MS = 30 * 1000;
@@ -72,6 +73,7 @@ async function _localizedFinalAck(userId, reasonLanguage) {
     case 'ur': return 'سمجھ گئی، شکریہ — یہ ہمیں ویڈیو لائبریری بہتر بنانے میں مدد کرے گا۔';
     case 'sd': return 'سمجھ ۾ آيو، مهرباني — اھو اسان کي وڊيو لائبريري بهتر ڪرڻ ۾ مدد ڪندو۔';
     case 'pa': return 'سمجھ گئی، شکریہ — ایہ سانوں ویڈیو لائبریری بہتر بنان وچ مدد کرے گا۔';
+    case 'pt-BR': return 'Entendi, agradeço — isso nos ajuda a melhorar a biblioteca de vídeos.';
     default: return 'Got it, thanks — this helps us improve the video library.';
   }
 }
@@ -108,7 +110,6 @@ function scheduleFeedbackPrompt(opts) {
  */
 async function sendFeedbackPrompt({ videoId, userId, phone, context }) {
   const language = context.language || 'en';
-  const isUrduLike = language === 'ur' || language === 'sd' || language === 'pa';
 
   // the survey asks about whatever the teacher actually RECEIVED.
   // scope='video_and_quiz' when she took the quiz, 'video' when she declined
@@ -124,13 +125,15 @@ async function sendFeedbackPrompt({ videoId, userId, phone, context }) {
     body = bothScope ? 'ڇا وڊيو ۽ ڪوئز مفيد رهيا؟' : 'ڇا توھان کي اھا وڊيو پسند آئي؟';
   } else if (language === 'pa') {
     body = bothScope ? 'کیہہ ویڈیو تے کوئز فائدہ مند سن؟' : 'کیہہ تہانوں ایہ ویڈیو پسند آئی؟';
+  } else if (language === 'pt-BR') {
+    body = bothScope ? 'O vídeo e o quiz foram úteis?' : 'Você gostou desse vídeo?';
   } else {
     body = bothScope ? 'Were the video and the quiz useful?' : 'Did you like that video?';
   }
 
   // 20-char button cap; emoji counts as 2.
-  const buttonYes = isUrduLike ? '👍 ہاں' : '👍 Yes';
-  const buttonNo  = isUrduLike ? '👎 نہیں' : '👎 Not really';
+  const buttonYes = feedbackButtonTitle('yes', language);
+  const buttonNo  = feedbackButtonTitle('no', language);
   // The scope travels in the button id so the tap knows what was asked, even
   // after a bot restart has cleared any in-memory context.
   const suffix = bothScope ? `${videoId}__vq` : videoId;
@@ -182,7 +185,7 @@ async function handleFeedbackButton(buttonId, phone) {
     .maybeSingle();
   if (videoError || !video) {
     logToFile('Student Video Feedback: button tap for unknown video id', { videoId, err: videoError?.message });
-    await WhatsAppService.sendMessage(phone, 'Thanks for the feedback!');
+    await WhatsAppService.sendMessage(phone, _thanksForFeedback());
     return true;
   }
 
@@ -193,7 +196,7 @@ async function handleFeedbackButton(buttonId, phone) {
     .maybeSingle();
   if (userError || !userRow) {
     logToFile('Student Video Feedback: phone → user lookup failed', { phone, err: userError?.message });
-    await WhatsAppService.sendMessage(phone, 'Thanks for the feedback!');
+    await WhatsAppService.sendMessage(phone, _thanksForFeedback());
     return true;
   }
   const userId = userRow.id;
@@ -293,11 +296,36 @@ async function handleFeedbackButton(buttonId, phone) {
   return true;
 }
 
+/**
+ * 👍/👎 button title. 20-char button cap; emoji counts as 2.
+ * Urdu-script languages (ur/sd/pa) share the Urdu titles.
+ */
+function feedbackButtonTitle(kind, language) {
+  const isUrduLike = language === 'ur' || language === 'sd' || language === 'pa';
+  if (kind === 'yes') {
+    if (isUrduLike) return '👍 ہاں';
+    if (language === 'pt-BR') return '👍 Sim';
+    return '👍 Yes';
+  }
+  if (isUrduLike) return '👎 نہیں';
+  if (language === 'pt-BR') return '👎 Nem tanto';
+  return '👎 Not really';
+}
+
+/**
+ * Ack for a tap we can't tie to a user or video, so there's no
+ * preferred_language to read: a pt-BR deployment still answers in Portuguese.
+ */
+function _thanksForFeedback() {
+  return getForcedLanguage() === 'pt-BR' ? 'Agradeço o retorno!' : 'Thanks for the feedback!';
+}
+
 function _ackYes(language) {
   switch (language) {
     case 'ur': return 'شکریہ — خوشی ہے یہ مفید تھی!';
     case 'sd': return 'مهرباني — خوشي آھي ته اھا مفيد ھئي!';
     case 'pa': return 'شکریہ — خوشی اے ایہ فائدہ مند سی!';
+    case 'pt-BR': return 'Que bom que ajudou! Agradeço o retorno.';
     default:   return 'Thanks — glad it helped!';
   }
 }
@@ -307,6 +335,7 @@ function _ackNoReasonPrompt(language) {
     case 'ur': return 'بتانے کا شکریہ۔ کیا چیز کام نہیں آئی؟ (ایک سطر کا جواب کافی ہے)';
     case 'sd': return 'ٻڌائڻ جو شڪريو۔ ڪھڙي شيءَ ڪم نه آئي؟ (ھڪ لائين ڪافي آھي)';
     case 'pa': return 'دسن دا شکریہ۔ کیہڑی شے کم نہیں آئی؟ (اک لائن کافی اے)';
+    case 'pt-BR': return 'Agradeço por avisar. O que não funcionou? (uma linha basta)';
     default:   return "Thanks for letting us know. What didn't work? (one line is enough)";
   }
 }
@@ -393,4 +422,8 @@ module.exports = {
   REDIS_REASON_KEY,
   BUTTON_RX,
   gradeTitle,
+  feedbackButtonTitle,
+  _ackYes,
+  _ackNoReasonPrompt,
+  _thanksForFeedback,
 };

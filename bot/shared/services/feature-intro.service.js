@@ -30,7 +30,7 @@ class FeatureIntroService {
    * @private
    */
   static _getMessageLanguage(language) {
-    const supportedLanguages = ['en', 'ur', 'ar', 'es'];
+    const supportedLanguages = ['en', 'ur', 'ar', 'es', 'pt-BR'];
     if (supportedLanguages.includes(language)) {
       return language;
     }

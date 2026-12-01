@@ -45,6 +45,7 @@ const supportedLanguages = [
   { code: 'ur', name: 'Urdu', direction: 'rtl' },
   { code: 'ar', name: 'Arabic', direction: 'rtl' },
   { code: 'es', name: 'Spanish', direction: 'ltr' },
+  { code: 'pt-BR', name: 'Português (Brasil)', direction: 'ltr' },
 ];
 
 const welcomeMessages = {
@@ -52,6 +53,7 @@ const welcomeMessages = {
   ur: `!خوش آمدید! میں ${botName} ہوں، آپ کی AI تدریسی معاون۔ میں آپ کی مدد کے لیے حاضر ہوں`,
   ar: `!مرحبا! أنا ${botName}، مساعدك التعليمي بالذكاء الاصطناعي. أنا هنا لمساعدتك`,
   es: `Bienvenido! Soy ${botName}, tu asistente de enseñanza con IA. Estoy aquí para ayudarte.`,
+  'pt-BR': `Boas-vindas! Eu sou ${botName} e uso inteligência artificial para apoiar o seu trabalho em sala de aula. Estou aqui para ajudar você a ensinar cada vez melhor.`,
 };
 
 function getWelcomeMessage(languageCode) {

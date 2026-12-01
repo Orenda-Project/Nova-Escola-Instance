@@ -71,6 +71,20 @@ const COACHING_CARD_COPY = {
       no: 'No es para mí',
     },
   },
+
+  // Brazilian Portuguese
+  'pt-BR': {
+    cardHeader: '🎯 Experimente isto na próxima aula',
+    cardFooter: 'Rumi Digital Coach',
+    focusAreaTitle: 'Seu foco',
+    focusAreaMessage: '🎯 *Seu foco*\n\n{action}\n\n💡 _{example}_',
+    commitPrompt: 'Topa experimentar isso na sua próxima aula?',
+    commitButtons: {
+      yes: 'Sim, vou tentar!',
+      later: 'Talvez depois',
+      no: 'Não é pra mim',
+    },
+  },
 };
 
 const DEFAULT_CARD_LANGUAGE = 'en';

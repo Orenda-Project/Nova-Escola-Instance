@@ -102,8 +102,10 @@ const RTL_LANGS = { has: (code) => isRTL(code) };
 function strings(language) {
   const ux = (key, params) => resolveUx(key, { language, params });
   const ur = language === 'ur';
-  const ord = ur ? (n) => urduOrdinal(n).direct : ordinal;
-  const ordBeforePostposition = ur ? (n) => urduOrdinal(n).oblique : ordinal;
+  // Portuguese writes ordinals as the number + º ("5º"), one form everywhere.
+  const latinOrdinal = language === 'pt-BR' ? (n) => `${n}º` : ordinal;
+  const ord = ur ? (n) => urduOrdinal(n).direct : latinOrdinal;
+  const ordBeforePostposition = ur ? (n) => urduOrdinal(n).oblique : latinOrdinal;
   return {
     eyebrow: ux('vqClassEyebrow'),
     place: (rank, n) => ux('vqClassPlace', { place: ord(rank), n }),

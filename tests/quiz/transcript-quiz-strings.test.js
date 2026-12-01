@@ -5,7 +5,7 @@
  * addresses the teacher or child with a gendered Urdu stem.
  */
 const { UX_STRINGS, resolveUx } = require('../../bot/shared/config/ux-strings');
-// Every catalogue language the copy is written in (en + ur).
+// Every catalogue language the copy is written in (en + ur + pt-BR).
 const { CATALOGUE_LANGUAGES: LANGUAGE_OFFER } = require('../../bot/shared/config/ux-strings');
 
 const cp = (s) => [...String(s)].length;

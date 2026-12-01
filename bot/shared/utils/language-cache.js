@@ -17,7 +17,7 @@
 const redisService = require('../services/cache/railway-redis.service');
 const supabase = require('../config/supabase');
 const { logToFile } = require('./logger');
-const { SUPPORTED_LANGUAGES, DEFAULT_LANGUAGE } = require('../config/supported-languages');
+const { SUPPORTED_LANGUAGES, DEFAULT_LANGUAGE, getForcedLanguage } = require('../config/supported-languages');
 
 // Supported language codes — single source of truth is config/supported-languages.js.
 // Full support (conversation + reading assessment): en, ur.
@@ -33,6 +33,10 @@ const CACHE_TTL = 86400; // 24 hours
  * @returns {Promise<string>} Language code (en, es, ur, ar, pa-PK, ps-PK, sd-PK, bal-PK, ta-LK)
  */
 async function getUserLanguage(userId) {
+  // Single-language deployment: the answer is fixed, whatever the row says.
+  const forced = getForcedLanguage();
+  if (forced) return forced;
+
   if (!userId) {
     logToFile('⚠️  getUserLanguage: No userId provided', { level: 'warn' });
     return DEFAULT_LANGUAGE;
@@ -104,11 +108,22 @@ async function getUserLanguage(userId) {
  *                                 - false: Auto-detect mode, may change based on detection
  * @returns {Promise<boolean>} Success status
  */
-async function setUserLanguage(userId, languageCode, lockLanguage = true) {
+async function setUserLanguage(userId, requestedLanguage, requestedLock = true) {
   if (!userId) {
     logToFile('⚠️  setUserLanguage: No userId provided', { level: 'warn' });
     return false;
   }
+
+  // Single-language deployment: whatever was asked (picker, override command,
+  // coaching audio analysis), the stored language stays the forced one, locked.
+  const forced = getForcedLanguage();
+  if (forced && requestedLanguage !== forced) {
+    logToFile('🔒 FORCED_LANGUAGE: ignoring language change request', {
+      userId, requested: requestedLanguage, forced
+    });
+  }
+  const languageCode = forced || requestedLanguage;
+  const lockLanguage = forced ? true : requestedLock;
 
   // Validate language code
   if (!VALID_LANGUAGES.includes(languageCode)) {
@@ -176,11 +191,13 @@ async function setUserLanguage(userId, languageCode, lockLanguage = true) {
  * @param {boolean} locked - Whether language is locked
  * @returns {Promise<boolean>} Success status
  */
-async function setLanguageLock(userId, locked) {
+async function setLanguageLock(userId, requestedLock) {
   if (!userId) {
     logToFile('⚠️  setLanguageLock: No userId provided', { level: 'warn' });
     return false;
   }
+  // Single-language deployment: "Auto-detect" cannot unlock the forced language.
+  const locked = getForcedLanguage() ? true : requestedLock;
 
   try {
     const { error } = await supabase
@@ -288,9 +305,8 @@ async function prefetchLanguages(userIds) {
 
     // Cache each language and build map
     for (const user of data) {
-      const language = VALID_LANGUAGES.includes(user.preferred_language)
-        ? user.preferred_language
-        : DEFAULT_LANGUAGE;
+      const language = getForcedLanguage()
+        || (VALID_LANGUAGES.includes(user.preferred_language) ? user.preferred_language : DEFAULT_LANGUAGE);
 
       languageMap.set(user.id, language);
 

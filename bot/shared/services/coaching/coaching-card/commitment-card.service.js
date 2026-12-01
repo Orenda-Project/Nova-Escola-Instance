@@ -22,7 +22,7 @@ const { generatePrioritizedAction } = require('./prioritized-action.service');
 
 const MODEL = 'gpt-5-mini-2025-08-07';
 
-const LANG_NAME = { sw: 'Kiswahili', ur: 'Urdu', en: 'English', ar: 'Arabic' };
+const LANG_NAME = { sw: 'Kiswahili', ur: 'Urdu', en: 'English', ar: 'Arabic', 'pt-BR': 'Brazilian Portuguese' };
 
 // Per-language gender + code-switch guidance (mirrors the approved mock).
 const GENDER_RULE = {
@@ -30,6 +30,7 @@ const GENDER_RULE = {
   ar: 'In Arabic the 2nd-person is gendered (تفعل masc / تفعلين fem). Avoid gendered 2nd-person by preferring the verbal noun / impersonal phrasing (e.g. "كتابة جملة"، "في الحصة القادمة: تقسيم الطلاب إلى أزواج"). Write respectfully and gender-neutrally.',
   sw: 'Swahili verbs are not gendered, so it is naturally neutral — just never add a gendered noun for the teacher.',
   en: 'English is gender-neutral; address as "you".',
+  'pt-BR': 'Portuguese adjectives and participles are gendered ("pronto/pronta", "obrigado/obrigada"). Address the teacher as "você" and use verbs, never an adjective or participle that refers to the teacher: "Na próxima aula, faça uma pergunta aberta" — not "Você está pronto?".',
 };
 
 const CODESWITCH_RULE = {
@@ -37,6 +38,7 @@ const CODESWITCH_RULE = {
   ar: 'CONCRETE — keep pedagogical/technical terms in English (Latin letters) inline: "open-ended questions", "conjunction", "paragraph", "pair reading", "wait time". The connecting Arabic words stay Arabic; only the pedagogical TERM is English. Do not transliterate them into Arabic script.',
   sw: 'CONCRETE — write "open-ended questions" NOT a Swahili paraphrase; "Think-Pair-Write" stays English. But established everyday Kiswahili words stay Kiswahili: mwangwi (echo), sentensi (sentence), ubao (board), wanafunzi (students).',
   en: 'Keep terms natural; no transliteration needed.',
+  'pt-BR': 'Write fully in Brazilian Portuguese with Brazilian school terms: "pergunta aberta", "tempo de espera", "trabalho em dupla", "roda de conversa". Do not keep English pedagogical terms; never European Portuguese or Spanish.',
 };
 
 /** A Q3 answer only counts as a commitment if she actually said something. */

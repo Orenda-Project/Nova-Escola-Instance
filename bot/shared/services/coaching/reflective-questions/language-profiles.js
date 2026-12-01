@@ -19,6 +19,14 @@
  */
 
 const LANGUAGE_PROFILES = {
+  'pt-BR': {
+    language: 'Brazilian Portuguese',
+    script: 'Latin',
+    region: 'Brazil',
+    avoid_hint: " Use Brazilian forms ('você', 'ônibus', 'tela'), never European Portuguese ('tu fazes', 'autocarro', 'ecrã') or Spanish words.",
+    gender_hint:
+      "Portuguese is gendered (adjectives and participles agree: 'obrigado/obrigada', 'cansado/cansada') — address the teacher with 'você' and restructure around verbs or nouns so no adjective or participle refers to the teacher ('O que você notou?' not 'Você ficou satisfeito?').",
+  },
   ur: {
     language: 'Urdu',
     script: 'Nastaliq',

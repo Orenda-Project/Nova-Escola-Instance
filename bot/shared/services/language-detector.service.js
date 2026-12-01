@@ -1,6 +1,6 @@
 const { logToFile } = require('../utils/logger');
 const { getClient } = require('./llm-client');
-const { SUPPORTED_LANGUAGES } = require('../config/supported-languages');
+const { SUPPORTED_LANGUAGES, getForcedLanguage } = require('../config/supported-languages');
 
 // Initialize OpenAI client
 const openai = getClient();
@@ -11,7 +11,12 @@ const VALID_LANGUAGE_CODES = SUPPORTED_LANGUAGES;
 // Languages that Soniox handles well - trust these directly (no GPT confirmation).
 // Indian languages use distinct Brahmic scripts, and French has distinct enough
 // phonology, that Soniox's identification is reliable.
+// `pt` is not trusted here: pt-BR runs only as a forced single-language
+// deployment, which returns before this check (getConfirmedLanguage).
 const SONIOX_TRUSTED_LANGUAGES = ['en', 'es', 'ar', 'ta', 'hi', 'bn', 'mr', 'te', 'kn', 'fr'];
+
+// A trusted Soniox base code whose canonical registry code carries a region.
+const SONIOX_CANONICAL_CODES = {};
 
 /**
  * Language Detector Service
@@ -29,6 +34,10 @@ class LanguageDetectorService {
    * @returns {string} 'en' for English, 'ur' for Urdu, 'mixed' for mixed (defaults to 'en')
    */
   static detectLanguage(text) {
+    // Single-language deployment: never guess from the script.
+    const forced = getForcedLanguage();
+    if (forced) return forced;
+
     if (!text || text.trim().length === 0) {
       return 'en'; // Default to English for empty text
     }
@@ -154,6 +163,10 @@ class LanguageDetectorService {
    * @returns {Promise<string>} Confirmed language code
    */
   static async getConfirmedLanguage(transcript, sonioxLanguage) {
+    // Single-language deployment: no Soniox trust check, no GPT round-trip.
+    const forced = getForcedLanguage();
+    if (forced) return forced;
+
     // Normalize Soniox language code
     const normalizedSoniox = sonioxLanguage ? sonioxLanguage.toLowerCase().split('-')[0] : null;
 
@@ -165,8 +178,9 @@ class LanguageDetectorService {
 
     // Case 1: Soniox returned a trusted language - use it directly
     if (normalizedSoniox && SONIOX_TRUSTED_LANGUAGES.includes(normalizedSoniox)) {
-      logToFile('Trusting Soniox language detection', { language: normalizedSoniox });
-      return normalizedSoniox;
+      const canonical = SONIOX_CANONICAL_CODES[normalizedSoniox] || normalizedSoniox;
+      logToFile('Trusting Soniox language detection', { language: canonical });
+      return canonical;
     }
 
     // Case 2: Soniox returned 'ur' - could be Urdu, Sindhi, Balochi, or Pashto
@@ -330,9 +344,10 @@ Language code:`;
 
     const lowerCode = code.toLowerCase().trim();
 
-    // Direct matches
-    if (VALID_LANGUAGE_CODES.includes(lowerCode)) {
-      return lowerCode;
+    // Direct matches (case-insensitive, returning the canonical casing, e.g. pt-BR)
+    const direct = VALID_LANGUAGE_CODES.find((valid) => valid.toLowerCase() === lowerCode);
+    if (direct) {
+      return direct;
     }
 
     // Handle variations
@@ -371,7 +386,14 @@ Language code:`;
       'english': 'en',
       'urdu': 'ur',
       'arabic': 'ar',
-      'spanish': 'es'
+      'spanish': 'es',
+
+      // Portuguese variations (Brazilian Portuguese is the supported variant)
+      'portuguese': 'pt-BR',
+      'pt': 'pt-BR',
+      'pt-br': 'pt-BR',
+      'pt-pt': 'pt-BR',
+      'por': 'pt-BR'
     };
 
     return mappings[lowerCode] || lowerCode;

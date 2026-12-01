@@ -4,6 +4,37 @@
  */
 
 const supabase = require('../config/supabase');
+const { forcedUserFields } = require('../config/supported-languages');
+
+/**
+ * Under FORCED_LANGUAGE, bring an existing users row in line with the forced
+ * language (preferred_language + language_locked). ~100 call sites read
+ * users.preferred_language directly, so the row itself must be right, not just
+ * getUserLanguage(). Returns a new object; the fetched row is never mutated.
+ * Best-effort: a failed heal is logged and the in-memory user is still forced.
+ *
+ * @param {object} user users row
+ * @returns {Promise<object>} the user, carrying the forced language fields
+ */
+async function withForcedLanguage(user) {
+  const fields = forcedUserFields();
+  if (!user || !fields.preferred_language) return user;
+  if (user.preferred_language === fields.preferred_language && user.language_locked === true) {
+    return user;
+  }
+  try {
+    const { error } = await supabase.from('users').update(fields).eq('id', user.id);
+    if (error) {
+      const hint = /check_preferred_language/.test(error.message || '')
+        ? ' — this database has the old preferred_language CHECK: apply bot/database/migrations/018_add_portuguese_language.sql'
+        : '';
+      console.error(`FORCED_LANGUAGE heal failed: ${error.message}${hint}`);
+    }
+  } catch (healErr) {
+    console.error('FORCED_LANGUAGE heal failed:', healErr.message);
+  }
+  return { ...user, ...fields };
+}
 
 /**
  * Get or create user by phone number
@@ -32,7 +63,7 @@ async function getOrCreateUser(phoneNumber) {
       } catch (stampErr) {
         console.error('last_message_at update failed:', stampErr.message);
       }
-      return existingUser;
+      return withForcedLanguage(existingUser);
     }
 
     // User doesn't exist, create new one
@@ -53,7 +84,7 @@ async function getOrCreateUser(phoneNumber) {
     }
 
     console.log(`✅ New user created: ${phoneNumber}`);
-    return newUser;
+    return withForcedLanguage(newUser);
   } catch (error) {
     // If error is "not found", user doesn't exist
     if (error.code === 'PGRST116') {
@@ -75,7 +106,7 @@ async function getOrCreateUser(phoneNumber) {
       }
 
       console.log(`✅ New user created: ${phoneNumber}`);
-      return newUser;
+      return withForcedLanguage(newUser);
     }
 
     console.error('Error in getOrCreateUser:', error);
@@ -173,7 +204,7 @@ async function getOrCreateUserByChannel(channel, channelUserId, { replyIdentifie
           user.phone_number = phoneNumber;
         }
       }
-      return user;
+      return withForcedLanguage(user);
     }
 
     // No existing link — brand-new person on this channel. Create both the
@@ -201,7 +232,7 @@ async function getOrCreateUserByChannel(channel, channelUserId, { replyIdentifie
 
     await ensureUserChannelRow(newUser.id, channel, channelUserId, { isPrimary: true, replyIdentifier });
     console.log(`✅ New user created via ${channel}: ${channelUserId}`);
-    return newUser;
+    return withForcedLanguage(newUser);
   } catch (error) {
     console.error('Error in getOrCreateUserByChannel:', error);
     throw error;

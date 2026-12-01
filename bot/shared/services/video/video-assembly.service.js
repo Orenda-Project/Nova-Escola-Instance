@@ -192,6 +192,7 @@ class VideoAssemblyService {
           ur: `📚 آپ کی ویڈیوز Rumi Portal پر بھی دستیاب ہیں!\n\n👉 ${portalBase}\n\nوہاں آپ اپنی تمام ویڈیوز اور سلائیڈز دیکھ سکتے ہیں۔`,
           ar: `📚 فيديوهاتك متاحة أيضاً على بوابة رومي!\n\n👉 ${portalBase}\n\nيمكنك مشاهدة وتحميل جميع فيديوهاتك وشرائحك هناك.`,
           es: `📚 ¡Tus videos también están disponibles en el Portal Rumi!\n\n👉 ${portalBase}\n\nPuedes ver y descargar todos tus videos y diapositivas allí.`,
+          'pt-BR': `📚 Seus vídeos também estão disponíveis no Portal Rumi!\n\n👉 ${portalBase}\n\nLá você pode ver e baixar todos os seus vídeos e slides.`,
           'ps-PK': `📚 ستاسو ویډیوګانې په رومي پورټل کې هم شتون لري!\n\n👉 ${portalBase}\n\nتاسو کولی شئ هلته خپل ټول ویډیوګانې او سلایډونه وګورئ او ډاونلوډ کړئ.`,
           'pa-PK': `📚 تہاڈیاں ویڈیوز رومی پورٹل تے وی دستیاب نیں!\n\n👉 ${portalBase}\n\nاوتھے تسی اپنیاں ساریاں ویڈیوز تے سلائیڈز ویکھ تے ڈاؤنلوڈ کر سکدے او۔`,
           'sd-PK': `📚 توهان جون وڊيوز رومي پورٽل تي پڻ موجود آهن!\n\n👉 ${portalBase}\n\nاتي توهان پنهنجون سڀ وڊيوز ۽ سلائيڊون ڏسي ۽ ڊائونلوڊ ڪري سگهو ٿا.`,

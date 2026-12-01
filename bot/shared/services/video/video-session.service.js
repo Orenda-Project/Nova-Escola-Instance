@@ -44,6 +44,15 @@ const PROGRESS_MESSAGES = {
     pdfReady: "📊 ¡Tu presentación está lista! Úsala para presentaciones.\n\nEl video animado viene pronto...",
     complete: "🎬 ¡Aquí está tu video animado con narración!",
     rateLimitExceeded: "🎬 ¡Ya has creado un video hoy! Cada usuario puede crear 1 video por día.\n\nTu límite se reinicia a medianoche.\n\n¡Nos vemos mañana! 🌟"
+  },
+  'pt-BR': {
+    step1: "🎬 Etapa 1/4: Criando o roteiro e a narração...",
+    step2: "🎨 Etapa 2/4: Gerando as imagens dos slides...",
+    step3: "🎥 Etapa 3/4: Criando as animações do vídeo... (leva alguns minutos)",
+    step4: "📦 Etapa 4/4: Montando o seu vídeo...",
+    pdfReady: "📊 Seus slides estão prontos! Use em apresentações.\n\nO vídeo com animação chega em breve...",
+    complete: "🎬 Aqui está o seu vídeo animado com narração!",
+    rateLimitExceeded: "🎬 Você já criou um vídeo hoje! A geração de vídeos usa muitos recursos, então cada pessoa pode criar 1 vídeo por dia.\n\nSeu limite é renovado à meia-noite. Enquanto isso, que tal experimentar o coaching ou os planos de aula?\n\nAté amanhã! 🌟"
   }
 };
 

@@ -15,12 +15,15 @@
  * Read per call, so a settings change needs no restart.
  */
 
-const { LANGUAGES, isSupported, isRTL } = require('./supported-languages');
+const { LANGUAGES, isSupported, isRTL, getForcedLanguage } = require('./supported-languages');
 
 const DEFAULT_QUIZ_LANGUAGES = Object.freeze(['en']);
 
 /** @returns {string[]} the configured quiz languages, never empty */
 function quizLanguages() {
+  // Single-language deployment: quizzes are written in that language only.
+  const forced = getForcedLanguage();
+  if (forced) return [forced];
   const raw = String(process.env.QUIZ_LANGUAGES || '').trim();
   if (!raw) return [...DEFAULT_QUIZ_LANGUAGES];
   const out = [];

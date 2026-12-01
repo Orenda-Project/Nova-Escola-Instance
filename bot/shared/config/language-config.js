@@ -309,6 +309,33 @@ const LANGUAGE_CONFIG = {
       culturalContext: "Appuyez-vous sur des exemples proches du quotidien de sa classe",
       codeSwitch: true
     }
+  },
+
+  // Brazilian Portuguese
+  'pt-BR': {
+    code: 'pt-BR',
+    name: 'Português (Brasil)',
+    direction: 'ltr',
+    reflectiveQuestions: {
+      systemPrompt: 'Você é um(a) formador(a) de professores experiente que conduz uma conversa reflexiva depois de observar uma aula.',
+      languageInstruction: 'Escreva a pergunta em PORTUGUÊS DO BRASIL. Use "você" e uma linguagem acolhedora; evite formas de português europeu.',
+      examples: {
+        question1: {
+          focus: 'Partir do ponto de vista do(a) professor(a)',
+          example: 'Percebi que, depois da sua pergunta [pergunta específica], os alunos responderam [resposta específica]. O que você queria alcançar naquele momento?'
+        },
+        question2: {
+          focus: 'Aprofundar uma decisão pedagógica',
+          example: 'Por volta do minuto [X], quando [acontecimento específico], você decidiu [ação específica]. O que levou você a fazer essa escolha?'
+        },
+        question3: {
+          focus: 'Olhar para a próxima aula',
+          example: 'Você comentou que [resposta anterior]. Pensando em [momento específico], o que você faria diferente da próxima vez?'
+        }
+      },
+      culturalContext: 'Use exemplos próximos do dia a dia de uma escola pública brasileira e da BNCC',
+      codeSwitch: false
+    }
   }
 };
 

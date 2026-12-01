@@ -15,6 +15,7 @@
  */
 
 const { logToFile } = require('../utils/logger');
+const { isReadingAvailable } = require('./reading/reading-availability');
 const supabase = require('../config/supabase');
 const WhatsAppService = require('./whatsapp.service');
 const FeatureIntroService = require('./feature-intro.service');
@@ -35,7 +36,8 @@ const FEATURE_LINKS = {
         en: "🎯 *Pro tip*: When you teach this lesson, send me an audio recording of your class! I'll analyze your teaching and give you personalized feedback.",
         ur: "🎯 *ٹپ*: جب آپ یہ سبق پڑھائیں، مجھے اپنی کلاس کی آڈیو ریکارڈنگ بھیجیں! میں آپ کی تدریس کا تجزیہ کر کے فیڈبیک دوں گی۔",
         ar: "🎯 *نصيحة*: عندما تدرّس هذا الدرس، أرسل لي تسجيلاً صوتياً لفصلك! سأحلل تدريسك وأقدم لك ملاحظات مخصصة.",
-        es: "🎯 *Consejo*: Cuando enseñes esta lección, ¡envíame una grabación de audio de tu clase! Analizaré tu enseñanza y te daré retroalimentación personalizada."
+        es: "🎯 *Consejo*: Cuando enseñes esta lección, ¡envíame una grabación de audio de tu clase! Analizaré tu enseñanza y te daré retroalimentación personalizada.",
+        'pt-BR': "🎯 *Dica*: quando der esta aula, me envie uma gravação em áudio da sua turma! Vou analisar sua prática e dar um feedback personalizado."
       }
     },
     {
@@ -45,7 +47,8 @@ const FEATURE_LINKS = {
         en: "📚 After this lesson, want to test if your students can read the key vocabulary? Type /reading test to assess their reading fluency!",
         ur: "📚 اس سبق کے بعد، کیا آپ چیک کرنا چاہتے ہیں کہ طلباء اہم الفاظ پڑھ سکتے ہیں؟ /reading test ٹائپ کریں!",
         ar: "📚 بعد هذا الدرس، هل تريد اختبار ما إذا كان طلابك يستطيعون قراءة المفردات الأساسية؟ اكتب /reading test لتقييم طلاقتهم في القراءة!",
-        es: "📚 Después de esta lección, ¿quieres probar si tus estudiantes pueden leer el vocabulario clave? ¡Escribe /reading test para evaluar su fluidez lectora!"
+        es: "📚 Después de esta lección, ¿quieres probar si tus estudiantes pueden leer el vocabulario clave? ¡Escribe /reading test para evaluar su fluidez lectora!",
+        'pt-BR': "📚 Depois desta aula, quer verificar se seus alunos conseguem ler o vocabulário principal? Digite /reading test para avaliar a fluência leitora deles!"
       }
     }
   ],
@@ -58,7 +61,8 @@ const FEATURE_LINKS = {
         en: "📖 By the way, I can also assess your students' reading fluency! Want to try it? Type /reading test",
         ur: "📖 ویسے، میں آپ کے طلباء کی ریڈنگ روانی بھی جانچ سکتی ہوں! آزمانا چاہتے ہیں؟ /reading test ٹائپ کریں",
         ar: "📖 بالمناسبة، يمكنني أيضاً تقييم طلاقة القراءة لدى طلابك! هل تريد تجربتها؟ اكتب /reading test",
-        es: "📖 Por cierto, ¡también puedo evaluar la fluidez lectora de tus estudiantes! ¿Quieres probarlo? Escribe /reading test"
+        es: "📖 Por cierto, ¡también puedo evaluar la fluidez lectora de tus estudiantes! ¿Quieres probarlo? Escribe /reading test",
+        'pt-BR': "📖 A propósito, também posso avaliar a fluência leitora dos seus alunos! Quer experimentar? Digite /reading test"
       }
     },
     {
@@ -68,7 +72,8 @@ const FEATURE_LINKS = {
         en: "💡 Based on this feedback, want me to create a follow-up lesson plan to address these areas?",
         ur: "💡 اس فیڈبیک کی بنیاد پر، کیا میں ان نکات پر فالو اپ لیسن پلان بناؤں؟",
         ar: "💡 بناءً على هذه الملاحظات، هل تريدني أن أنشئ خطة درس متابعة لمعالجة هذه المجالات؟",
-        es: "💡 Según esta retroalimentación, ¿quieres que cree un plan de lección de seguimiento para abordar estas áreas?"
+        es: "💡 Según esta retroalimentación, ¿quieres que cree un plan de lección de seguimiento para abordar estas áreas?",
+        'pt-BR': "💡 Com base neste feedback, quer que eu crie um plano de aula de continuidade para trabalhar esses pontos?"
       }
     }
   ],
@@ -80,7 +85,8 @@ const FEATURE_LINKS = {
         en: "📝 Based on these reading results, I can create a targeted lesson plan to improve these skills. Want me to create one?",
         ur: "📝 ان ریڈنگ نتائج کی بنیاد پر، میں ان مہارتوں کو بہتر بنانے کے لیے ایک ٹارگٹڈ لیسن پلان بنا سکتی ہوں۔ بناؤں؟",
         ar: "📝 بناءً على نتائج القراءة هذه، يمكنني إنشاء خطة درس موجهة لتحسين هذه المهارات. هل تريدني أن أنشئ واحدة؟",
-        es: "📝 Según estos resultados de lectura, puedo crear un plan de lección específico para mejorar estas habilidades. ¿Quieres que cree uno?"
+        es: "📝 Según estos resultados de lectura, puedo crear un plan de lección específico para mejorar estas habilidades. ¿Quieres que cree uno?",
+        'pt-BR': "📝 Com base nesses resultados de leitura, posso criar um plano de aula focado em desenvolver essas habilidades. Quer que eu crie um?"
       }
     }
   ]
@@ -141,6 +147,9 @@ class FeatureLinkerService {
 
       // Find a feature to suggest
       for (const link of links) {
+        // Never suggest a reading test where reading assessment cannot run.
+        if (link.feature === 'reading' && !isReadingAvailable(language)) continue;
+
         // Skip if user has used this feature recently (within 7 days)
         const historyKey = `last${this._capitalize(link.feature)}DaysAgo`;
         if (userHistory[historyKey] < 7) {

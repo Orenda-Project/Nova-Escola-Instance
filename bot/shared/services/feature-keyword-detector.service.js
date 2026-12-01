@@ -10,6 +10,8 @@
  */
 
 const { logToFile } = require('../utils/logger');
+const { isReadingAvailable } = require('./reading/reading-availability');
+const { getForcedLanguage } = require('../config/supported-languages');
 const WhatsAppService = require('./whatsapp.service');
 const FeatureIntroService = require('./feature-intro.service');
 const { FEATURE_VIDEO_URLS, CONSENT_BUTTON_LABELS } = require('../constants/feature-videos');
@@ -65,19 +67,22 @@ const KEYWORD_CONSENT_MESSAGES = {
     en: "I can assess reading fluency and comprehension! Would you like to see how it works? 🎥",
     ur: "میں ریڈنگ کی روانی اور سمجھ بوجھ جانچ سکتی ہوں! دیکھنا چاہتے ہیں کہ یہ کیسے کام کرتا ہے؟ 🎥",
     ar: "يمكنني تقييم طلاقة القراءة والفهم! هل تريد أن ترى كيف يعمل؟ 🎥",
-    es: "¡Puedo evaluar la fluidez y comprensión lectora! ¿Te gustaría ver cómo funciona? 🎥"
+    es: "¡Puedo evaluar la fluidez y comprensión lectora! ¿Te gustaría ver cómo funciona? 🎥",
+    'pt-BR': "Posso avaliar a fluência e a compreensão leitora! Quer ver como funciona? 🎥"
   },
   coaching: {
     en: "I can analyze your classroom recordings and give feedback! Want to see how? 🎥",
     ur: "میں آپ کی کلاس روم ریکارڈنگ کا تجزیہ کر کے فیڈبیک دے سکتی ہوں! دیکھنا چاہتے ہیں کیسے؟ 🎥",
     ar: "يمكنني تحليل تسجيلات فصلك وتقديم ملاحظات! هل تريد أن ترى كيف؟ 🎥",
-    es: "¡Puedo analizar las grabaciones de tu clase y darte retroalimentación! ¿Quieres ver cómo? 🎥"
+    es: "¡Puedo analizar las grabaciones de tu clase y darte retroalimentación! ¿Quieres ver cómo? 🎥",
+    'pt-BR': "Posso analisar gravações das suas aulas e dar uma devolutiva! Quer ver como? 🎥"
   },
   lesson_plan: {
     en: "I can create detailed lesson plans for any topic! Want to see how? 🎥",
     ur: "میں کسی بھی موضوع کے لیے تفصیلی لیسن پلان بنا سکتی ہوں! دیکھنا چاہتے ہیں کیسے؟ 🎥",
     ar: "يمكنني إنشاء خطط دروس مفصلة لأي موضوع! هل تريد أن ترى كيف؟ 🎥",
-    es: "¡Puedo crear planes de lección detallados para cualquier tema! ¿Quieres ver cómo? 🎥"
+    es: "¡Puedo crear planes de lección detallados para cualquier tema! ¿Quieres ver cómo? 🎥",
+    'pt-BR': "Posso criar planos de aula detalhados sobre qualquer tema! Quer ver como? 🎥"
   }
 };
 
@@ -98,7 +103,7 @@ class FeatureKeywordDetectorService {
    * @private
    */
   static _getMessageLanguage(language) {
-    const supportedLanguages = ['en', 'ur', 'ar', 'es'];
+    const supportedLanguages = ['en', 'ur', 'ar', 'es', 'pt-BR'];
     if (supportedLanguages.includes(language)) {
       return language;
     }
@@ -117,8 +122,11 @@ class FeatureKeywordDetectorService {
   static calculateFeatureScores(message) {
     const lowerMessage = message.toLowerCase();
     const scores = { reading: 0, coaching: 0, lesson_plan: 0 };
+    // A deployment forced to a language without reading norms never offers reading.
+    const readingOff = !isReadingAvailable(getForcedLanguage() || 'en');
 
     for (const [feature, keywords] of Object.entries(FEATURE_KEYWORDS)) {
+      if (feature === 'reading' && readingOff) continue;
       // High confidence keywords
       for (const keyword of keywords.high) {
         if (lowerMessage.includes(keyword)) {
@@ -318,19 +326,22 @@ class FeatureKeywordDetectorService {
             en: "To start a reading assessment, type: /reading test",
             ur: "ریڈنگ اسیسمنٹ شروع کرنے کے لیے ٹائپ کریں: /reading test",
             ar: "لبدء تقييم القراءة، اكتب: /reading test",
-            es: "Para comenzar una evaluación de lectura, escribe: /reading test"
+            es: "Para comenzar una evaluación de lectura, escribe: /reading test",
+            'pt-BR': "Para começar uma avaliação de leitura, digite: /reading test"
           },
           coaching: {
             en: "To get coaching feedback, just send me an audio recording of your class!",
             ur: "کوچنگ فیڈبیک کے لیے، مجھے اپنی کلاس کی آڈیو ریکارڈنگ بھیجیں!",
             ar: "للحصول على ملاحظات التدريب، أرسل لي تسجيلاً صوتياً لفصلك!",
-            es: "Para recibir retroalimentación de coaching, ¡envíame una grabación de audio de tu clase!"
+            es: "Para recibir retroalimentación de coaching, ¡envíame una grabación de audio de tu clase!",
+            'pt-BR': "Para receber uma devolutiva de coaching, é só me enviar uma gravação em áudio da sua aula!"
           },
           lesson_plan: {
             en: "To create a lesson plan, just tell me what you want to teach! For example: 'Create a lesson plan for teaching fractions to grade 5'",
             ur: "لیسن پلان بنانے کے لیے، مجھے بتائیں آپ کیا پڑھانا چاہتے ہیں! مثال: 'گریڈ 5 کو فریکشن پڑھانے کا لیسن پلان بنائیں'",
             ar: "لإنشاء خطة درس، أخبرني فقط ماذا تريد أن تدرس! مثال: 'أنشئ خطة درس لتدريس الكسور للصف الخامس'",
-            es: "Para crear un plan de lección, ¡solo dime qué quieres enseñar! Por ejemplo: 'Crea un plan de lección para enseñar fracciones a 5to grado'"
+            es: "Para crear un plan de lección, ¡solo dime qué quieres enseñar! Por ejemplo: 'Crea un plan de lección para enseñar fracciones a 5to grado'",
+            'pt-BR': "Para criar um plano de aula, é só me dizer o que você quer ensinar! Por exemplo: 'Crie um plano de aula sobre frações para o 5º ano'"
           }
         };
 
@@ -352,19 +363,22 @@ class FeatureKeywordDetectorService {
             en: "No problem! To assess reading fluency, type /reading test - I'll guide your student through reading a passage and analyze their fluency, accuracy, and comprehension.",
             ur: "کوئی بات نہیں! ریڈنگ فلوئنسی جانچنے کے لیے /reading test ٹائپ کریں - میں آپ کے طالب علم کو ایک متن پڑھنے میں رہنمائی کروں گی۔",
             ar: "لا مشكلة! لتقييم طلاقة القراءة، اكتب /reading test - سأرشد طالبك خلال قراءة نص وأحلل طلاقته ودقته وفهمه.",
-            es: "¡No hay problema! Para evaluar la fluidez lectora, escribe /reading test - guiaré a tu estudiante a través de la lectura de un pasaje."
+            es: "¡No hay problema! Para evaluar la fluidez lectora, escribe /reading test - guiaré a tu estudiante a través de la lectura de un pasaje.",
+            'pt-BR': "Sem problema! Para avaliar a fluência leitora, digite /reading test - vou acompanhar cada estudante na leitura de um texto e analisar a fluência, a precisão e a compreensão."
           },
           coaching: {
             en: "No problem! Just send me an audio recording of your class (up to 20 minutes), and I'll analyze your teaching and provide personalized feedback.",
             ur: "کوئی بات نہیں! مجھے اپنی کلاس کی آڈیو ریکارڈنگ بھیجیں (20 منٹ تک)، میں آپ کی تدریس کا تجزیہ کر کے فیڈبیک دوں گی۔",
             ar: "لا مشكلة! أرسل لي تسجيلاً صوتياً لفصلك (حتى 20 دقيقة)، وسأحلل تدريسك وأقدم ملاحظات مخصصة.",
-            es: "¡No hay problema! Envíame una grabación de audio de tu clase (hasta 20 minutos), analizaré tu enseñanza y te daré retroalimentación personalizada."
+            es: "¡No hay problema! Envíame una grabación de audio de tu clase (hasta 20 minutos), analizaré tu enseñanza y te daré retroalimentación personalizada.",
+            'pt-BR': "Sem problema! É só me enviar uma gravação em áudio da sua aula (até 20 minutos) que eu analiso sua prática e envio uma devolutiva personalizada."
           },
           lesson_plan: {
             en: "No problem! Just tell me what you want to teach (subject, topic, grade level), and I'll create a detailed 5-step lesson plan with activities.",
             ur: "کوئی بات نہیں! مجھے بتائیں آپ کیا پڑھانا چاہتے ہیں (مضمون، عنوان، گریڈ)، میں 5 مراحل کا تفصیلی لیسن پلان بناؤں گی۔",
             ar: "لا مشكلة! أخبرني فقط ماذا تريد أن تدرس (المادة، الموضوع، مستوى الصف)، وسأنشئ خطة درس مفصلة من 5 خطوات.",
-            es: "¡No hay problema! Solo dime qué quieres enseñar (materia, tema, nivel), y crearé un plan de lección detallado de 5 pasos."
+            es: "¡No hay problema! Solo dime qué quieres enseñar (materia, tema, nivel), y crearé un plan de lección detallado de 5 pasos.",
+            'pt-BR': "Sem problema! É só me dizer o que você quer ensinar (disciplina, tema, ano/série) que eu crio um plano de aula detalhado em 5 etapas, com atividades."
           }
         };
 
