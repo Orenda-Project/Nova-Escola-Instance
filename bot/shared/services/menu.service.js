@@ -1,4 +1,5 @@
 const supabase = require('../config/supabase');
+const { getUserLanguage } = require('../utils/language-cache');
 const { isReadingAvailable, readingUnavailableMessage } = require('./reading/reading-availability');
 const { logToFile } = require('../utils/logger');
 const WhatsAppService = require('./whatsapp.service');
@@ -29,7 +30,11 @@ class MenuService {
    * @param {string} sessionId - Current session ID
    * @param {string} language - User's language code (default: 'en')
    */
-  static async sendMenu(from, userId, sessionId, language = 'en') {
+  static async sendMenu(from, userId, sessionId, requestedLanguage) {
+    // A caller that passes no language gets the teacher's own (a forced
+    // deployment's language included) — it used to default to English, and the
+    // menu state below carries the language into every reply to a menu choice.
+    const language = requestedLanguage || (userId ? await getUserLanguage(userId) : null) || 'en';
     try {
       logToFile('Sending feature menu carousel', { from, userId, language });
 
@@ -44,7 +49,7 @@ class MenuService {
       await redisService.set(stateKey, stateData, MENU_STATE_TTL);
 
       // Send carousel (falls back to list if template not approved)
-      const success = await WhatsAppService.sendFeatureMenuCarousel(from);
+      const success = await WhatsAppService.sendFeatureMenuCarousel(from, language);
 
       if (success) {
         // Store bot response in conversation history

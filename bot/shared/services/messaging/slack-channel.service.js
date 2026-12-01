@@ -42,6 +42,7 @@
  */
 
 const fs = require('fs');
+const { buildFeatureMenuPayload } = require('./feature-menu-copy');
 const path = require('path');
 const { logToFile } = require('../../utils/logger');
 const { noteUploadedBytes } = require('../../utils/upload-digest');
@@ -614,11 +615,11 @@ const FEATURE_MENU_OPTIONS = [
   { id: 'menu_other', title: 'Ask Anything' },
 ];
 
-async function sendFeatureMenuListFallback(to) {
-  return sendInteractiveMessage(to, {
-    header: "Here's what I can do!",
-    action: { button: 'View Features', sections: [{ title: 'My Features', rows: FEATURE_MENU_OPTIONS }] },
-  });
+async function sendFeatureMenuListFallback(to, language) {
+  // A language with its own menu (feature-menu-copy.js) replaces this English one.
+  return sendInteractiveMessage(to, buildFeatureMenuPayload(language, {
+    header: "Here's what I can do!", button: 'View Features', sectionTitle: 'My Features', options: FEATURE_MENU_OPTIONS,
+  }));
 }
 
 function notSupportedMessage(methodName) {

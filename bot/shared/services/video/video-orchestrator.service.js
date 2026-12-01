@@ -7,6 +7,17 @@
 
 const { logToFile } = require('../../utils/logger');
 const { getForcedLanguage } = require('../../config/supported-languages');
+
+// Short fixed lines with no per-language map of their own: English plus pt-BR.
+const VIDEO_COPY = {
+  comingSoon: { en: 'Video generation is coming soon! Stay tuned. 🎬', 'pt-BR': 'A geração de vídeos chega em breve! Fique de olho. 🎬' },
+  genericError: { en: 'Sorry, something went wrong. Please try again later.', 'pt-BR': 'Desculpe, algo deu errado. Tente de novo mais tarde.' },
+  invalidStyle: { en: 'Please select a valid style from the carousel.', 'pt-BR': 'Escolha um estilo válido da lista.' },
+};
+
+function videoCopy(key, language) {
+  return VIDEO_COPY[key][language] || VIDEO_COPY[key].en;
+}
 const WhatsAppService = require('../whatsapp.service');
 const VideoSessionService = require('./video-session.service');
 const VideoJobQueueService = require('./video-job-queue.service');
@@ -41,9 +52,7 @@ class VideoOrchestrator {
     try {
       // Check feature flag
       if (process.env.VIDEO_GENERATION_ENABLED !== 'true') {
-        await WhatsAppService.sendMessage(from,
-          "Video generation is coming soon! Stay tuned. 🎬"
-        );
+        await WhatsAppService.sendMessage(from, videoCopy('comingSoon', language));
         return;
       }
 
@@ -109,7 +118,7 @@ class VideoOrchestrator {
       });
 
       await WhatsAppService.sendMessage(from,
-        "Sorry, something went wrong. Please try again later."
+        videoCopy('genericError', language)
       );
     }
   }
@@ -482,7 +491,7 @@ class VideoOrchestrator {
     if (!validStyles.includes(selectedStyle)) {
       logToFile('Invalid style selection', { userId: user.id, selectedStyle });
       await WhatsAppService.sendMessage(from,
-        "Please select a valid style from the carousel."
+        videoCopy('invalidStyle', language)
       );
       return;
     }
@@ -577,7 +586,7 @@ class VideoOrchestrator {
       });
 
       await WhatsAppService.sendMessage(from,
-        "Sorry, something went wrong. Please try again later."
+        videoCopy('genericError', language)
       );
     }
   }

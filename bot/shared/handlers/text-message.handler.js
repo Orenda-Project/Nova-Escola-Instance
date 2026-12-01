@@ -1500,7 +1500,7 @@ async function handleTextMessage(message, from, messageBody, user = null) {
     if (user && sessionId) {
       // Store user's menu request
       await storeConversation(user.id, 'user', messageBody, 'text', sessionId);
-      await MenuService.sendMenu(from, user.id, sessionId);
+      await MenuService.sendMenu(from, user.id, sessionId, responseLanguage);
     } else {
       const fallbackMsg = "Please complete registration first. Type /register to get started.";
       await WhatsAppService.sendMessage(from, fallbackMsg);
@@ -2066,7 +2066,7 @@ async function handleTextMessage(message, from, messageBody, user = null) {
     if (messageBody.toLowerCase() === '/menu') {
       logToFile('📋 User requesting menu from classroom audio state');
       typingController.stop();
-      await MenuService.sendMenu(from, user.id, sessionId);
+      await MenuService.sendMenu(from, user.id, sessionId, responseLanguage);
       return;
     }
 
@@ -2086,7 +2086,7 @@ async function handleTextMessage(message, from, messageBody, user = null) {
     if (messageBody.toLowerCase() === '/menu') {
       logToFile('📋 User requesting menu from video topic state');
       typingController.stop();
-      await MenuService.sendMenu(from, user.id, sessionId);
+      await MenuService.sendMenu(from, user.id, sessionId, responseLanguage);
       return;
     }
 

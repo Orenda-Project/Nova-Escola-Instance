@@ -31,6 +31,7 @@
  */
 
 const fs = require('fs');
+const { featureMenuFor } = require('./feature-menu-copy');
 const path = require('path');
 const { logToFile } = require('../../utils/logger');
 const { noteUploadedBytes } = require('../../utils/upload-digest');
@@ -714,10 +715,14 @@ const FEATURE_MENU_OPTIONS = [
   { id: 'menu_other', title: 'Ask Anything', description: 'General teaching questions' },
 ];
 
-async function sendFeatureMenuListFallback(to) {
+async function sendFeatureMenuListFallback(to, language) {
   try {
-    const text = renderOptionsAsText({ header: "Here's what I can do!", options: FEATURE_MENU_OPTIONS });
-    await rememberMenu(to, 'list_reply', FEATURE_MENU_OPTIONS);
+    // A language with its own menu (feature-menu-copy.js) replaces this English one.
+    const translated = featureMenuFor(language);
+    const header = translated ? translated.textIntro : "Here's what I can do!";
+    const options = translated ? translated.options : FEATURE_MENU_OPTIONS;
+    const text = renderOptionsAsText({ header, options });
+    await rememberMenu(to, 'list_reply', options);
     return await sendMessage(to, text);
   } catch (error) {
     logToFile('❌ Baileys: error sending feature menu list fallback', { error: error.message });
