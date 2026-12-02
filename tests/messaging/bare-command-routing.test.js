@@ -128,7 +128,7 @@ jest.mock('../../bot/shared/services/quiz/transcript-quiz-list.service', () => (
 // ── the far end of each command ──
 jest.mock('../../bot/shared/services/menu.service', () => ({
   sendMenu: record('menu.sendMenu', true),
-  _handleLessonPlanningChoice: jest.fn(),
+  _handleLessonPlanningChoice: record('menu.lessonPlanning', true),
   _handleMediaLibraryChoice: jest.fn(),
   _handleClassroomCoachingChoice: jest.fn(),
   checkAwaitingLessonPlanTopic: jest.fn().mockResolvedValue(false),
@@ -231,6 +231,8 @@ const TABLE = [
   ['/status', 'status', said(/running/i)],
   ['/portal', 'portal', reached('portal.handlePortalCommand')],
   ['/quiz', 'quiz', reached('quiz.initiateQuizRequest')],
+  ['/lessonplan', 'lessonplan', reached('menu.lessonPlanning')],
+  ['/lesson plan', 'lesson plan', reached('menu.lessonPlanning')],
   ['/video', 'video', reached('wa.sendFlow', (a) => a[1].flowKind === 'student-videos')],
   ['/reading test', 'reading test', reached('featureIntro.sendFirstUseIntroIfNeeded')],
   ['/readingtest', 'readingtest', reached('featureIntro.sendFirstUseIntroIfNeeded')],

@@ -189,6 +189,27 @@ function lessonQuizEnabled() {
   }
 }
 
+/**
+ * Whether a text belongs to something other than a waiting coaching session:
+ * a command ("/menu", or a bare word normalizeCommand turned into one), or the
+ * reply to a question a command just asked (the lesson-plan topic). Such a
+ * text is never saved as a reflective answer nor read as the 1/2/3 choice;
+ * the session stays open for the teacher's next plain reply.
+ *
+ * @param {string} userId
+ * @param {string} messageBody already normalized
+ * @returns {Promise<boolean>}
+ */
+async function replyBelongsElsewhere(userId, messageBody) {
+  if (String(messageBody || '').trim().startsWith('/')) return true;
+  try {
+    return Boolean(await MenuService.checkAwaitingLessonPlanTopic(userId));
+  } catch (error) {
+    logToFile('Lesson-plan topic state check failed (treated as none)', { error: error.message });
+    return false;
+  }
+}
+
 async function handleTextMessage(message, from, messageBody, user = null) {
   logToFile(`Processing TEXT message: ${messageBody}`);
 
@@ -592,6 +613,15 @@ async function handleTextMessage(message, from, messageBody, user = null) {
 
     typingController.stop();
     return; // Stop further processing
+  }
+
+  // /lessonplan (bare "lessonplan" / "lesson plan" too): ask for the topic, as
+  // the menu's Lesson Planning choice does; the topic reply is routed by the
+  // awaiting-topic check further down.
+  if (user && (trimmedMessage === '/lessonplan' || trimmedMessage === '/lesson plan')) {
+    typingController.stop();
+    await MenuService._handleLessonPlanningChoice(user.id, sessionId, from, responseLanguage);
+    return;
   }
 
   // ============================================================
@@ -1270,8 +1300,11 @@ async function handleTextMessage(message, from, messageBody, user = null) {
     }
   }
 
+  // A command, or the answer to a command's own question, is never a coaching reply.
+  const belongsElsewhere = user ? await replyBelongsElsewhere(user.id, messageBody) : false;
+
   // Check if user is responding to a stuck session recovery prompt
-  if (user) {
+  if (user && !belongsElsewhere) {
     try {
       const expectingRecoveryKey = StaleCoaching.recoveryKey(user.id);
       const stuckSessionId = await redis.get(expectingRecoveryKey);
@@ -1383,7 +1416,7 @@ async function handleTextMessage(message, from, messageBody, user = null) {
   }
 
   // CHECK FOR ACTIVE COACHING SESSION (Reflective Question Response)
-  if (user) {
+  if (user && !belongsElsewhere) {
     try {
       const { data: activeCoaching } = await supabase
         .from('coaching_sessions')
