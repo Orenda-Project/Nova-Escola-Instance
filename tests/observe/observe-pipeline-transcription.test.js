@@ -71,7 +71,7 @@ describe('transcription on a leader observation', () => {
 
   test('a teacher\'s own recording is unchanged: progress, language update, encouragement, photo prompt', async () => {
     await TranscriptionProcessor.processTranscription('dc-1', { from: '15550100002', audioId: 'media-2' });
-    expect(TranscriptionProcessor.sendProgressUpdate).toHaveBeenCalledWith('15550100002', 1);
+    expect(TranscriptionProcessor.sendProgressUpdate).toHaveBeenCalledWith('15550100002', 1, 'en');
     expect(mockLang.setUserLanguage).toHaveBeenCalledWith('t-1', 'sw');
     expect(WhatsAppService.sendMessage).toHaveBeenCalledWith('15550100002', 'Great lesson!');
     expect(WhatsAppService.sendInteractiveButtons).toHaveBeenCalled();

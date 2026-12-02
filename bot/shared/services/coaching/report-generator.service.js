@@ -32,6 +32,7 @@ const { uploadVoiceDebrief, uploadReportPDF, isR2Configured } = require('../../s
 const { TEMP_DIR } = require('../../utils/constants');
 const { privateTempPath, removePrivateTemp } = require('../../utils/private-temp');
 const { getCoachingMessage } = require('../../config/coaching-messages');
+const { coachingLanguageFor } = require('./coaching-language');
 
 /**
  * Resolve language directly from a session row already in memory. The
@@ -39,8 +40,18 @@ const { getCoachingMessage } = require('../../config/coaching-messages');
  * `session.users?.preferred_language`); this just packages the read.
  */
 function _languageFromSession(session) {
-  return session?.users?.preferred_language || session?.transcript_language || 'en';
+  return coachingLanguageFor(session);
 }
+
+// What a pt-BR (or other) teacher sees on the delivered report and wherever
+// no first name is known: English deployments keep "Teacher".
+const REPORT_NAMES = Object.freeze({
+  'pt-BR': { file: 'Relatorio_de_observacao_de_aula', separator: '_', noName: '' },
+});
+const DEFAULT_REPORT_NAMES = { file: 'Classroom Observation', separator: '_', noName: 'Teacher' };
+const reportNamesFor = (language) => REPORT_NAMES[language] || DEFAULT_REPORT_NAMES;
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+const isPng = (buffer) => Buffer.isBuffer(buffer) && buffer.subarray(0, 4).equals(PNG_SIGNATURE);
 const {
   CLASSROOM_MARKS_BASE,
   CLASSROOM_MARKS_WITH_LP
@@ -73,7 +84,7 @@ class ReportGeneratorService {
       // Get complete session data
       const { data: session, error: sessionError } = await supabase
         .from('coaching_sessions')
-        .select('*, users!inner(phone_number, first_name, last_name)')
+        .select('*, users!inner(phone_number, first_name, last_name, preferred_language)')
         .eq('id', coachingSessionId)
         .single();
 
@@ -183,7 +194,12 @@ class ReportGeneratorService {
       }
 
       // Send PDF immediately with proper filename
-      await this.sendPDFReport(from, coachingSessionId, pdfBuffer, displayName(session.users, 'Teacher', { firstOnly: true }), session.created_at);
+      const reportLanguage = _languageFromSession(session);
+      await this.sendPDFReport(
+        from, coachingSessionId, pdfBuffer,
+        displayName(session.users, reportNamesFor(reportLanguage).noName, { firstOnly: true }),
+        session.created_at, reportLanguage
+      );
 
       // Lesson-plan fidelity: one line saying how the lesson compared with the plan, or exactly why it wasn't
       // compared. Only when the feature ran (analysis_data.lp_fidelity); never fails the report.
@@ -222,7 +238,7 @@ class ReportGeneratorService {
         const { uploadImageWithRetry } = require('../../storage/r2');
 
         // Language for card copy (same resolution used elsewhere).
-        const cardLanguage = session.users?.preferred_language || session.transcript_language || 'en';
+        const cardLanguage = _languageFromSession(session);
         const cardCopy = getCoachingCardCopy(cardLanguage);
 
         // Carry forward last session's stored action so the fallback path can
@@ -236,7 +252,7 @@ class ReportGeneratorService {
           .order('created_at', { ascending: false })
           .limit(1);
         const priorAction = priorSessions?.[0]?.prioritized_action || null;
-        const teacherFirstName = session.users?.first_name || 'Teacher';
+        const teacherFirstName = session.users?.first_name || reportNamesFor(_languageFromSession(session)).noName;
 
         const actionData = await generateCommitmentCard(
           enhancedAnalysis,
@@ -338,7 +354,7 @@ class ReportGeneratorService {
    * @param {object} enhancedAnalysis
    */
   static async afterReportOffers(session, coachingSessionId, from, enhancedAnalysis) {
-    const reportLanguage = session.users?.preferred_language || session.transcript_language || 'en';
+    const reportLanguage = _languageFromSession(session);
     const quizOfferScheduled = await this.scheduleTranscriptQuiz(
       session, coachingSessionId, from, reportLanguage, enhancedAnalysis?.topic
     );
@@ -361,7 +377,7 @@ class ReportGeneratorService {
   static async reportFollowUps(session, coachingSessionId, from, quizTopic) {
     // Trigger 3: Offer quiz to teacher's students after coaching report
     try {
-      const language = session.users?.preferred_language || session.transcript_language || 'en';
+      const language = _languageFromSession(session);
       if (quizTopic) {
         // Find the most recent lesson plan for this teacher to anchor the quiz
         const { data: recentLP } = await supabase
@@ -388,7 +404,7 @@ class ReportGeneratorService {
 
     // Suggest next feature after coaching completion
     try {
-      const language = session.users?.preferred_language || session.transcript_language || 'en';
+      const language = _languageFromSession(session);
       await FeatureLinkerService.suggestNext(
         'coaching',
         session.user_id,
@@ -709,7 +725,7 @@ class ReportGeneratorService {
       analysis: analysisForTransformer,
       opts: {
         teacherName,
-        language: enhancedAnalysis.language || session.transcript_language || 'en',
+        language: _languageFromSession(session),
         commitmentAction: '', // commitment-card action is sent separately; the hero
                               // template tolerates an empty tryNext gracefully.
       },
@@ -1301,7 +1317,11 @@ class ReportGeneratorService {
       // session id and the clock do not make the path unique: the same session's
       // report sent twice in one millisecond shared it, and one send could upload
       // the other's bytes or lose its file to the other's cleanup.
-      tmp = privateTempPath(TEMP_DIR, `report_${coachingSessionId}.pdf`, 'coaching-report-');
+      // The hero renderer makes an image (PNG), the fallback renderers a PDF:
+      // an image goes out as an image, named for what it is.
+      const asImage = isPng(pdfBuffer);
+      const extension = asImage ? 'png' : 'pdf';
+      tmp = privateTempPath(TEMP_DIR, `report_${coachingSessionId}.${extension}`, 'coaching-report-');
       const tempPdfPath = tmp.filePath;
 
       // Write PDF buffer to temp file
@@ -1313,7 +1333,8 @@ class ReportGeneratorService {
       const month = String(dateObj.getMonth() + 1).padStart(2, '0');
       const year = dateObj.getFullYear();
       const formattedDate = `${day}${month}${year}`;
-      const filename = `Classroom Observation_${teacherFirstName}_${formattedDate}.pdf`;
+      const names = reportNamesFor(languageCode);
+      const filename = [names.file, teacherFirstName, formattedDate].filter(Boolean).join(names.separator) + `.${extension}`;
 
       logToFile('PDF saved to temp file, sending to user', {
         coachingSessionId,
@@ -1321,8 +1342,11 @@ class ReportGeneratorService {
         filename
       });
 
-      // Send document with formatted filename
-      await WhatsAppService.sendDocument(phoneNumber, tempPdfPath, filename);
+      if (asImage) {
+        await WhatsAppService.sendImage(phoneNumber, tempPdfPath);
+      } else {
+        await WhatsAppService.sendDocument(phoneNumber, tempPdfPath, filename);
+      }
 
       logToFile('PDF report sent', { coachingSessionId });
     } catch (error) {
@@ -1501,7 +1525,7 @@ class ReportGeneratorService {
 
       // Notify user (bilingual)
       if (from) {
-        const errorMessage = "معذرت، آپ کی رپورٹ بناتے وقت خرابی آ گئی۔ براہ کرم دوبارہ کوشش کریں۔\n\nSorry, there was an error generating your report. Please try again.";
+        const errorMessage = getCoachingMessage('error_report', coachingLanguageFor(null));
         await WhatsAppService.sendMessage(from, errorMessage);
       }
     } catch (handlerError) {
@@ -1550,15 +1574,16 @@ class ReportGeneratorService {
         return; // No student phones — skip silently
       }
 
-      const bodyText = language === 'ur'
+      const offerLanguage = coachingLanguageFor({ users: { preferred_language: language } });
+      const bodyText = offerLanguage === 'ur'
         ? `کیا آپ اپنے طلباء کو "${topic}" پر ایک کوئز بھیجنا چاہتے ہیں؟ 📝`
-        : `Would you like to send a quiz on "${topic}" to your students? 📝`;
+        : getCoachingMessage('quizOffer', offerLanguage).replace('{topic}', topic);
 
       await WhatsAppService.sendInteractiveButtons(phoneNumber, {
         body: bodyText,
         buttons: [
-          { id: `quiz_yes_send_${lessonPlanId}`, title: 'Yes, send quiz ✓' },
-          { id: 'quiz_not_now', title: 'Not right now' }
+          { id: `quiz_yes_send_${lessonPlanId}`, title: getCoachingMessage('quizOffer_yes', offerLanguage) },
+          { id: 'quiz_not_now', title: getCoachingMessage('quizOffer_no', offerLanguage) }
         ]
       });
 

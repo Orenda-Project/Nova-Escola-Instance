@@ -15,16 +15,31 @@ const supabase = require('../../config/supabase');
 const { logToFile } = require('../../utils/logger');
 const { getForcedLanguage } = require('../../config/supported-languages');
 
+// The line after a recording is transcribed: the model's instructions and the
+// fallback when the model can't be reached, per language (English otherwise).
+const ENCOURAGEMENT = Object.freeze({
+  en: {
+    system: 'You are a supportive teaching coach in Pakistan. Generate a brief, warm, encouraging message (1-2 sentences max) acknowledging a teacher after they complete a classroom recording. Be authentic and specific, using their name and the lesson duration.',
+    fallback: (name, minutes) => `✅ Transcription complete${name ? `, ${name}` : ''}! You taught for ${minutes} minutes - that's great stamina! 💪`,
+  },
+  'pt-BR': {
+    system: 'You are a warm teaching coach for Brazilian public-school teachers. Write ONLY in Brazilian Portuguese (never English or European Portuguese): a brief, warm, encouraging message (1-2 sentences max) for a teacher who just sent a classroom recording. Address the teacher as "você", use their name and the lesson length, and stay gender-neutral (no adjective or participle that refers to the teacher, such as "pronto/pronta").',
+    fallback: (name, minutes) => `✅ Transcrição concluída${name ? `, ${name}` : ''}! Você deu ${minutes} minutos de aula — que fôlego! 💪`,
+  },
+});
+
 class CoachingHelpersService {
   /**
-   * Generate encouraging message after transcription using GPT-4o
-   * @param {string} firstName - Teacher's first name
+   * Generate encouraging message after transcription
+   * @param {string|null} firstName - Teacher's first name (may be missing)
    * @param {number} durationSeconds - Audio duration in seconds
+   * @param {string} [language] - coaching language; a forced deployment's wins
    * @returns {Promise<string>} Encouraging message
    */
-  static async generateEncouragingMessage(firstName, durationSeconds) {
+  static async generateEncouragingMessage(firstName, durationSeconds, language) {
+    const copy = ENCOURAGEMENT[getForcedLanguage() || language] || ENCOURAGEMENT.en;
+    const durationMinutes = Math.round(durationSeconds / 60);
     try {
-      const durationMinutes = Math.round(durationSeconds / 60);
       // See the note in pic-to-lp/classifier.service.js: llm-client is the single
       // LLM entry point, and a direct OpenAI client breaks an OpenRouter deployment.
       const openai = require('../llm-client').getClient();
@@ -32,13 +47,10 @@ class CoachingHelpersService {
       const response = await openai.chat.completions.create({
         model: 'gpt-4o',
         messages: [
-          {
-            role: 'system',
-            content: 'You are a supportive teaching coach in Pakistan. Generate a brief, warm, encouraging message (1-2 sentences max) acknowledging a teacher after they complete a classroom recording. Be authentic and specific, using their name and the lesson duration.'
-          },
+          { role: 'system', content: copy.system },
           {
             role: 'user',
-            content: `Teacher's name: ${firstName}\nLesson duration: ${durationMinutes} minutes\n\nGenerate an encouraging message.`
+            content: `Teacher's name: ${firstName || '(unknown — use no name)'}\nLesson duration: ${durationMinutes} minutes\n\nGenerate an encouraging message.`
           }
         ],
         max_tokens: 100,
@@ -50,10 +62,7 @@ class CoachingHelpersService {
       logToFile('Warning: Failed to generate encouraging message, using fallback', {
         error: error.message
       });
-
-      // Fallback message if LLM call fails
-      const durationMinutes = Math.round(durationSeconds / 60);
-      return `✅ Transcription complete, ${firstName}! You taught for ${durationMinutes} minutes - that's great stamina! 💪`;
+      return copy.fallback(firstName, durationMinutes);
     }
   }
 

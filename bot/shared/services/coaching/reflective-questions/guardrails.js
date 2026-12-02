@@ -89,6 +89,11 @@ const FALLBACKS = {
     2: 'Mwanafunzi alipotoa jibu lililokushangaza, unafikiri alikuwa anafikiria nini?',
     3: 'Wakati ujao hali kama hii itakapotokea, ni swali gani la kwanza ungejiuliza kabla ya kujibu?',
   },
+  'pt-BR': {
+    1: 'Teve um momento nesta aula em que você sentiu que a turma estava pensando de verdade. O que passou pela sua cabeça naquela hora?',
+    2: 'Quando uma criança deu uma resposta que surpreendeu você, o que você acha que ela estava pensando?',
+    3: 'Da próxima vez que um momento assim acontecer, qual é a primeira pergunta que você quer se fazer antes de responder?',
+  },
   en: {
     1: 'There was a moment in this lesson when you felt the children were really thinking — what was going through your mind then?',
     2: 'When a child gave an answer that surprised you, what do you think they were thinking?',
@@ -106,7 +111,8 @@ function buildSafeFallback(questionNumber, corpus, profile = {}) {
   const lang = (profile.language || '').toLowerCase();
   const set = lang.includes('urdu') ? FALLBACKS.ur
     : (lang.includes('swahili') || lang.includes('kiswahili')) ? FALLBACKS.sw
-      : FALLBACKS.en;
+      : lang.includes('portuguese') ? FALLBACKS['pt-BR']
+        : FALLBACKS.en;
   return set[questionNumber] || set[1];
 }
 

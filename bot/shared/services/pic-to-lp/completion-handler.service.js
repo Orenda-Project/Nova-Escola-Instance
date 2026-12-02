@@ -20,6 +20,33 @@ const {
   DEFAULT_LP_FORMAT,
 } = require('./flow-options');
 const { detectRegion } = require('../../utils/region');
+const { getForcedLanguage } = require('../../config/supported-languages');
+
+const OCR_EXCERPT_CHARS = 1500;
+
+// What the teacher reads on the way to a plan made from their pages. Urdu and
+// pt-BR have their own; every other language gets the English lines.
+const COPY = Object.freeze({
+  en: {
+    reading: '🔍 Reading the pages you sent...',
+    preparing: (topic) => `📋 From your pages: ${topic}\n\nI'm preparing a detailed lesson plan for you. Please wait a moment...`,
+    request: (d) => `Lesson plan made from the textbook pages the teacher sent. Topic: ${d.topic}.`
+      + `${d.grade != null ? ` Grade: ${d.grade}.` : ''}${d.subject ? ` Subject: ${d.subject}.` : ''}`,
+  },
+  ur: {
+    reading: '🔍 صفحات کا جائزہ لیا جا رہا ہے...',
+    preparing: (topic) => `📋 آپ کے صفحات سے: ${topic}\n\nمیں آپ کے لیے ایک تفصیلی سبق کا منصوبہ تیار کر رہی ہوں۔ براہ کرم تھوڑا انتظار کریں...`,
+    request: (d) => `Lesson plan made from the textbook pages the teacher sent. Topic: ${d.topic}.`
+      + `${d.grade != null ? ` Grade: ${d.grade}.` : ''}${d.subject ? ` Subject: ${d.subject}.` : ''}`,
+  },
+  'pt-BR': {
+    reading: '🔍 Lendo as páginas que você enviou...',
+    preparing: (topic) => `📋 Das suas páginas: ${topic}\n\nEstou preparando um plano de aula detalhado para você. Aguarde um instante...`,
+    request: (d) => `Plano de aula a partir das páginas do livro didático que a professora enviou. Tema: ${d.topic}.`
+      + `${d.grade != null ? ` Ano: ${d.grade}º ano.` : ''}${d.subject ? ` Componente curricular: ${d.subject}.` : ''}`,
+  },
+});
+const copyFor = (language) => COPY[language] || COPY.en;
 
 const FORM_FLOW_TOKEN_PREFIX = 'pic_lp_form_';
 
@@ -30,15 +57,11 @@ const FORM_FLOW_TOKEN_PREFIX = 'pic_lp_form_';
  * @param {string} args.language UI language ('en'|'ur'|...)
  * @param {string} args.trigger  'done_clicked' | 'max_reached' | 'timeout'
  */
-async function extractAndPromptForm({ session, from, language, trigger }) {
+async function extractAndPromptForm({ session, from, language: requestedLanguage, trigger }) {
+  const language = getForcedLanguage() || requestedLanguage;
   const isUrdu = language === 'ur';
 
-  await WhatsAppService.sendMessage(
-    from,
-    isUrdu
-      ? '🔍 صفحات کا جائزہ لیا جا رہا ہے...'
-      : '🔍 Reading the pages you sent...'
-  );
+  await WhatsAppService.sendMessage(from, copyFor(language).reading);
 
   // Step 1: extract metadata.
   // Fetch the teacher's registered grade + preferred language so the extractor
@@ -120,29 +143,37 @@ async function extractAndPromptForm({ session, from, language, trigger }) {
 }
 
 /**
- * Fallback when the Flow can't be sent (no Flow ID configured, Meta error).
- * We don't want the teacher stranded with no path forward.
+ * When the confirmation form can't be shown (no Flow ID; Matrix and other text
+ * channels have no WhatsApp Flows), the teacher is not left at a dead end: a
+ * topic read off the pages becomes a lesson plan straight away (what the
+ * pages say goes along as the request), and with no topic the teacher is asked
+ * for one, exactly as the menu's "Lesson plans" choice does.
  */
 async function sendFallbackTextConfirmation({ session, from, language, detected }) {
-  const isUrdu = language === 'ur';
-  const lines = [
-    isUrdu ? '📋 آپ کی معلومات:' : '📋 Detected from your pages:',
-    detected.grade != null
-      ? (isUrdu ? `• درجہ: ${detected.grade}` : `• Grade: ${detected.grade}`)
-      : (isUrdu ? '• درجہ: ?' : '• Grade: ?'),
-    detected.subject
-      ? (isUrdu ? `• مضمون: ${detected.subject}` : `• Subject: ${detected.subject}`)
-      : (isUrdu ? '• مضمون: ?' : '• Subject: ?'),
-    detected.topic
-      ? (isUrdu ? `• موضوع: ${detected.topic}` : `• Topic: ${detected.topic}`)
-      : (isUrdu ? '• موضوع: ?' : '• Topic: ?'),
-    '',
-    isUrdu
-      ? 'فی الحال فارم دستیاب نہیں۔ ہماری ٹیم کو اطلاع دے دی گئی ہے۔'
-      : "The confirmation form isn't available right now. The team has been notified.",
-  ];
-  await WhatsAppService.sendMessage(from, lines.join('\n'));
-  logToFile('⚠️ Pic-LP fallback text confirmation sent', { sessionId: session.id });
+  /* eslint-disable global-require -- lazy: both pull in the lesson-plan stack */
+  const LessonPlanQueueService = require('../lesson-plan-queue.service');
+  const MenuService = require('../menu.service');
+  /* eslint-enable global-require */
+  const copy = copyFor(language);
+
+  if (!detected || !detected.topic) {
+    logToFile('⚠️ Pic-LP: no form and no topic read — asking the teacher for the topic', { sessionId: session.id });
+    await MenuService._handleLessonPlanningChoice(session.user_id, null, from, language);
+    return;
+  }
+
+  const topic = detected.grade != null ? `${detected.topic} (${detected.grade})` : detected.topic;
+  const excerpt = String(detected.ocr_text || '').slice(0, OCR_EXCERPT_CHARS);
+  await WhatsAppService.sendMessage(from, copy.preparing(detected.topic));
+  await LessonPlanQueueService.createAndQueue({
+    userId: session.user_id,
+    phoneNumber: from,
+    topic,
+    fullMessage: excerpt ? `${copy.request(detected)}\n\n${excerpt}` : copy.request(detected),
+    language,
+    contentType: 'lesson_plan',
+  });
+  logToFile('📚 Pic-LP: no form — lesson plan queued from the pages', { sessionId: session.id });
 }
 
 module.exports = {

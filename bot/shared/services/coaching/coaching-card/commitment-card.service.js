@@ -41,6 +41,21 @@ const CODESWITCH_RULE = {
   'pt-BR': 'Write fully in Brazilian Portuguese with Brazilian school terms: "pergunta aberta", "tempo de espera", "trabalho em dupla", "roda de conversa". Do not keep English pedagogical terms; never European Portuguese or Spanish.',
 };
 
+// Languages whose teachers write fully in their own language (no English terms).
+const NO_CODESWITCH = new Set(['pt-BR']);
+
+function codeSwitchBlock(lang, langName) {
+  if (NO_CODESWITCH.has(lang)) return CODESWITCH_RULE[lang];
+  return `CODE-SWITCH LIKE A REAL TEACHER TEXTS. Pedagogical / technical / subject-matter terms MUST appear in ENGLISH (Latin letters) inline — NEVER translate them into ${langName} and NEVER transliterate them into ${langName} script. Teachers SAY these in English even mid-sentence: open-ended questions, conjunction, paragraph, pair reading, Think-Pair-Share, wait time, objective, model, fractions, percentage, group work, peer feedback.
+${CODESWITCH_RULE[lang] || CODESWITCH_RULE.en}`;
+}
+
+/** A full code the card knows (pt-BR) is kept; anything else is cut to its two-letter base. */
+function cardLanguage(code) {
+  const raw = code || 'en';
+  return LANG_NAME[raw] ? raw : raw.slice(0, 2);
+}
+
 /** A Q3 answer only counts as a commitment if she actually said something. */
 function extractQ3(conversationState) {
   const qs = (conversationState && conversationState.questions) || [];
@@ -65,8 +80,7 @@ WRITE ALL THREE TEXT FIELDS (commitment, action, lesson_label) IN ${langName.toU
 
 GENDER-NEUTRAL — teachers are BOTH men and women. NEVER use gendered second-person verb forms. ${GENDER_RULE[lang] || GENDER_RULE.en}
 
-CODE-SWITCH LIKE A REAL TEACHER TEXTS. Pedagogical / technical / subject-matter terms MUST appear in ENGLISH (Latin letters) inline — NEVER translate them into ${langName} and NEVER transliterate them into ${langName} script. Teachers SAY these in English even mid-sentence: open-ended questions, conjunction, paragraph, pair reading, Think-Pair-Share, wait time, objective, model, fractions, percentage, group work, peer feedback.
-${CODESWITCH_RULE[lang] || CODESWITCH_RULE.en}
+${codeSwitchBlock(lang, langName)}
 
 The card has TWO parts:
 1. "commitment" — a single warm sentence (max ~18 words) in the teacher's OWN spirit, reflecting back what SHE values, drawn from her Q3 answer (her forward-looking reflection). Address her as "you"/"we". No honorifics, no name inside it.
@@ -107,7 +121,7 @@ async function fallbackCard(analysis, teacherName, priorAction, lang) {
  */
 async function generateCommitmentCard(analysis, conversationState, outputLanguage = 'en', opts = {}) {
   const { teacherName = 'Teacher', priorAction = null } = opts;
-  const lang = (outputLanguage || 'en').slice(0, 2);
+  const lang = cardLanguage(outputLanguage);
   if (!analysis) return null;
 
   const q3 = extractQ3(conversationState);
@@ -139,4 +153,4 @@ async function generateCommitmentCard(analysis, conversationState, outputLanguag
   }
 }
 
-module.exports = { generateCommitmentCard, extractQ3, buildPrompt, LANG_NAME };
+module.exports = { generateCommitmentCard, extractQ3, buildPrompt, cardLanguage, LANG_NAME };

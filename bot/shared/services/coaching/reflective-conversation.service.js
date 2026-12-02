@@ -24,6 +24,8 @@ const { getUserLanguage, setUserLanguage } = require('../../utils/language-cache
 const { TEMP_DIR } = require('../../utils/constants');
 const { NUM_REFLECTIVE_QUESTIONS } = require('../../config/coaching-debrief.config');
 const { getCoachingMessage } = require('../../config/coaching-messages');
+const { getForcedLanguage } = require('../../config/supported-languages');
+const { normalizeCoachingLanguage } = require('./coaching-language');
 const path = require('path');
 
 class ReflectiveConversationService {
@@ -241,6 +243,12 @@ class ReflectiveConversationService {
         throw new Error('Coaching session not found');
       }
 
+      // The speech engine's label ('pt', or 'en' for a short mixed answer) is
+      // not a language the questions or voices know: a forced deployment keeps
+      // its language, anywhere else the label is normalised ('pt' -> 'pt-BR').
+      const forcedLanguage = getForcedLanguage();
+      language = forcedLanguage || normalizeCoachingLanguage(language) || language;
+
       // Extract current question number from state
       const currentState = session.conversation_state.current_state;
       const questionNumber = parseInt(currentState.match(/\d+/)?.[0] || '1');
@@ -271,9 +279,9 @@ class ReflectiveConversationService {
       const questionsAnswered = questions.filter(q => q.answer !== null).length;
 
       // Check if language changed and update immediately
-      let newConversationLanguage = session.conversation_state.conversation_language;
+      let newConversationLanguage = forcedLanguage || session.conversation_state.conversation_language;
 
-      if (language && language !== session.conversation_state.conversation_language) {
+      if (!forcedLanguage && language && language !== session.conversation_state.conversation_language) {
         logToFile('🔄 Language change detected in response', {
           coachingSessionId,
           previousLanguage: session.conversation_state.conversation_language,
@@ -349,8 +357,8 @@ class ReflectiveConversationService {
             await WhatsAppService.sendMessage(from, localised);
           }
         } else {
-          // Session row missing — language unknown, default to English.
-          await WhatsAppService.sendMessage(from, getCoachingMessage('reflectionsThanks', 'en'));
+          // Session row missing — language unknown: the deployment's, else English.
+          await WhatsAppService.sendMessage(from, getCoachingMessage('reflectionsThanks', forcedLanguage || 'en'));
         }
 
         // Queue report generation job

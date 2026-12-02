@@ -1,5 +1,6 @@
 const supabase = require('../config/supabase');
 const { getUserLanguage } = require('../utils/language-cache');
+const { getForcedLanguage } = require('../config/supported-languages');
 const { isReadingAvailable, readingUnavailableMessage } = require('./reading/reading-availability');
 const { logToFile } = require('../utils/logger');
 const WhatsAppService = require('./whatsapp.service');
@@ -14,8 +15,27 @@ const LessonPlanningService = require('./lesson-planning.service');
 
 const openai = getClient();
 
-// Menu selection state TTL (5 minutes)
-const MENU_STATE_TTL = 300;
+// Menu selection state TTL: as long as Matrix keeps a menu's numbered options
+// answerable (pending-options.js, 30 min), so a "1" sent after five minutes is
+// still the menu choice instead of an "expired" reply.
+const MENU_STATE_TTL = 1800;
+
+// The menu's own error lines.
+const MENU_COPY = Object.freeze({
+  en: {
+    expired: 'That menu selection has expired. Type /menu to see options again.',
+    unknown: "I didn't recognize that option. Type /menu to try again.",
+    failed: 'Something went wrong. Please type /menu to try again.',
+    invalidChoice: 'Please choose a valid option (1-4).',
+  },
+  'pt-BR': {
+    expired: 'Esse menu expirou. Envie /menu para ver as opções de novo.',
+    unknown: 'Não reconheci essa opção. Envie /menu para tentar de novo.',
+    failed: 'Algo deu errado. Envie /menu para tentar de novo.',
+    invalidChoice: 'Escolha uma opção válida (de 1 a 4).',
+  },
+});
+const menuCopy = (language) => MENU_COPY[getForcedLanguage() || language] || MENU_COPY.en;
 
 /**
  * Menu Service
@@ -84,7 +104,8 @@ class MenuService {
    * @param {string} buttonId - Button ID (menu_lesson_plan, menu_coaching, etc.)
    * @param {string} language - User's language
    */
-  static async handleMenuButtonResponse(user, from, buttonId, language = 'en') {
+  static async handleMenuButtonResponse(user, from, buttonId, requestedLanguage = 'en') {
+    let language = getForcedLanguage() || requestedLanguage;
     try {
       // Check if user was awaiting menu selection
       const stateKey = `user:${user.id}:awaiting_menu_selection`;
@@ -92,11 +113,13 @@ class MenuService {
 
       if (!state) {
         logToFile('Menu button clicked but no state found (expired)', { userId: user.id, buttonId });
-        await WhatsAppService.sendMessage(from, "That menu selection has expired. Type /menu to see options again.");
+        await WhatsAppService.sendMessage(from, menuCopy(language).expired);
         return;
       }
 
       await redisService.delete(stateKey); // Clear state after handling
+      // The language the menu was sent in, unless the deployment forces one.
+      language = getForcedLanguage() || state.language || language;
 
       logToFile('Handling menu button response', { userId: user.id, buttonId, sessionId: state.sessionId });
 
@@ -170,7 +193,7 @@ class MenuService {
 
         default:
           logToFile('Unknown menu button ID', { buttonId });
-          await WhatsAppService.sendMessage(from, "I didn't recognize that option. Type /menu to try again.");
+          await WhatsAppService.sendMessage(from, menuCopy(language).unknown);
       }
     } catch (error) {
       logToFile('❌ Error handling menu button response', {
@@ -178,7 +201,7 @@ class MenuService {
         buttonId,
         userId: user?.id
       });
-      await WhatsAppService.sendMessage(from, "Something went wrong. Please type /menu to try again.");
+      await WhatsAppService.sendMessage(from, menuCopy(language).failed);
     }
   }
 
@@ -228,14 +251,15 @@ class MenuService {
    * @param {string} messageFormat - 'text' or 'voice'
    * @param {string} language - User's language
    */
-  static async handleMenuChoice(choice, userId, sessionId, from, messageFormat, language) {
+  static async handleMenuChoice(choice, userId, sessionId, from, messageFormat, requestedLanguage) {
+    const language = getForcedLanguage() || requestedLanguage;
     try {
       logToFile('Handling menu choice', { choice, userId, from });
 
       const choiceNum = parseInt(choice);
 
       if (![1, 2, 3, 4].includes(choiceNum)) {
-        await WhatsAppService.sendMessage(from, "Please choose a valid option (1-4).");
+        await WhatsAppService.sendMessage(from, menuCopy(language).invalidChoice);
         return;
       }
 
@@ -276,12 +300,16 @@ class MenuService {
    * Handle Classroom Coaching choice
    * @private
    */
-  static async _handleClassroomCoachingChoice(userId, sessionId, from, language) {
+  static async _handleClassroomCoachingChoice(userId, sessionId, from, requestedLanguage) {
+    const language = getForcedLanguage() || requestedLanguage;
+    // The minimum the pipeline actually enforces (COACHING_MIN_AUDIO_SECONDS), not a fixed 15.
+    const { classroomAudioThresholdSeconds } = require('../config/coaching-audio');
+    const minutes = Math.max(1, Math.ceil(classroomAudioThresholdSeconds() / 60));
     const message = language === 'ur'
-      ? 'بہترین! اپنے کلاس روم کی آڈیو ریکارڈنگ بھیجیں تاکہ میں تدریسی تجزیہ شروع کر سکوں۔\n\nآڈیو فائل 15 منٹ سے زیادہ ہونی چاہیے۔'
+      ? `بہترین! اپنے کلاس روم کی آڈیو ریکارڈنگ بھیجیں تاکہ میں تدریسی تجزیہ شروع کر سکوں۔\n\nآڈیو فائل ${minutes} منٹ سے زیادہ ہونی چاہیے۔`
       : language === 'pt-BR'
-        ? 'Ótimo! Envie a gravação em áudio da sua aula para começarmos a análise pedagógica.\n\nO áudio deve ter pelo menos 15 minutos.'
-        : "Great! Please upload your classroom recording audio to get started with pedagogical analysis.\n\nThe audio should be at least 15 minutes long.";
+        ? `Ótimo! Envie a gravação em áudio da sua aula para começarmos a análise pedagógica.\n\nO áudio deve ter pelo menos ${minutes} ${minutes === 1 ? 'minuto' : 'minutos'}.`
+        : `Great! Please upload your classroom recording audio to get started with pedagogical analysis.\n\nThe audio should be at least ${minutes} ${minutes === 1 ? 'minute' : 'minutes'} long.`;
 
     await WhatsAppService.sendMessage(from, message);
 
@@ -298,8 +326,9 @@ class MenuService {
    * Issue #57 FIX: Store state in Redis (like video flow) so handler can detect topic reply
    * @private
    */
-  static async _handleLessonPlanningChoice(userId, sessionId, from, language) {
+  static async _handleLessonPlanningChoice(userId, sessionId, from, requestedLanguage) {
     const redis = redisService.redis;
+    const language = getForcedLanguage() || requestedLanguage;
 
     const message = language === 'ur'
       ? 'بہترین! آپ کس موضوع پر لیسن پلان یا پریزنٹیشن چاہتے ہیں؟\n\nمثال کے طور پر: "گریڈ 5 کے لیے فوٹو سنتھیسس"'

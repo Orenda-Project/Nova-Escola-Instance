@@ -158,6 +158,19 @@ describeWithBotDeps('a command while a reflective question is waiting', () => {
     expect(t.redisStore.has(LP_TOPIC_KEY)).toBe(false);
   });
 
+  test('the topic reply is acknowledged in Portuguese even when the menu state says "en"', async () => {
+    const savedGamma = process.env.GAMMA_API_KEY;
+    process.env.GAMMA_API_KEY = 'test-gamma-key'; // lesson plans are on only when Gamma is configured
+    const t = load();
+    await t.handleTextMessage({ id: 'm1' }, FROM, 'lessonplan', USER);
+    const saved = JSON.parse(t.redisStore.get(LP_TOPIC_KEY));
+    t.redisStore.set(LP_TOPIC_KEY, JSON.stringify({ ...saved, language: 'en' }));
+    await t.handleTextMessage({ id: 'm2' }, FROM, 'Frações para o 4º ano', USER);
+    expect(t.sent.join('\n')).toMatch(/Estou preparando um plano de aula detalhado para você/);
+    expect(t.sent.join('\n')).not.toMatch(/I'm preparing|cinco etapas/);
+    if (savedGamma === undefined) delete process.env.GAMMA_API_KEY; else process.env.GAMMA_API_KEY = savedGamma;
+  });
+
   test.each(['/menu', 'menu'])('"%s" is not saved as the answer', async (body) => {
     const t = load();
     await t.handleTextMessage({ id: 'm1' }, FROM, body, USER);

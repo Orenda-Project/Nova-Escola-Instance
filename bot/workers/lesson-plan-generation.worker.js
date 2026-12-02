@@ -19,6 +19,8 @@ const FeatureRegistrationService = require('../shared/services/feature-registrat
 const { storeLessonPlan } = require('../shared/database/bot-helpers');
 const { planContentFromPdfFile } = require('../shared/services/coaching/fidelity/lesson-plan-text');
 const { privateTempPath, removePrivateTemp } = require('../shared/utils/private-temp');
+const { lessonPlanFilename } = require('../shared/services/lesson-plan-filename');
+const { getForcedLanguage } = require('../shared/config/supported-languages');
 
 // Temp directory for PDF downloads
 const TEMP_DIR = process.env.TEMP_DIR || '/tmp';
@@ -32,6 +34,8 @@ const MAX_RETRIES = 3;
 const MESSAGES = {
   en: {
     successWithPdf: (topic) => `✅ Your lesson plan is ready!\n\nTopic: ${topic}\n\nThis five-step lesson plan is ready for use in your classroom.`,
+    presentationWithPdf: (topic) => `✅ Your presentation is ready!\n\nTopic: ${topic}\n\nIt is ready to use with your class.`,
+    presentationWithoutPdf: (topic, gammaUrl) => `✅ Your presentation on "${topic}" is ready!\n\nView it here: ${gammaUrl}`,
     successWithoutPdf: (topic, gammaUrl) => `✅ Your lesson plan on "${topic}" is ready!\n\nView it here: ${gammaUrl}`,
     apology: "I'm sorry, there was a problem creating your lesson plan. Please try again by sending your request one more time.",
     error: "Sorry, there was an error creating the lesson plan. Please try again."
@@ -55,7 +59,9 @@ const MESSAGES = {
     error: "Lo siento, hubo un error al crear el plan de lección. Por favor intenta de nuevo."
   },
   'pt-BR': {
-    successWithPdf: (topic) => `✅ Seu plano de aula está pronto!\n\nTema: ${topic}\n\nEste plano de aula em cinco etapas já pode ser usado na sua turma.`,
+    successWithPdf: (topic) => `✅ Seu plano de aula está pronto!\n\nTema: ${topic}\n\nEle já está pronto para usar com a sua turma.`,
+    presentationWithPdf: (topic) => `✅ Sua apresentação está pronta!\n\nTema: ${topic}\n\nEla já está pronta para usar com a sua turma.`,
+    presentationWithoutPdf: (topic, gammaUrl) => `✅ Sua apresentação sobre "${topic}" está pronta!\n\nVeja aqui: ${gammaUrl}`,
     successWithoutPdf: (topic, gammaUrl) => `✅ Seu plano de aula sobre "${topic}" está pronto!\n\nVeja aqui: ${gammaUrl}`,
     apology: "Desculpe, houve um problema ao criar o seu plano de aula. Tente de novo enviando o seu pedido mais uma vez.",
     error: "Desculpe, houve um erro ao criar o plano de aula. Tente de novo, por favor."
@@ -68,9 +74,14 @@ class LessonPlanGenerationWorker {
    * @param {Object} jobData - Job payload from SQS
    */
   static async process(jobData) {
-    const { requestId, userId, phoneNumber, topic, fullMessage, language = 'en', contentType = 'lesson_plan' } = jobData;
+    const { requestId, userId, phoneNumber, topic, fullMessage, contentType = 'lesson_plan' } = jobData;
+    // A single-language deployment answers in its language whatever the job carries.
+    const language = getForcedLanguage() || jobData.language || 'en';
 
     const messages = MESSAGES[language] || MESSAGES.en;
+    const isPresentation = contentType === 'presentation';
+    const readyWithPdf = (isPresentation && messages.presentationWithPdf) || messages.successWithPdf;
+    const readyWithoutPdf = (isPresentation && messages.presentationWithoutPdf) || messages.successWithoutPdf;
 
     try {
       // IDEMPOTENCY CHECK: Prevent duplicate processing
@@ -142,8 +153,7 @@ class LessonPlanGenerationWorker {
       // 3. Download and send PDF if available
       let planContent = null;
       if (result.pdfUrl) {
-        const safeTopic = topic.replace(/[^a-zA-Z0-9\s]/g, '').replace(/\s+/g, '_').substring(0, 50);
-        const pdfFilename = `${contentType}_${safeTopic}.pdf`;
+        const pdfFilename = lessonPlanFilename(contentType, topic, language);
         // The name is the topic, so two teachers asking for the same topic share
         // it: download into a directory of this job's own, or one teacher is sent
         // the other's plan. The file keeps the name the teacher sees.
@@ -163,7 +173,7 @@ class LessonPlanGenerationWorker {
             phoneNumber,
             pdfPath,
             pdfFilename,
-            messages.successWithPdf(topic)
+            readyWithPdf(topic)
           );
         } catch (pdfError) {
           logToFile('PDF download/send failed, falling back to URL', {
@@ -174,7 +184,7 @@ class LessonPlanGenerationWorker {
           // Fallback to URL only
           await WhatsAppService.sendMessage(
             phoneNumber,
-            messages.successWithoutPdf(topic, result.gammaUrl)
+            readyWithoutPdf(topic, result.gammaUrl)
           );
         } finally {
           removePrivateTemp(tmp);
@@ -183,7 +193,7 @@ class LessonPlanGenerationWorker {
         // No PDF, send Gamma URL
         await WhatsAppService.sendMessage(
           phoneNumber,
-          messages.successWithoutPdf(topic, result.gammaUrl)
+          readyWithoutPdf(topic, result.gammaUrl)
         );
       }
 

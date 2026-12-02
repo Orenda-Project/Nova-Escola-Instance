@@ -20,6 +20,7 @@ const CoachingSessionService = require('./coaching-session.service');
 const { PEDAGOGICAL_ANALYSIS_MEDIA_ID } = require('../../utils/constants');
 const { selectFramework } = require('./frameworks/framework-selector');
 const { getCoachingMessage } = require('../../config/coaching-messages');
+const { coachingLanguageFor } = require('./coaching-language');
 const { isFidelityEnabled } = require('./fidelity/fidelity-orchestrator');
 const { computeFidelityForSession, applyFrameworkFidelity } = require('./fidelity/fidelity-session');
 const { waitForUploadedPlan } = require('./lesson-plan-wait');
@@ -36,9 +37,9 @@ async function _resolveSessionLanguage(coachingSessionId) {
       .select('users(preferred_language), transcript_language')
       .eq('id', coachingSessionId)
       .maybeSingle();
-    return data?.users?.preferred_language || data?.transcript_language || 'en';
+    return coachingLanguageFor(data);
   } catch (_err) {
-    return 'en';
+    return coachingLanguageFor(null);
   }
 }
 
@@ -77,7 +78,7 @@ class AnalysisProcessorService {
       // Get session data
       const { data: loadedSession, error: sessionError } = await supabase
         .from('coaching_sessions')
-        .select('*, users!inner(phone_number, first_name, last_name)')
+        .select('*, users!inner(phone_number, first_name, last_name, preferred_language)')
         .eq('id', coachingSessionId)
         .single();
 
@@ -102,7 +103,7 @@ class AnalysisProcessorService {
       });
 
       // Send progress update
-      if (!isObservation) await this.sendProgressUpdate(from, 2);
+      if (!isObservation) await this.sendProgressUpdate(from, 2, coachingLanguageFor(session));
 
       // Fetch and compress prior feedback — the teacher's OWN reflections. An
       // observation is rated on what the coach saw today, not on those.
@@ -340,7 +341,7 @@ class AnalysisProcessorService {
 
       // Notify user (bilingual)
       if (from) {
-        const errorMessage = "معذرت، آپ کی کلاس کا تجزیہ کرتے وقت خرابی آ گئی۔ براہ کرم دوبارہ کوشش کریں۔\n\nSorry, there was an error analyzing your classroom. Please try again.";
+        const errorMessage = getCoachingMessage('error_analysis', coachingLanguageFor(null));
         await WhatsAppService.sendMessage(from, errorMessage);
       }
     } catch (handlerError) {

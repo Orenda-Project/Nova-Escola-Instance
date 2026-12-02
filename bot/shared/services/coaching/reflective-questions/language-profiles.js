@@ -26,6 +26,9 @@ const LANGUAGE_PROFILES = {
     avoid_hint: " Use Brazilian forms ('você', 'ônibus', 'tela'), never European Portuguese ('tu fazes', 'autocarro', 'ecrã') or Spanish words.",
     gender_hint:
       "Portuguese is gendered (adjectives and participles agree: 'obrigado/obrigada', 'cansado/cansada') — address the teacher with 'você' and restructure around verbs or nouns so no adjective or participle refers to the teacher ('O que você notou?' not 'Você ficou satisfeito?').",
+    // Brazilian teachers don't code-switch to English, and the question is read aloud by a Brazilian voice.
+    subject_terms_rule:
+      'SUBJECT-MATTER TERMS IN PORTUGUESE — use the Portuguese terms the teacher used (fotossíntese, valor posicional, fração, substantivo próprio); never switch to English.',
   },
   ur: {
     language: 'Urdu',

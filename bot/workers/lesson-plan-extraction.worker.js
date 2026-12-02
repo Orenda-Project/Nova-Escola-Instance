@@ -461,8 +461,14 @@ Return JSON with these fields:
         return;
       }
 
-      const teacherName = (data.users?.first_name || 'Teacher').trim();
-      const message = `⚠️ ${teacherName}, I got your lesson plan but couldn’t read the file. It looks like the document was saved under the wrong format (for example, a Word file renamed as PDF). Please resend it as the original Word/DOCX file, a proper PDF export, or clear page photos so I can include it in your report.`;
+      const { getCoachingMessage } = require('../shared/config/coaching-messages');
+      const { coachingLanguageFor } = require('../shared/services/coaching/coaching-language');
+      const language = coachingLanguageFor(null);
+      const teacherName = (data.users?.first_name || (language === 'en' ? 'Teacher' : '')).trim();
+      // With no name, the line starts straight with its sentence: "⚠️ Recebi…".
+      const message = getCoachingMessage('lessonPlan_unreadable', language)
+        .replace('{name}', teacherName)
+        .replace(/^⚠️ , (\p{L})/u, (_, first) => `⚠️ ${first.toUpperCase()}`);
 
       if (process.env.OFFLINE_REPLAY === 'true') {
         logToFile('ℹ️ Skipping teacher notification (offline replay)', { coachingSessionId, message });

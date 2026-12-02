@@ -89,7 +89,7 @@ function normalize(c, language) {
 function buildPrompt(analysis, { transcript, trend = [], language, teacherName }) {
   const a = analysis || {};
   const fw = (a.framework || 'hots').toUpperCase();
-  const pct = Math.round(parseFloat(a.scores?.overall_percentage || 0));
+  const pct = Math.round(parseFloat(a.scores?.overall_percentage ?? a.scores?.percentage ?? 0));
   const sessionCount = trend.length || 1;
   const peak = trend.length ? Math.max(...trend.map((t) => Math.round(parseFloat(t.pct || 0)))) : pct;
   const corpus = a.reflective_corpus || {};

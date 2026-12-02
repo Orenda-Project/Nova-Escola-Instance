@@ -9,6 +9,7 @@
  */
 
 const { logToFile } = require('../../../utils/logger');
+const { getForcedLanguage } = require('../../../config/supported-languages');
 
 /**
  * Truncate a string to maxLen, appending '...' if truncated.
@@ -28,66 +29,73 @@ function truncate(str, maxLen) {
  * @param {string} language - User's language (en, ur, etc.)
  * @returns {{ type: 'list'|'buttons', listData?: object, body?: string, buttons?: Array }}
  */
+const COPY = Object.freeze({
+  en: {
+    ask: 'Do you have a lesson plan for this class?', yes: 'Yes', no: 'No',
+    untitled: 'Untitled', grade: (g) => `Grade ${g}`, dateLocale: 'en-GB',
+    uploadTitle: 'Upload or paste', uploadDescription: 'Send the plan as a document, or paste its text',
+    noneTitle: 'No lesson plan', noneDescription: 'Continue without a lesson plan',
+    header: 'Lesson Plan', body: "Which lesson plan did you teach? I'll compare your lesson with it.",
+    footer: 'Rumi Digital Coach', button: 'Select', recentSection: 'Recent Lesson Plans', optionsSection: 'Options',
+  },
+  ur: {
+    ask: 'کیا آپ کے پاس اس کلاس کا سبق کا منصوبہ ہے؟', yes: 'ہاں', no: 'نہیں',
+    untitled: 'Untitled', grade: (g) => `Grade ${g}`, dateLocale: 'en-GB',
+    uploadTitle: 'نیا اپلوڈ کریں', uploadDescription: 'اپنا سبق کا منصوبہ بھیجیں',
+    noneTitle: 'نہیں', noneDescription: 'بغیر سبق کے جاری رکھیں',
+    header: 'سبق کا منصوبہ', body: 'کیا آپ اپنا حالیہ سبق کا منصوبہ منسلک کرنا چاہیں گے؟ درس کے تجزیے کو بہتر بنائے گا۔',
+    footer: 'رومی ڈیجیٹل کوچ', button: 'منتخب کریں', recentSection: 'Recent Lesson Plans', optionsSection: 'Options',
+  },
+  'pt-BR': {
+    ask: 'Você tem um plano de aula para esta aula?', yes: 'Sim', no: 'Não',
+    untitled: 'Sem título', grade: (g) => `${g}º ano`, dateLocale: 'pt-BR',
+    uploadTitle: 'Enviar ou colar', uploadDescription: 'Envie o plano como documento ou cole o texto',
+    noneTitle: 'Sem plano de aula', noneDescription: 'Continuar sem plano de aula',
+    header: 'Plano de aula', body: 'Qual plano de aula você usou? Vou comparar a sua aula com ele.',
+    footer: 'Rumi, sua coach digital', button: 'Escolher', recentSection: 'Planos recentes', optionsSection: 'Outras opções',
+  },
+});
+
 function buildLPSelectionList(coachingSessionId, recentLPs, language = 'en') {
-  const isUrdu = language === 'ur';
+  const copy = COPY[getForcedLanguage() || language] || COPY.en;
 
   // Fallback: no recent LPs → simple Yes/No buttons
   if (!recentLPs || recentLPs.length === 0) {
     return {
       type: 'buttons',
-      body: isUrdu
-        ? 'کیا آپ کے پاس اس کلاس کا سبق کا منصوبہ ہے؟'
-        : 'Do you have a lesson plan for this class?',
+      body: copy.ask,
       buttons: [
-        { id: `lessonplan_yes_${coachingSessionId}`, title: isUrdu ? 'ہاں' : 'Yes' },
-        { id: `lessonplan_no_${coachingSessionId}`, title: isUrdu ? 'نہیں' : 'No' },
+        { id: `lessonplan_yes_${coachingSessionId}`, title: copy.yes },
+        { id: `lessonplan_no_${coachingSessionId}`, title: copy.no },
       ],
     };
   }
 
   // Build interactive list rows from recent LPs
   const lpRows = recentLPs.map((lp) => {
-    const date = lp.created_at ? new Date(lp.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
+    const date = lp.created_at ? new Date(lp.created_at).toLocaleDateString(copy.dateLocale, { day: 'numeric', month: 'short' }) : '';
     return {
       id: `lp_select_${lp.id}_${coachingSessionId}`,
-      title: truncate(lp.topic || 'Untitled', 24),
-      description: truncate([lp.grade ? `Grade ${lp.grade}` : null, date].filter(Boolean).join(' • '), 72),
+      title: truncate(lp.topic || copy.untitled, 24),
+      description: truncate([lp.grade ? copy.grade(lp.grade) : null, date].filter(Boolean).join(' • '), 72),
     };
   });
 
   // Options section: Upload or paste + No LP
   const optionRows = [
-    {
-      id: `lp_upload_${coachingSessionId}`,
-      title: isUrdu ? 'نیا اپلوڈ کریں' : 'Upload or paste',
-      description: isUrdu ? 'اپنا سبق کا منصوبہ بھیجیں' : 'Send the plan as a document, or paste its text',
-    },
-    {
-      id: `lp_none_${coachingSessionId}`,
-      title: isUrdu ? 'نہیں' : 'No lesson plan',
-      description: isUrdu ? 'بغیر سبق کے جاری رکھیں' : 'Continue without a lesson plan',
-    },
+    { id: `lp_upload_${coachingSessionId}`, title: copy.uploadTitle, description: copy.uploadDescription },
+    { id: `lp_none_${coachingSessionId}`, title: copy.noneTitle, description: copy.noneDescription },
   ];
 
   const listData = {
-    header: { type: 'text', text: isUrdu ? 'سبق کا منصوبہ' : 'Lesson Plan' },
-    body: {
-      text: isUrdu
-        ? 'کیا آپ اپنا حالیہ سبق کا منصوبہ منسلک کرنا چاہیں گے؟ درس کے تجزیے کو بہتر بنائے گا۔'
-        : 'Which lesson plan did you teach? I\'ll compare your lesson with it.',
-    },
-    footer: { text: isUrdu ? 'رومی ڈیجیٹل کوچ' : 'Rumi Digital Coach' },
+    header: { type: 'text', text: copy.header },
+    body: { text: copy.body },
+    footer: { text: copy.footer },
     action: {
-      button: isUrdu ? 'منتخب کریں' : 'Select',
+      button: copy.button,
       sections: [
-        {
-          title: 'Recent Lesson Plans',
-          rows: lpRows,
-        },
-        {
-          title: 'Options',
-          rows: optionRows,
-        },
+        { title: copy.recentSection, rows: lpRows },
+        { title: copy.optionsSection, rows: optionRows },
       ],
     },
   };

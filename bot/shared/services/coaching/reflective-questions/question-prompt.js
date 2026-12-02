@@ -38,6 +38,8 @@ The class chorusing 'yes'/'ndiyo'/'yes sir' is the MOST COMMON signal in every P
  */
 function buildQuestionPrompt(questionNumber, corpus, profile, firstName = '') {
   const { language, script, region, avoid_hint = '', gender_hint = '' } = profile;
+  const subjectTerms = profile.subject_terms_rule
+    || 'SUBJECT-MATTER TERMS STAY IN ENGLISH (Latin) inside the question — grammar/science/maths terms (proper noun, photosynthesis, place value) and any English word she used. Helps TTS + matches how teachers code-switch.';
   const beat = (Q_BEATS[questionNumber] || Q_BEATS[1]).replace(/\{firstName\}/g, firstName || 'the teacher');
 
   // This question is read aloud by a text-to-speech voice. For a non-Latin-script
@@ -62,7 +64,7 @@ ${beat}
 - Write in ${language} (${script}), DEAD-SIMPLE staff-room register a 10-year-old can read.${ttsBlock}
 - NATURAL-REGISTER PRINCIPLE: the everyday register a teacher in ${region} actually speaks — NOT bookish, classical, archaic, or borrowed from another country's variant.${avoid_hint}
 - GENDER-NEUTRALITY PRINCIPLE: the question must NEVER require knowing the teacher's gender. ${gender_hint}
-- SUBJECT-MATTER TERMS STAY IN ENGLISH (Latin) inside the question — grammar/science/maths terms (proper noun, photosynthesis, place value) and any English word she used. Helps TTS + matches how teachers code-switch.
+- ${subjectTerms}
 - REMIND WHEN it happened + just enough specific detail to place her back in the moment, then stop. NEVER raw MM:SS. NEVER say "Q1/Q2". Open ending.
 - NO HONORIFICS when you ADDRESS her: ${firstName ? `use the bare first name ("${firstName}") or none — never "${firstName} ji"` : 'you do not know her name, so address her by NO name at all — never invent one'}, never "Mwalimu"/"Teacher"/"Madam" as a form of address. (You MAY still quote her or a student's exact words verbatim even if the transcript labels a line "Mwalimu:" — quoting the moment is not addressing her by an honorific.)
 - LENGTH: aim for ≤75 words. Cut padding — no "I am wondering", no restating the question twice. But NEVER sacrifice the insight to hit the limit: depth lives in the question's structure, not word count.`;

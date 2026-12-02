@@ -59,6 +59,7 @@ const LABELS = {
   ur: { eyebrow: '🎯 آپ کا عہد · اگلی کلاس', tryLabel: 'آزمانے کے لیے ایک خاص بات', foot: 'ہماری مشترکہ سوچ بچار سے' },
   en: { eyebrow: '🎯 Your commitment · Next class', tryLabel: 'One specific thing to try', foot: 'From your reflection together' },
   ar: { eyebrow: '🎯 التزامك · الحصة القادمة', tryLabel: 'أمر محدد لتجربته', foot: 'من تأملنا المشترك' },
+  'pt-BR': { eyebrow: '🎯 Seu compromisso · Próxima aula', tryLabel: 'Uma coisa específica para experimentar', foot: 'Da nossa reflexão em conjunto' },
 };
 
 function escapeHtml(s) {
@@ -90,7 +91,7 @@ function wrapLatinRtl(html) {
  * @returns {string} full HTML document
  */
 function buildCardHtml(card, opts = {}) {
-  const lang = (opts.language || 'en').slice(0, 2);
+  const lang = LABELS[opts.language] ? opts.language : (opts.language || 'en').slice(0, 2);
   const labels = LABELS[lang] || LABELS.en;
   const teacher = escapeHtml(opts.teacherName || '');
   const nastaliq = lang === 'ur';

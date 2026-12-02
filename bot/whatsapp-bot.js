@@ -30,7 +30,8 @@ const { routeTestPaperSelection, routeTestPaperDocument } = require('./shared/ha
 const { logToFile, LOGS_DIR } = require('./shared/utils/logger');
 const validators = require('./shared/utils/validators');
 const constants = require('./shared/utils/constants');
-const { setUserLanguage, setLanguageLock } = require('./shared/utils/language-cache');
+const { setUserLanguage, setLanguageLock, languageForUser } = require('./shared/utils/language-cache');
+const { getCoachingMessage } = require('./shared/config/coaching-messages');
 
 // Import Database helpers
 const { getOrCreateUser, getOrCreateUserByChannel, trackChatStart } = require('./shared/database/bot-helpers');
@@ -545,6 +546,9 @@ async function handleWebhookPost(req, res) {
       // "No"/"Done" move the coaching session on to the lesson-plan step.
       const { handleCoachingFlowButton } = require('./shared/services/coaching/coaching-flow-buttons');
       if (await handleCoachingFlowButton(buttonId, from, user)) return;
+      // The answer under the commitment card ("Will you try this next class?").
+      const { handleCommitmentReply } = require('./shared/services/coaching/coaching-card/commitment-reply.service');
+      if (await handleCommitmentReply(user, from, buttonId)) return;
       // Test papers (tp_ ids): Edit / New paper / My papers after a delivery.
       // Acknowledged before returning: Meta retries a webhook it gets no 200 for.
       if (await routeTestPaperSelection({ user, from, id: buttonId })) {
@@ -743,7 +747,7 @@ async function handleWebhookPost(req, res) {
               questions,
               updatedFlow.answers,
               assessment?.grade_level || 2,
-              user.language || 'en'
+              await languageForUser(user)
             );
 
             // Store results
@@ -765,7 +769,7 @@ async function handleWebhookPost(req, res) {
               assessmentId,
               user.id,
               from,
-              user.language || 'en'
+              await languageForUser(user)
             );
           }
         } else {
@@ -1129,7 +1133,7 @@ async function handleWebhookPost(req, res) {
             user,
             from,
             buttonPayload,
-            user.language || 'en'
+            await languageForUser(user)
           );
         } else {
           logToFile('⚠️ No user found for menu button', { buttonPayload, from });
@@ -1400,7 +1404,7 @@ async function handleWebhookPost(req, res) {
         const classId = listId.slice('quiz_class_'.length);
         try {
           const QuizOrchestrator = require('./shared/services/quiz/quiz-orchestrator.service');
-          await QuizOrchestrator.continueWithClass(user, from, classId, user.language || 'en');
+          await QuizOrchestrator.continueWithClass(user, from, classId, await languageForUser(user));
         } catch (quizErr) {
           logToFile('❌ quiz class selection failed', { classId, error: quizErr.message });
           await WhatsAppService.sendMessage(from, 'Sorry, something went wrong. Please try /quiz again.');
@@ -1642,7 +1646,7 @@ async function handleWebhookPost(req, res) {
             user,
             from,
             listId,
-            user.language || 'en'
+            await languageForUser(user)
           );
         } else {
           logToFile('⚠️ No user found for menu list selection', { listId, from });
@@ -1856,9 +1860,11 @@ async function handleDocumentMessage(message, from, user) {
       );
     } else {
       // No active coaching session - regular document
+      const { classroomAudioThresholdSeconds } = require('./shared/config/coaching-audio');
+      const { coachingLanguageFor } = require('./shared/services/coaching/coaching-language');
+      const minutes = Math.max(1, Math.ceil(classroomAudioThresholdSeconds() / 60));
       await WhatsAppService.sendMessage(from,
-        "I received your document. If you're trying to submit a lesson plan for classroom coaching, " +
-        "please send me a classroom audio recording first (15+ minutes)."
+        getCoachingMessage('document_noSession', coachingLanguageFor({ users: user })).replace('{minutes}', String(minutes))
       );
     }
   } catch (error) {
@@ -1866,7 +1872,8 @@ async function handleDocumentMessage(message, from, user) {
       error: error.message,
       from
     });
-    await WhatsAppService.sendMessage(from, "Sorry, I encountered an error processing your document.");
+    const { coachingLanguageFor } = require('./shared/services/coaching/coaching-language');
+    await WhatsAppService.sendMessage(from, getCoachingMessage('document_error', coachingLanguageFor({ users: user })));
   }
 }
 

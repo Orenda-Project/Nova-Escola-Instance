@@ -2,7 +2,24 @@ const { getClient } = require('./llm-client');
 const { jsonrepair } = require('jsonrepair');
 const { OPENAI_API_KEY } = require('../utils/constants');
 const { logToFile } = require('../utils/logger');
-const { getEnglishName } = require('../config/supported-languages');
+const { getEnglishName, getForcedLanguage } = require('../config/supported-languages');
+
+// How the inferred lesson topic/subject should read (it is printed on the
+// report and seeds the follow-up quiz). A deployment forced to a language
+// listed here gets it in that language; everyone else keeps the original.
+const LESSON_LABELS = {
+  default: {
+    topicRule: 'Identify the main lesson topic in 2-5 words. Be specific and concise.\nExamples: "Multiplication Tables", "Photosynthesis Process", "Urdu Poetry Analysis", "Fractions and Decimals"',
+    topicFallback: 'Classroom Observation',
+    subjectRule: 'Identify the academic subject in 1-2 words. Use standard Pakistani curriculum subjects.\nExamples: "Mathematics", "English", "Urdu", "Science", "Social Studies", "Islamiyat", "General Science"',
+  },
+  'pt-BR': {
+    topicRule: 'Identify the main lesson topic in 2-5 words of Brazilian Portuguese (never English). Be specific and concise.\nExamples: "Tabuada do 7", "Fotossíntese", "Frações equivalentes", "Leitura de poemas"',
+    topicFallback: 'Observação de aula',
+    subjectRule: 'Identify the curriculum component (componente curricular) in Brazilian Portuguese, 1-3 words, as the BNCC names it.\nExamples: "Matemática", "Língua Portuguesa", "Ciências", "História", "Geografia", "Arte", "Educação Física"',
+  },
+};
+const lessonLabels = () => LESSON_LABELS[getForcedLanguage()] || LESSON_LABELS.default;
 
 /**
  * Language the coaching voice debrief is written in. en/ur keep their names;
@@ -1503,8 +1520,7 @@ ${lessonPlanExcerpt}
 ` : ''}CLASSROOM TRANSCRIPT:
 ${transcript.substring(0, 5000)}${transcript.length > 5000 ? '...(truncated)' : ''}
 
-Identify the main lesson topic in 2-5 words. Be specific and concise.
-Examples: "Multiplication Tables", "Photosynthesis Process", "Urdu Poetry Analysis", "Fractions and Decimals"
+${lessonLabels().topicRule}
 
 Return ONLY the topic text, nothing else.`;
 
@@ -1527,7 +1543,7 @@ Return ONLY the topic text, nothing else.`;
       logToFile('❌ Error inferring lesson topic', {
         error: error.message
       });
-      return 'Classroom Observation'; // Fallback
+      return lessonLabels().topicFallback; // Fallback
     }
   }
 
@@ -1552,8 +1568,7 @@ ${lessonPlanExcerpt}
 ` : ''}CLASSROOM TRANSCRIPT:
 ${transcript.substring(0, 5000)}${transcript.length > 5000 ? '...(truncated)' : ''}
 
-Identify the academic subject in 1-2 words. Use standard Pakistani curriculum subjects.
-Examples: "Mathematics", "English", "Urdu", "Science", "Social Studies", "Islamiyat", "General Science"
+${lessonLabels().subjectRule}
 
 Return ONLY the subject name, nothing else.`;
 
@@ -1684,6 +1699,12 @@ URDU LANGUAGE NOTES:
 - Avoid English jargon where possible
 - Use respectful form (آپ not تم)
 - Keep sentences flowing naturally for speech
+` : language === 'pt-BR' ? `
+BRAZILIAN PORTUGUESE NOTES:
+- Write the WHOLE script in natural Brazilian Portuguese (never English, never European Portuguese), even though the observation data above is in English
+- Address the teacher as "você"; stay gender-neutral (no adjective or participle that refers to the teacher, such as "pronto/pronta")
+- Use Brazilian school words (turma, aula, atividade, estudantes) and Portuguese subject terms; no English words
+- Keep sentences short and flowing for speech
 ` : `
 ENGLISH LANGUAGE NOTES:
 - Use simple, clear language

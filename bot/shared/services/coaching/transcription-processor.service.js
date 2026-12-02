@@ -25,6 +25,7 @@ const { privateTempPath, removePrivateTemp } = require('../../utils/private-temp
 const { getUserLanguage, setUserLanguage } = require('../../utils/language-cache');
 const { analyzeLanguage } = require('../../utils/language-detector');
 const { getCoachingMessage } = require('../../config/coaching-messages');
+const { coachingLanguageFor } = require('./coaching-language');
 
 class TranscriptionProcessorService {
   /**
@@ -49,7 +50,7 @@ class TranscriptionProcessorService {
       // Get session data
       const { data: session, error: sessionError } = await supabase
         .from('coaching_sessions')
-        .select('*, users!inner(phone_number, first_name)')
+        .select('*, users!inner(phone_number, first_name, preferred_language)')
         .eq('id', coachingSessionId)
         .single();
 
@@ -69,7 +70,7 @@ class TranscriptionProcessorService {
       });
 
       // Send progress update with listening animation
-      if (!isObservation) await this.sendProgressUpdate(from, 1);
+      if (!isObservation) await this.sendProgressUpdate(from, 1, coachingLanguageFor(session));
 
       // Download audio from WhatsApp
       const audioId = payload.audioId;
@@ -211,7 +212,8 @@ class TranscriptionProcessorService {
       const CoachingHelpersService = require('./coaching-helpers.service');
       const encouragingMessage = await CoachingHelpersService.generateEncouragingMessage(
         session.users.first_name,
-        session.audio_duration_seconds
+        session.audio_duration_seconds,
+        coachingLanguageFor(session)
       );
       await WhatsAppService.sendMessage(from, encouragingMessage);
 
@@ -401,12 +403,12 @@ class TranscriptionProcessorService {
 
         // Check if it's a timeout error
         if (error.message.includes('timeout') || error.message.includes('took too long')) {
-          errorMessage = "معذرت، آڈیو کو ٹرانسکرائب کرنے میں بہت زیادہ وقت لگ رہا ہے۔ براہ کرم تھوڑی دیر بعد دوبارہ کوشش کریں۔\n\nSorry, the audio transcription is taking longer than expected. This might be due to high server load. Please try again in a few minutes.";
+          errorMessage = getCoachingMessage('error_transcriptionTimeout', coachingLanguageFor(null));
         } else if (error.message.includes('network') || error.message.includes('connection')) {
-          errorMessage = "معذرت، نیٹ ورک کی خرابی کی وجہ سے ٹرانسکرپشن ناکام ہو گیا۔ براہ کرم دوبارہ کوشش کریں۔\n\nSorry, transcription failed due to a network issue. Please try again.";
+          errorMessage = getCoachingMessage('error_transcriptionNetwork', coachingLanguageFor(null));
         } else {
           // Generic error
-          errorMessage = "معذرت، آپ کی کلاس کی آڈیو کو ٹرانسکرائب کرتے وقت خرابی آ گئی۔ براہ کرم دوبارہ کوشش کریں۔\n\nSorry, there was an error transcribing your classroom audio. Please try again.";
+          errorMessage = getCoachingMessage('error_transcription', coachingLanguageFor(null));
         }
 
         await WhatsAppService.sendMessage(from, errorMessage);
