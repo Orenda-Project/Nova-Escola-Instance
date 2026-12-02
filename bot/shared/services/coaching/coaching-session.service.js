@@ -16,6 +16,7 @@ const { logToFile } = require('../../utils/logger');
 const WhatsAppService = require('../whatsapp.service');
 const { getCoachingMessage } = require('../../config/coaching-messages');
 const DailyCaps = require('../limits/daily-caps');
+const { coachingLanguageFor } = require('./coaching-language');
 
 class CoachingSessionService {
   /**
@@ -40,7 +41,7 @@ class CoachingSessionService {
       // Feature-based registration happens after first feature completion
       const { data: user, error: userError} = await supabase
         .from('users')
-        .select('id, name, first_name, last_name, registration_completed')
+        .select('id, name, first_name, last_name, registration_completed, preferred_language')
         .eq('id', userId)
         .single();
 
@@ -93,14 +94,31 @@ class CoachingSessionService {
         status: coachingSession.status
       });
 
+      // The recording has arrived: the menu's "send your classroom audio" state
+      // (menu.service.js) is over, or every later plain message would be met
+      // with "send the audio" instead of an answer. Best-effort.
+      try {
+        const { error: stateError } = await supabase
+          .from('conversations')
+          .update({ current_state: null })
+          .eq('user_id', userId)
+          .eq('session_id', sessionId)
+          .eq('current_state', 'AWAITING_CLASSROOM_AUDIO');
+        if (stateError) logToFile('⚠️ Could not clear the awaiting-audio state', { error: stateError.message });
+      } catch (stateError) {
+        logToFile('⚠️ Could not clear the awaiting-audio state', { error: stateError.message });
+      }
+
       // Send confirmation message with buttons
-      const confirmationMessage = `I detected a ${Math.round(audioDuration / 60)}-minute audio recording.\n\nIs this classroom audio you'd like me to analyze using research-based pedagogical frameworks?`;
+      const language = coachingLanguageFor({ users: user });
+      const confirmationMessage = getCoachingMessage('audioConfirm', language)
+        .replace('{minutes}', String(Math.max(1, Math.round(audioDuration / 60))));
 
       await WhatsAppService.sendInteractiveButtons(from, {
         body: confirmationMessage,
         buttons: [
-          { id: `coaching_confirm_${coachingSession.id}`, title: 'Yes, Analyze' },
-          { id: `coaching_cancel_${coachingSession.id}`, title: 'No' }
+          { id: `coaching_confirm_${coachingSession.id}`, title: getCoachingMessage('audioConfirm_yes', language) },
+          { id: `coaching_cancel_${coachingSession.id}`, title: getCoachingMessage('audioConfirm_no', language) }
         ]
       });
 

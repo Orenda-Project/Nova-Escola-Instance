@@ -69,7 +69,7 @@ describe('analysis on a leader observation', () => {
     await AnalysisProcessor.processAnalysis('dc-1', { from: 'mtx:15550100002' });
     expect(mockSelector.selectFramework).toHaveBeenCalledWith('t-1');
     expect(mockGpt.extractReflectiveCorpus).toHaveBeenCalled();
-    expect(AnalysisProcessor.sendProgressUpdate).toHaveBeenCalledWith('mtx:15550100002', 2);
+    expect(AnalysisProcessor.sendProgressUpdate).toHaveBeenCalledWith('mtx:15550100002', 2, 'en');
     expect(mockReflective.conductReflectiveConversation).toHaveBeenCalledWith('dc-1', 'mtx:15550100002');
     expect(mockDraft.onAnalysisReady).not.toHaveBeenCalled();
   });

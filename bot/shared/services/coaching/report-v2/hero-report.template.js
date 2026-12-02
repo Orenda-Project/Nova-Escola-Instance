@@ -33,15 +33,18 @@ const A = {
   naskB: ASSET('fonts/NotoNaskhArabic-Bold.ttf'),
 };
 
-const MARKS_WORD = { sw: ' alama', en: ' marks', ur: ' نمبر', ar: ' درجة' };
+const MARKS_WORD = { sw: ' alama', en: ' marks', ur: ' نمبر', ar: ' درجة', 'pt-BR': ' pontos' };
 const CHROME = {
   en: { celebrate: 'A celebration of your teaching', signature: 'The signature of your classroom', scores: 'Your scores · this lesson', moments: 'Moments worth remembering', strength: 'Your strength', horizon: 'Your next horizon', journey: (k) => `Your journey — ${k} lessons together`, trynext: 'One thing to try next class', made: (n) => `Made just for you, ${n}`, caption: (d, t) => `📋 Your coaching report${t ? ` · ${t}` : ''}${d ? ` · ${d}` : ''}` },
   sw: { celebrate: 'Sherehe ya ufundishaji wako', signature: 'Alama ya darasa lako', scores: 'Alama kwa kila eneo · somo hili', moments: 'Matukio ya kukumbukwa', strength: 'Nguvu yako', horizon: 'Hatua yako inayofuata', journey: (k) => `Safari yako — ${k} masomo pamoja`, trynext: 'Jambo moja la kujaribu darasa lijalo', made: (n) => `Imeandaliwa kwa ajili yako, ${n}`, caption: (d, t) => `📋 Ripoti yako ya ufundishaji${t ? ` · ${t}` : ''}${d ? ` · ${d}` : ''}` },
   ur: { celebrate: 'آپ کی تدریس کا جشن', signature: 'آپ کی کلاس کی پہچان', scores: 'اس سبق کے اسکور', moments: 'یادگار لمحے', strength: 'آپ کی خوبی', horizon: 'آپ کا اگلا اُفق', journey: (k) => `آپ کا سفر — ${k} اسباق ایک ساتھ`, trynext: 'اگلی کلاس میں آزمانے کے لیے ایک بات', made: (n) => `خاص آپ کے لیے، ${n}`, caption: (d, t) => `📋 آپ کی کوچنگ رپورٹ${t ? ` · ${t}` : ''}${d ? ` · ${d}` : ''}` },
+  'pt-BR': { celebrate: 'Celebrando a sua aula', signature: 'A marca da sua sala de aula', scores: 'Suas pontuações · esta aula', moments: 'Momentos que valem lembrar', strength: 'Seu ponto forte', horizon: 'Seu próximo passo', journey: (k) => `Sua trajetória — ${k} aulas em parceria`, trynext: 'Uma coisa para experimentar na próxima aula', made: (n) => (n ? `Feito especialmente para você, ${n}` : 'Feito especialmente para você'), caption: (d, t) => `📋 Seu relatório de coaching${t ? ` · ${t}` : ''}${d ? ` · ${d}` : ''}` },
   ar: { celebrate: 'احتفاء بتدريسك', signature: 'بصمة صفّك', scores: 'درجاتك · هذا الدرس', moments: 'لحظات تستحق التذكر', strength: 'قوتك', horizon: 'أفقك التالي', journey: (k) => `رحلتك — ${k} دروس معًا`, trynext: 'أمر واحد لتجربته في الحصة القادمة', made: (n) => `أُعدّ خصيصًا لك، ${n}`, caption: (d, t) => `📋 تقرير التدريب الخاص بك${t ? ` · ${t}` : ''}${d ? ` · ${d}` : ''}` },
 };
 
 const EN_MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+// Trend-axis month names per language; any language not listed keeps English.
+const MONTHS = { 'pt-BR': ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'] };
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[m])); }
 
 /** Short caption that accompanies the report image (date + inferred topic). */
@@ -62,8 +65,9 @@ function fontFaces() {
   @font-face{font-family:'NaskhArabic';font-weight:700;src:url(data:font/ttf;base64,${A.naskB})}`;
 }
 
-/** Always-LTR trend with English date labels, regardless of report language. */
-function ltrTrend(points, peak, w = 700, h = 110) {
+/** Always-LTR trend; date labels in the report language where it has month names, else English. */
+function ltrTrend(points, peak, w = 700, h = 110, language = 'en') {
+  const monthNames = MONTHS[language] || EN_MON;
   if (!points || points.length < 2) return '';
   const pad = 24, lo = 35, hi = 95, base = h - 28;
   const xs = (i) => pad + (i * (w - pad * 2)) / (points.length - 1);
@@ -71,7 +75,7 @@ function ltrTrend(points, peak, w = 700, h = 110) {
   const line = points.map((p, i) => `${xs(i)},${ys(p.pct)}`).join(' ');
   const area = `${xs(0)},${base} ${line} ${xs(points.length - 1)},${base}`;
   const peakI = points.findIndex((p) => p.pct === peak);
-  const mon = (d) => { const x = new Date(String(d) + 'T00:00:00'); return Number.isNaN(x.getTime()) ? '' : `${x.getDate()} ${EN_MON[x.getMonth()]}`; };
+  const mon = (d) => { const x = new Date(String(d) + 'T00:00:00'); return Number.isNaN(x.getTime()) ? '' : `${x.getDate()} ${monthNames[x.getMonth()]}`; };
   const dots = points.map((p, i) =>
     `<circle cx="${xs(i)}" cy="${ys(p.pct)}" r="${i === peakI ? 6 : 4}" fill="${i === peakI ? '#f5b301' : '#0c1a4e'}"/>`
     + (i === peakI ? `<text x="${xs(i)}" y="${ys(p.pct) - 12}" text-anchor="middle" font-size="14" font-weight="700" fill="#0c1a4e" font-family="Lexend">${p.pct}%</text>` : '')
@@ -178,7 +182,7 @@ function buildHeroReportHtml(vm) {
         <div class="sh h"><span class="pill">${T(C.horizon)}</span><h3>${T(n.horizon_title || '')}</h3><div class="nt">${T(n.horizon_note || '')}</div></div>
       </div>
     </div>
-    ${(!vm.scoreless && vm.trend && vm.trend.length >= 2) ? `<div class="journey"><div class="label">${T(C.journey(vm.trend.length))}</div>${ltrTrend(vm.trend, peak)}<div class="j-cap">${T(n.journey_note || '')}</div></div>` : ''}
+    ${(!vm.scoreless && vm.trend && vm.trend.length >= 2) ? `<div class="journey"><div class="label">${T(C.journey(vm.trend.length))}</div>${ltrTrend(vm.trend, peak, undefined, undefined, lang)}<div class="j-cap">${T(n.journey_note || '')}</div></div>` : ''}
     ${vm.tryNext ? `<div class="try"><div class="label">${T(C.trynext)}</div><div class="try-text">${T(vm.tryNext)}</div></div>` : ''}
     <div class="foot"><div class="brand">${logo(A.logoNavy, '')}Rumi</div><div>${T(C.made(vm.teacherName || ''))}</div></div>
   </div>

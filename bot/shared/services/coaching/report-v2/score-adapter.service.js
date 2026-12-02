@@ -39,9 +39,12 @@ function buildScoreViewModel(analysisData, opts = {}) {
   const framework = String(opts.framework || a.framework || 'oecd').toLowerCase();
   const language = opts.language || a.language || 'en';
 
-  const overall = round(a.scores?.overall_percentage);
+  // v2 frameworks write overall_percentage / overall_max_marks; the OECD scorer
+  // writes percentage / max_marks (oecd-framework.js) — read either, or the
+  // OECD headline shows 0%.
+  const overall = round(a.scores?.overall_percentage ?? a.scores?.percentage);
   const marks = a.scores?.overall_marks ?? null;
-  const max = a.scores?.overall_max_marks ?? null;
+  const max = a.scores?.overall_max_marks ?? a.scores?.max_marks ?? null;
 
   const groups = getScoreAdapter(framework)(a, language);
 

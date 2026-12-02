@@ -14,16 +14,21 @@
  * @param {string} language - User's language (en, ur, etc.)
  * @returns {{ body: string, buttons: Array<{id: string, title: string}> }}
  */
-function buildPhotoPrompt(coachingSessionId, language = 'en') {
-  const isUrdu = language === 'ur';
+const { getForcedLanguage } = require('../../../config/supported-languages');
 
+const COPY = Object.freeze({
+  en: { body: '📸 Would you like to share a classroom photo? It helps improve the analysis.', yes: 'Yes', no: 'No' },
+  ur: { body: '📸 کیا آپ اپنی کلاس روم کی تصویر شیئر کرنا چاہیں گے؟ یہ تجزیے کو بہتر بنائے گی۔', yes: 'ہاں', no: 'نہیں' },
+  'pt-BR': { body: '📸 Quer compartilhar uma foto da sua sala de aula? Ela ajuda a deixar a análise mais precisa.', yes: 'Sim', no: 'Não' },
+});
+
+function buildPhotoPrompt(coachingSessionId, language = 'en') {
+  const copy = COPY[getForcedLanguage() || language] || COPY.en;
   return {
-    body: isUrdu
-      ? '📸 کیا آپ اپنی کلاس روم کی تصویر شیئر کرنا چاہیں گے؟ یہ تجزیے کو بہتر بنائے گی۔'
-      : '📸 Would you like to share a classroom photo? It helps improve the analysis.',
+    body: copy.body,
     buttons: [
-      { id: `photo_yes_${coachingSessionId}`, title: isUrdu ? 'ہاں' : 'Yes' },
-      { id: `photo_no_${coachingSessionId}`, title: isUrdu ? 'نہیں' : 'No' },
+      { id: `photo_yes_${coachingSessionId}`, title: copy.yes },
+      { id: `photo_no_${coachingSessionId}`, title: copy.no },
     ],
   };
 }

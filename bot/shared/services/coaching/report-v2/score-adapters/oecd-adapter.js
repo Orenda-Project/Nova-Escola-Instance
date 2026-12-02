@@ -17,7 +17,19 @@ const GOAL_DISPLAY = {
   goal5_classroom_management: { key: 'G5', name: 'Classroom Management' },
 };
 
-function buildOecdGroups(a) {
+// Goal names in the teacher's language; any language not listed shows the English names.
+const GOAL_NAMES = {
+  'pt-BR': {
+    G1: 'Avaliação formativa e feedback',
+    G2: 'Engajamento dos estudantes',
+    G3: 'Qualidade do conteúdo',
+    G4: 'Interação em sala de aula',
+    G5: 'Gestão da sala de aula',
+  },
+};
+
+function buildOecdGroups(a, language) {
+  const names = GOAL_NAMES[language] || {};
   const RUBRIC = oecdFramework.getScoringConstants().areas;
   const scores = (a && a.scores) || {};
   return Object.entries(GOAL_DISPLAY).map(([goalKey, def]) => {
@@ -27,7 +39,7 @@ function buildOecdGroups(a) {
     // `goal1_total` (i.e. the prefix before the first underscore + `_total`).
     const shortKey = goalKey.split('_')[0]; // 'goal1'
     const score = Number(scores[`${shortKey}_total`]) || 0;
-    return { key: def.key, name: def.name, score, max, pct: max > 0 ? Math.round((score / max) * 100) : 0 };
+    return { key: def.key, name: names[def.key] || def.name, score, max, pct: max > 0 ? Math.round((score / max) * 100) : 0 };
   });
 }
 

@@ -300,12 +300,16 @@ class MenuService {
    * Handle Classroom Coaching choice
    * @private
    */
-  static async _handleClassroomCoachingChoice(userId, sessionId, from, language) {
+  static async _handleClassroomCoachingChoice(userId, sessionId, from, requestedLanguage) {
+    const language = getForcedLanguage() || requestedLanguage;
+    // The minimum the pipeline actually enforces (COACHING_MIN_AUDIO_SECONDS), not a fixed 15.
+    const { classroomAudioThresholdSeconds } = require('../config/coaching-audio');
+    const minutes = Math.max(1, Math.ceil(classroomAudioThresholdSeconds() / 60));
     const message = language === 'ur'
-      ? 'بہترین! اپنے کلاس روم کی آڈیو ریکارڈنگ بھیجیں تاکہ میں تدریسی تجزیہ شروع کر سکوں۔\n\nآڈیو فائل 15 منٹ سے زیادہ ہونی چاہیے۔'
+      ? `بہترین! اپنے کلاس روم کی آڈیو ریکارڈنگ بھیجیں تاکہ میں تدریسی تجزیہ شروع کر سکوں۔\n\nآڈیو فائل ${minutes} منٹ سے زیادہ ہونی چاہیے۔`
       : language === 'pt-BR'
-        ? 'Ótimo! Envie a gravação em áudio da sua aula para começarmos a análise pedagógica.\n\nO áudio deve ter pelo menos 15 minutos.'
-        : "Great! Please upload your classroom recording audio to get started with pedagogical analysis.\n\nThe audio should be at least 15 minutes long.";
+        ? `Ótimo! Envie a gravação em áudio da sua aula para começarmos a análise pedagógica.\n\nO áudio deve ter pelo menos ${minutes} ${minutes === 1 ? 'minuto' : 'minutos'}.`
+        : `Great! Please upload your classroom recording audio to get started with pedagogical analysis.\n\nThe audio should be at least ${minutes} ${minutes === 1 ? 'minute' : 'minutes'} long.`;
 
     await WhatsAppService.sendMessage(from, message);
 

@@ -55,6 +55,35 @@ function en(text, translations = {}) {
 }
 
 const COACHING_MESSAGES = {
+  // The uploaded lesson-plan file could not be read ({name} filled in by the caller; may be empty)
+  lessonPlan_unreadable: en("⚠️ {name}, I got your lesson plan but couldn’t read the file. It looks like the document was saved under the wrong format (for example, a Word file renamed as PDF). Please resend it as the original Word/DOCX file, a proper PDF export, or clear page photos so I can include it in your report.", {
+    'pt-BR': '⚠️ {name}, recebi o seu plano de aula, mas não consegui abrir o arquivo. Parece que ele foi salvo no formato errado (por exemplo, um arquivo do Word renomeado como PDF). Envie de novo o arquivo original do Word (DOCX), um PDF exportado corretamente ou fotos nítidas das páginas para eu incluir no seu relatório.',
+  }),
+  // After the report: offer a quiz on the lesson to the class ({topic} filled in by the caller)
+  quizOffer: en('Would you like to send a quiz on "{topic}" to your students? 📝', {
+    'pt-BR': 'Quer enviar um quiz sobre "{topic}" para a sua turma? 📝',
+  }),
+  quizOffer_yes: en('Yes, send quiz ✓', { 'pt-BR': 'Sim, enviar quiz ✓' }),
+  quizOffer_no: en('Not right now', { 'pt-BR': 'Agora não' }),
+  // A document arrived with no coaching session waiting for a lesson plan ({minutes} filled in by the caller)
+  document_noSession: en("I received your document. If you're trying to submit a lesson plan for classroom coaching, please send me a classroom audio recording first ({minutes}+ minutes).", {
+    'pt-BR': 'Recebi o seu documento. Se ele é o plano de aula para o retorno sobre a aula, envie primeiro a gravação em áudio da aula (com pelo menos {minutes} min).',
+  }),
+  document_error: en('Sorry, I encountered an error processing your document.', {
+    'pt-BR': 'Desculpe, tive um problema ao processar o seu documento.',
+  }),
+  // Failure notices (the English entry is the original Urdu + English pair).
+  error_transcriptionTimeout: en("معذرت، آڈیو کو ٹرانسکرائب کرنے میں بہت زیادہ وقت لگ رہا ہے۔ براہ کرم تھوڑی دیر بعد دوبارہ کوشش کریں۔\n\nSorry, the audio transcription is taking longer than expected. This might be due to high server load. Please try again in a few minutes.", { 'pt-BR': 'Desculpe, a transcrição do áudio está demorando mais do que o esperado. Tente de novo daqui a alguns minutos.' }),
+  error_transcriptionNetwork: en("معذرت، نیٹ ورک کی خرابی کی وجہ سے ٹرانسکرپشن ناکام ہو گیا۔ براہ کرم دوبارہ کوشش کریں۔\n\nSorry, transcription failed due to a network issue. Please try again.", { 'pt-BR': 'Desculpe, a transcrição falhou por um problema de conexão. Tente de novo, por favor.' }),
+  error_transcription: en("معذرت، آپ کی کلاس کی آڈیو کو ٹرانسکرائب کرتے وقت خرابی آ گئی۔ براہ کرم دوبارہ کوشش کریں۔\n\nSorry, there was an error transcribing your classroom audio. Please try again.", { 'pt-BR': 'Desculpe, tive um problema ao transcrever o áudio da sua aula. Envie de novo, por favor.' }),
+  error_analysis: en("معذرت، آپ کی کلاس کا تجزیہ کرتے وقت خرابی آ گئی۔ براہ کرم دوبارہ کوشش کریں۔\n\nSorry, there was an error analyzing your classroom. Please try again.", { 'pt-BR': 'Desculpe, tive um problema ao analisar a sua aula. Tente de novo, por favor.' }),
+  error_report: en("معذرت، آپ کی رپورٹ بناتے وقت خرابی آ گئی۔ براہ کرم دوبارہ کوشش کریں۔\n\nSorry, there was an error generating your report. Please try again.", { 'pt-BR': 'Desculpe, tive um problema ao gerar o seu relatório. Tente de novo, por favor.' }),
+  // Classroom recording received: "is this a lesson to analyse?" ({minutes} filled in by the caller)
+  audioConfirm: en("I detected a {minutes}-minute audio recording.\n\nIs this classroom audio you'd like me to analyze using research-based pedagogical frameworks?", {
+    'pt-BR': 'Recebi uma gravação de áudio de {minutes} min.\n\nÉ o áudio de uma aula que você quer que eu analise com base em referenciais pedagógicos fundamentados em pesquisa?',
+  }),
+  audioConfirm_yes: en('Yes, Analyze', { 'pt-BR': 'Sim, analisar' }),
+  audioConfirm_no: en('No', { 'pt-BR': 'Não' }),
   // Lesson-plan branch: teacher said NO lesson plan
   lessonPlan_skip: en("No problem! I'll analyze your classroom audio without the lesson plan.", {
     'pt-BR': "Sem problema! Vou analisar o áudio da sua aula sem o plano de aula.",
