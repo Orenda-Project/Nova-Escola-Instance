@@ -2245,13 +2245,16 @@ async function handleTextMessage(message, from, messageBody, user = null) {
       // Clear the state
       await MenuService.clearAwaitingLessonPlanTopic(user.id);
 
+      // The language the topic was asked in, unless the deployment forces one.
+      const topicLanguage = getForcedLanguage() || lessonPlanState.language;
+
       // Curriculum pre-gen intercept (no-op unless the region enables it)
-      if (await tryCurriculumLessonPlanServe(from, messageBody, user, lessonPlanState.language)) {
+      if (await tryCurriculumLessonPlanServe(from, messageBody, user, topicLanguage)) {
         return; // curriculum pre-generated LP served instantly
       }
 
       // Route directly to lesson plan handler (skip intent detection)
-      await handleLessonPlanRequest(from, messageBody, user, lessonPlanState.sessionId, lessonPlanState.language, typingController);
+      await handleLessonPlanRequest(from, messageBody, user, lessonPlanState.sessionId, topicLanguage, typingController);
       return; // Stop further processing
     }
   }
@@ -2367,8 +2370,8 @@ async function handleLessonPlanRequest(from, messageBody, user, sessionId, respo
         error: "Lo siento, hubo un error al crear el plan de lección. Por favor intenta de nuevo."
       },
       'pt-BR': {
-        preparing: "Estou preparando um plano de aula detalhado em cinco etapas para você. Aguarde um instante...",
-        successWithPdf: (topic) => `✅ Seu plano de aula está pronto!\n\nTema: ${topic}\n\nEste plano de aula em cinco etapas já pode ser usado na sua turma.`,
+        preparing: "Estou preparando um plano de aula detalhado para você. Aguarde um instante...",
+        successWithPdf: (topic) => `✅ Seu plano de aula está pronto!\n\nTema: ${topic}\n\nEle já está pronto para usar com a sua turma.`,
         successWithoutPdf: (topic, url) => `✅ Seu plano de aula está pronto!\n\n📊 Tema: ${topic}\n\n🔗 Link: ${url}\n\nObs.: o PDF não está disponível. Veja pelo link do Gamma.`,
         error: "Desculpe, houve um erro ao criar o plano de aula. Tente de novo, por favor."
       }

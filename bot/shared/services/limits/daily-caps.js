@@ -132,9 +132,34 @@ const MESSAGES = {
     : `You've made ${n} quiz${n === 1 ? '' : 'zes'} today, the daily limit before registration. Send /register to finish registering, or ask again tomorrow.`),
 };
 
-/** The reply for a refused claim. */
+const MESSAGES_PT_BR = {
+  message: {
+    unregistered: (n) => `Você chegou ao limite de ${n} mensagens de hoje. Termine o cadastro (envie /register) para continuar conversando, ou volte amanhã.`,
+    registered: (n) => `Você chegou ao limite de ${n} mensagens de hoje. Volte amanhã, combinado?`,
+  },
+  lesson_plan: {
+    unregistered: (n) => (n === 0
+      ? 'Os planos de aula ficam disponíveis assim que você terminar o cadastro. Envie /register para concluir e depois peça de novo.'
+      : `Você já fez ${n} ${n === 1 ? 'plano' : 'planos'} de aula hoje, que é o limite diário antes do cadastro. Envie /register para concluir o cadastro, ou peça de novo amanhã.`),
+    registered: (n) => `Você já fez ${n} ${n === 1 ? 'plano' : 'planos'} de aula hoje, que é o limite diário. Peça de novo amanhã, combinado?`,
+    total: () => 'A Rumi já fez todos os planos de aula que podia hoje. Peça de novo amanhã, por favor.',
+  },
+  coaching: (n) => (n === 0
+    ? 'O retorno sobre a aula fica disponível assim que você terminar o cadastro. Envie /register para concluir e depois mande a gravação de novo.'
+    : `Você já enviou ${n} ${n === 1 ? 'gravação' : 'gravações'} para retorno hoje, que é o limite diário antes do cadastro. Envie /register para concluir o cadastro, ou tente de novo amanhã.`),
+  quiz: (n) => (n === 0
+    ? 'Os quizzes ficam disponíveis assim que você terminar o cadastro. Envie /register para concluir e depois peça de novo.'
+    : `Você já fez ${n} ${n === 1 ? 'quiz' : 'quizzes'} hoje, que é o limite diário antes do cadastro. Envie /register para concluir o cadastro, ou peça de novo amanhã.`),
+};
+
+/** Refusal copy per language; a language not listed gets the English copy. */
+const MESSAGES_BY_LANGUAGE = { 'pt-BR': MESSAGES_PT_BR };
+
+/** The reply for a refused claim, in the deployment's forced language when it has one. */
 function capMessage(kind, { limit, tier, scope }) {
-  const m = MESSAGES[kind];
+  // eslint-disable-next-line global-require -- lazy, like this file's other requires
+  const forced = require('../../config/supported-languages').getForcedLanguage();
+  const m = (MESSAGES_BY_LANGUAGE[forced] || MESSAGES)[kind];
   if (typeof m === 'function') return m(limit);
   return (m[scope] || m[tier] || m.unregistered)(limit);
 }

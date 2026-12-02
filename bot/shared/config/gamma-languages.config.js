@@ -116,6 +116,7 @@ const GAMMA_LANGUAGE_CONFIG = {
     classroomContext: 'Brazilian',
     promptSuffix: 'Generate all content in Brazilian Portuguese (português do Brasil), never European Portuguese. Align with the BNCC and use Brazilian school vocabulary (plano de aula, turma, atividade, 1º ano do Ensino Fundamental).',
     lessonPlanIntro: 'Escreva em português do Brasil um plano de aula completo, pronto para usar em sala',
+    requestLead: 'a partir deste pedido:',
     presentationIntro: 'Escreva em português do Brasil uma apresentação didática'
   }
 };
@@ -125,8 +126,13 @@ const GAMMA_LANGUAGE_CONFIG = {
  * @param {string} languageCode - Language code (en, ur, ar, es)
  * @returns {object} Language configuration object
  */
+// Words that introduce the teacher's own request in the prompt; a language
+// without its own keeps the English lead.
+const DEFAULT_REQUEST_LEAD = 'based on this request:';
+
 function getLanguageConfig(languageCode) {
-  return GAMMA_LANGUAGE_CONFIG[languageCode] || GAMMA_LANGUAGE_CONFIG.en;
+  const config = GAMMA_LANGUAGE_CONFIG[languageCode] || GAMMA_LANGUAGE_CONFIG.en;
+  return { requestLead: DEFAULT_REQUEST_LEAD, ...config };
 }
 
 /**

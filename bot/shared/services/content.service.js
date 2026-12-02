@@ -36,7 +36,7 @@ class ContentService {
       // Use the full user message to preserve all details
       // Use language-specific intro and prompt suffix
       const inputText = format === 'presentation'
-        ? `${langConfig.presentationIntro} based on this request: "${fullUserMessage}"
+        ? `${langConfig.presentationIntro} ${langConfig.requestLead} "${fullUserMessage}"
 
 ${langConfig.promptSuffix}
 
@@ -44,7 +44,7 @@ Make it visually appealing and suitable for teachers to use in ${langConfig.clas
 - An introduction slide
 - Multiple content slides covering all requested aspects
 - A conclusion/summary slide`
-        : `${langConfig.lessonPlanIntro} based on this request: "${fullUserMessage}"
+        : `${langConfig.lessonPlanIntro} ${langConfig.requestLead} "${fullUserMessage}"
 
 ${langConfig.promptSuffix}
 

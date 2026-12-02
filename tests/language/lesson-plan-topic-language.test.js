@@ -23,4 +23,10 @@ describe('extractTopic', () => {
     expect(system).toMatch(/same language/i);
     expect(system).toMatch(/never translate/i);
   });
+
+  test('when extraction fails, the teacher\'s own words are the topic (not "General Education Topic")', async () => {
+    const { service, create } = load();
+    create.mockRejectedValueOnce(new Error('provider down'));
+    expect(await service.extractTopic('  Reprodução para o 2º ano  ')).toBe('Reprodução para o 2º ano');
+  });
 });

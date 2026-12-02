@@ -30,6 +30,33 @@ const supabase = require('../config/supabase');
 const { detectRequestedLanguage } = require('../utils/language-detection');
 // Language cache for ASR routing based on user preference
 const { getUserLanguage, setUserLanguage } = require('../utils/language-cache');
+const { getForcedLanguage } = require('../config/supported-languages');
+
+// The voice path's own lines. Urdu stays the fallback, as before this table.
+const VOICE_COPY = Object.freeze({
+  ur: {
+    notUnderstood: 'معذرت، میں آپ کا پیغام سمجھ نہیں سکی۔',
+    lessonPlanError: 'معذرت، سبق کا منصوبہ بناتے وقت خرابی آ گئی۔ براہ کرم دوبارہ کوشش کریں۔',
+    presentationError: 'معذرت، پریزنٹیشن بناتے وقت خرابی آ گئی۔ براہ کرم دوبارہ کوشش کریں۔',
+    lessonPlanAck: 'میں آپ کے لیے ایک تفصیلی پانچ مرحلہ سبق کا منصوبہ تیار کر رہی ہوں۔ براہ کرم تھوڑا انتظار کریں...',
+    presentationAck: 'میں آپ کے لیے ایک تعلیمی پریزنٹیشن تیار کر رہی ہوں۔ براہ کرم تھوڑا انتظار کریں...',
+  },
+  en: {
+    notUnderstood: "Sorry, I couldn't understand your voice message. Could you send it again?",
+    lessonPlanError: 'Sorry, there was an error creating the lesson plan. Please try again.',
+    presentationError: 'Sorry, there was an error creating the presentation. Please try again.',
+    lessonPlanAck: "I'm preparing a detailed lesson plan for you. Please wait a moment...",
+    presentationAck: "I'm preparing an educational presentation for you. Please wait a moment...",
+  },
+  'pt-BR': {
+    notUnderstood: 'Desculpe, não consegui entender o seu áudio. Pode mandar de novo?',
+    lessonPlanError: 'Desculpe, houve um erro ao criar o plano de aula. Tente de novo, por favor.',
+    presentationError: 'Desculpe, houve um erro ao criar a apresentação. Tente de novo, por favor.',
+    lessonPlanAck: 'Estou preparando um plano de aula detalhado para você. Aguarde um instante...',
+    presentationAck: 'Estou preparando uma apresentação didática para você. Aguarde um instante...',
+  },
+});
+const voiceCopy = (language) => VOICE_COPY[getForcedLanguage() || language] || VOICE_COPY.ur;
 const tts = require('../services/tts'); // the voice gateway: TTS_PROVIDER* decides who speaks; unset = today's voice
 const { deliverTts } = require('../services/tts/deliver');
 
@@ -919,7 +946,7 @@ async function handleVoiceMessage(message, from, user = null) {
     if (!transcription || transcription.trim() === '') {
       logToFile('⚠️ Empty transcription - sending error message to user');
       typingController.stop(); // Stop typing indicator before sending error message
-      await WhatsAppService.sendMessage(from, 'معذرت، میں آپ کا پیغام سمجھ نہیں سکی۔');
+      await WhatsAppService.sendMessage(from, voiceCopy(detectedLanguage).notUnderstood);
       return;
     }
 
@@ -1101,6 +1128,16 @@ async function handleVoiceMessage(message, from, user = null) {
       return; // Exit early
     }
 
+    // A topic spoken right after the menu's "Planos de aula" is the plan's
+    // topic, as a typed one is (text-message.handler.js) -- not a new intent.
+    if (user && await MenuService.checkAwaitingLessonPlanTopic(user.id)) {
+      logToFile('📚 Voice lesson plan topic from menu', { userId: user.id });
+      await MenuService.clearAwaitingLessonPlanTopic(user.id);
+      typingController.stop();
+      await handleVoiceLessonPlanRequest(from, transcription, user, sessionId, detectedLanguage);
+      return;
+    }
+
     // Step 5: Detect intent from transcription
     logToFile('Step 5: Detecting intent from transcription...');
     const intent = await OpenAIService.detectIntent(transcription);
@@ -1278,7 +1315,7 @@ async function handleVoiceMessage(message, from, user = null) {
         ur: 'معذرت، آواز پیغام پر کارروائی کرتے وقت خرابی آ گئی۔',
         'pt-BR': 'Desculpe, houve um erro ao processar a sua mensagem de voz.'
       };
-      const userLanguage = user?.preferred_language || 'en';
+      const userLanguage = getForcedLanguage() || user?.preferred_language || 'en';
       await WhatsAppService.sendMessage(from, errorMessages[userLanguage] || errorMessages.en);
     }
   } finally {
@@ -1328,14 +1365,14 @@ async function handleVoiceLessonPlanRequest(from, transcription, user, sessionId
 
       // Store acknowledgment in conversations
       try {
-        const ackMessage = 'میں آپ کے لیے ایک تفصیلی پانچ مرحلہ سبق کا منصوبہ تیار کر رہی ہوں۔ براہ کرم تھوڑا انتظار کریں...';
+        const ackMessage = voiceCopy(detectedLanguage).lessonPlanAck;
         await storeConversation(user.id, 'assistant', ackMessage, 'text', sessionId);
       } catch (error) {
         logToFile('⚠️ Failed to store acknowledgment', { error: error.message });
       }
     } else {
       logToFile('⚠️ Cannot queue voice lesson plan - no user account', { from });
-      await WhatsAppService.sendMessage(from, 'معذرت، سبق کا منصوبہ بناتے وقت خرابی آ گئی۔ براہ کرم دوبارہ کوشش کریں۔');
+      await WhatsAppService.sendMessage(from, voiceCopy(detectedLanguage).lessonPlanError);
     }
   } catch (error) {
     logToFile('❌ Error queueing lesson plan from voice request', {
@@ -1344,7 +1381,7 @@ async function handleVoiceLessonPlanRequest(from, transcription, user, sessionId
     });
     await WhatsAppService.sendMessage(
       from,
-      'معذرت، سبق کا منصوبہ بناتے وقت خرابی آ گئی۔ براہ کرم دوبارہ کوشش کریں۔'
+      voiceCopy(detectedLanguage).lessonPlanError
     );
   }
 }
@@ -1390,14 +1427,14 @@ async function handleVoicePresentationRequest(from, transcription, user, session
 
       // Store acknowledgment in conversations
       try {
-        const ackMessage = 'میں آپ کے لیے ایک تعلیمی پریزنٹیشن تیار کر رہی ہوں۔ براہ کرم تھوڑا انتظار کریں...';
+        const ackMessage = voiceCopy(detectedLanguage).presentationAck;
         await storeConversation(user.id, 'assistant', ackMessage, 'text', sessionId);
       } catch (error) {
         logToFile('⚠️ Failed to store acknowledgment', { error: error.message });
       }
     } else {
       logToFile('⚠️ Cannot queue voice presentation - no user account', { from });
-      await WhatsAppService.sendMessage(from, 'معذرت، پریزنٹیشن بناتے وقت خرابی آ گئی۔ براہ کرم دوبارہ کوشش کریں۔');
+      await WhatsAppService.sendMessage(from, voiceCopy(detectedLanguage).presentationError);
     }
   } catch (error) {
     logToFile('❌ Error queueing presentation from voice request', {
@@ -1406,7 +1443,7 @@ async function handleVoicePresentationRequest(from, transcription, user, session
     });
     await WhatsAppService.sendMessage(
       from,
-      'معذرت، پریزنٹیشن بناتے وقت خرابی آ گئی۔ براہ کرم دوبارہ کوشش کریں۔'
+      voiceCopy(detectedLanguage).presentationError
     );
   }
 }

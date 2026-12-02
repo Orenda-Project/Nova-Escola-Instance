@@ -88,6 +88,76 @@ const SECTIONS_BLOCK = `## 1. LEARNING OBJECTIVES & SUCCESS CRITERIA
 - Modifications for students with special needs
 - Alternative assessment options`;
 
+// The same nine sections (4–8 the 5E model) in Brazilian Portuguese. Gamma
+// keeps headings as given ("preserve" mode), so a pt-BR plan needs its own.
+const SECTIONS_BLOCK_PT_BR = `## 1. OBJETIVOS DE APRENDIZAGEM E CRITÉRIOS DE SUCESSO
+- 2 ou 3 objetivos de aprendizagem claros e mensuráveis, alinhados à BNCC
+- Critérios de sucesso na voz do aluno (frases "Eu consigo...")
+- Conexão com conhecimentos prévios e com situações do dia a dia
+
+## 2. VISÃO GERAL DA AULA
+- Ano escolar e componente curricular
+- Duração (normalmente de 40 a 60 minutos)
+- Conceitos-chave e vocabulário
+- Pré-requisitos
+
+## 3. MATERIAIS E PREPARAÇÃO
+- Materiais necessários (de baixo custo e fáceis de encontrar)
+- Etapas de preparação do professor
+- Folhas de atividade ou fichas para os alunos
+- Recursos digitais (se houver)
+
+## 4. INTRODUÇÃO (ENGAJAMENTO) [8-10 minutos]
+- Atividade de abertura para despertar o interesse e ativar conhecimentos prévios
+- Pergunta norteadora da aula
+- Objetivos de aprendizagem compartilhados com a turma
+- Conexão com a vida e as experiências dos alunos
+
+## 5. EXPLORAÇÃO/INVESTIGAÇÃO [15-20 minutos]
+- Atividade prática ou investigação para os alunos explorarem o conceito
+- Perguntas orientadoras para o professor fazer
+- O que os alunos devem observar ou descobrir
+- Organização em grupos ou duplas
+- Equívocos comuns a abordar
+
+## 6. EXPLICAÇÃO/INSTRUÇÃO DIRETA [10-15 minutos]
+- Explicação clara, passo a passo, dos conceitos-chave
+- Recursos visuais, esquemas ou modelos
+- Exemplos e contraexemplos
+- Definições de vocabulário em contexto
+- Modelagem e "pensar em voz alta" pelo professor
+
+## 7. APROFUNDAMENTO/PRÁTICA GUIADA [10-15 minutos]
+- Atividades de prática do mais simples ao mais complexo
+- Estratégias de apoio para quem tem mais dificuldade
+- Desafios extras para quem avança mais rápido
+- Tarefas de aplicação no dia a dia
+- Oportunidades de aprendizagem colaborativa
+
+## 8. AVALIAÇÃO FORMATIVA [5-10 minutos]
+- Estratégia de avaliação formativa (bilhete de saída, quiz rápido, demonstração etc.)
+- Perguntas para verificar a compreensão ao longo da aula
+- Lista de verificação dos critérios de sucesso
+- Tarefa de casa (se houver)
+- Prévia da próxima aula
+
+## 9. ESTRATÉGIAS DE DIFERENCIAÇÃO
+- Apoio para alunos com dificuldade (andaimes, modelos de frase, recursos visuais)
+- Ampliação para alunos avançados (profundidade, complexidade, pesquisa)
+- Apoio linguístico para alunos que estão aprendendo português
+- Adaptações para alunos com deficiência
+- Formas alternativas de avaliação`;
+
+const FRAMEWORK_TRAILER_PT_BR = `Ao longo de todo o plano, inclua:
+- Exemplos de falas do professor
+- Frases de transição entre as atividades
+- O tempo previsto para cada seção
+- Estratégias de perguntas (abertas, de aprofundamento, tempo de espera)
+- Dicas de gestão de sala para turmas grandes e heterogêneas
+- Momentos de verificação da aprendizagem
+
+Faça um plano prático, detalhado e pronto para usar, por professores com qualquer nível de experiência.`;
+
 // How many `## N` sections the framework above defines. Single source for the
 // number quoted in additionalInstructions — derived, not hardcoded a 2nd time.
 const SECTION_COUNT = (SECTIONS_BLOCK.match(/^## \d+\./gm) || []).length;
@@ -105,6 +175,29 @@ const FRAMEWORK_TRAILER = `Throughout the lesson plan, include:
 - Formative assessment checkpoints
 
 Make this practical, detailed, and immediately usable by teachers with varying experience levels.`;
+
+/** Per-language framework text; a language not listed uses the English one. */
+const FRAMEWORKS = {
+  default: {
+    sections: SECTIONS_BLOCK,
+    trailer: FRAMEWORK_TRAILER,
+    lead: (context) => `This lesson plan should follow evidence-based pedagogical frameworks and be suitable for teachers in ${context} classrooms (mixed-ability, limited resources). Structure the plan with these sections:`,
+    instructions: (count) => `Maintain the exact structure and formatting provided in the prompt. `
+      + `Include all ${count} sections with clear headings. `
+      + `Preserve all bullet points, time allocations, and instructional details. `
+      + `Do not summarize or condense the content.`,
+  },
+  'pt-BR': {
+    sections: SECTIONS_BLOCK_PT_BR,
+    trailer: FRAMEWORK_TRAILER_PT_BR,
+    lead: () => 'Este plano de aula deve seguir referenciais pedagógicos baseados em evidências e servir a professores de escolas públicas brasileiras (turmas heterogêneas, poucos recursos). Organize o plano nestas seções:',
+    instructions: (count) => 'Escreva todos os títulos e todo o texto em português do Brasil. '
+      + 'Mantenha exatamente a estrutura e a formatação do pedido. '
+      + `Inclua todas as ${count} seções, com títulos claros. `
+      + 'Preserve todos os tópicos, tempos e detalhes das atividades. '
+      + 'Não resuma nem condense o conteúdo.',
+  },
+};
 
 /**
  * Build the lesson-plan prompt pieces from the single framework source.
@@ -128,22 +221,17 @@ Make this practical, detailed, and immediately usable by teachers with varying e
 function buildLessonPlanPrompt({ language, grade, subject } = {}) {
   const { classroomContextFor } = require('./pedagogy/lp-localization.service');
   const context = classroomContextFor(language); // e.g. 'Pakistani', 'Indian', 'local'
-  const inputText = `This lesson plan should follow evidence-based pedagogical frameworks and be suitable for teachers in ${context} classrooms (mixed-ability, limited resources). Structure the plan with these sections:
+  const framework = FRAMEWORKS[language] || FRAMEWORKS.default;
+  const inputText = `${framework.lead(context)}
 
-${SECTIONS_BLOCK}
+${framework.sections}
 
-${FRAMEWORK_TRAILER}`;
-
-  const additionalInstructions =
-    `Maintain the exact structure and formatting provided in the prompt. ` +
-    `Include all ${SECTION_COUNT} sections with clear headings. ` +
-    `Preserve all bullet points, time allocations, and instructional details. ` +
-    `Do not summarize or condense the content.`;
+${framework.trailer}`;
 
   return {
     inputText,
     numCards: NUM_CARDS,
-    additionalInstructions,
+    additionalInstructions: framework.instructions(SECTION_COUNT),
     sectionCount: SECTION_COUNT,
   };
 }

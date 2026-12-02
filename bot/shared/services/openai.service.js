@@ -758,7 +758,7 @@ IMPORTANT: Distinguish carefully:
 - "What's the best way to teach X?" → general (they want advice)
 - "What is photosynthesis?" → general (they want information, not a document)
 
-The message may be in English, Urdu, or Roman Urdu. Look for semantic meaning, not just keywords.
+The message may be in English, Urdu, Roman Urdu, or Brazilian Portuguese. Look for semantic meaning, not just keywords.
 
 Examples:
 - "لیسن پلان بنا دو" (make a lesson plan) → lesson_plan
@@ -778,6 +778,15 @@ Examples:
 - "How do I teach photosynthesis?" → general
 - "Figure out how to teach X" → general
 - "What's a good way to explain X?" → general
+- "Plano de aula sobre frações para o 4º ano" → lesson_plan
+- "Preciso de um planejamento de ciências para o 2º ano" → lesson_plan
+- "Reprodução das plantas, 3º ano" → lesson_plan (topic + ano = likely wants a lesson plan)
+- "Faz uma apresentação sobre o ciclo da água" → presentation
+- "Quero slides sobre o sistema solar" → presentation
+- "Tem um vídeo sobre frações?" → video
+- "Cria um quiz sobre adição para o 2º ano" → quiz
+- "Como eu ensino frações?" → general
+- "O que é fotossíntese?" → general
 
 Return ONLY one word: lesson_plan, presentation, video, quiz, or general`
           },
@@ -822,11 +831,12 @@ Return ONLY one word: lesson_plan, presentation, video, quiz, or general`
 
     const lessonPlanKeywords = [
       'lesson plan', 'teaching plan', 'lesson', 'سبق کا منصوبہ', 'سبق', 'منصوبہ',
-      'درس', 'تدریسی منصوبہ', 'پڑھانے کا طریقہ', 'لیسن پلان'
+      'درس', 'تدریسی منصوبہ', 'پڑھانے کا طریقہ', 'لیسن پلان',
+      'plano de aula', 'planos de aula', 'planejamento', 'sequência didática'
     ];
 
     const presentationKeywords = [
-      'presentation', 'slides', 'powerpoint', 'ppt', 'پریزنٹیشن',
+      'presentation', 'slides', 'powerpoint', 'ppt', 'apresentação', 'apresentacao', 'پریزنٹیشن',
       'سلائیڈز', 'پاور پوائنٹ', 'پاورپوائنٹ'
     ];
 
@@ -896,7 +906,9 @@ Return ONLY one word: lesson_plan, presentation, video, quiz, or general`
       return completion.choices[0].message.content.trim();
     } catch (error) {
       logToFile('Error extracting topic', { error: error.message });
-      return 'General Education Topic';
+      // The teacher's own words, in their language, beat an English placeholder
+      // in the caption and the file name.
+      return String(message || '').trim().slice(0, 80) || 'General Education Topic';
     }
   }
 
