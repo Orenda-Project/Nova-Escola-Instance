@@ -963,16 +963,29 @@ async function sendImage(to, mediaIdOrPath, caption = '') {
   }
 }
 
+/** Canvas size of a WebP (VP8X extended or VP8L lossless header), or {} when unknown. */
+function webpDimensions(buffer) {
+  try {
+    if (buffer.toString('ascii', 0, 4) !== 'RIFF' || buffer.toString('ascii', 8, 12) !== 'WEBP') return {};
+    const chunk = buffer.toString('ascii', 12, 16);
+    if (chunk === 'VP8X') return { w: 1 + buffer.readUIntLE(24, 3), h: 1 + buffer.readUIntLE(27, 3) };
+    if (chunk === 'VP8L') {
+      const bits = buffer.readUInt32LE(21);
+      return { w: 1 + (bits & 0x3fff), h: 1 + ((bits >> 14) & 0x3fff) };
+    }
+    if (chunk === 'VP8 ') return { w: buffer.readUInt16LE(26) & 0x3fff, h: buffer.readUInt16LE(28) & 0x3fff };
+  } catch (_) { /* unknown layout: no size */ }
+  return {};
+}
+
 async function sendSticker(to, mediaIdOrPath) {
   // Same fs.existsSync() reasoning as sendImage above -- this single check
   // also replaces sendSticker's old separate "file not found" follow-up
   // check, which is now redundant.
-  if (!fs.existsSync(mediaIdOrPath)) {
-    logToFile(
-      '❌ Matrix: sendSticker was given a Meta media ID (or a path that does not exist), not a real local file -- '
-      + 'not supported on this channel',
-      { mediaIdOrPath }
-    );
+  // No file is not an error: the loading sticker is optional (bot/marketing/README.md),
+  // and a Meta media id is meaningless here. Skipped quietly, as the README promises.
+  if (!mediaIdOrPath || !fs.existsSync(mediaIdOrPath)) {
+    logToFile('ℹ️ Matrix: no sticker file here (or a Meta media id) -- sticker skipped', { mediaIdOrPath });
     return false;
   }
   try {
@@ -984,7 +997,8 @@ async function sendSticker(to, mediaIdOrPath) {
     const eventId = await client.sendEvent(roomId, 'm.sticker', {
       body: path.basename(mediaIdOrPath),
       ...media,
-      info: { mimetype: mimeType, size: buffer.length },
+      // Element sizes a sticker from info.w/h; without them it can render oversized.
+      info: { mimetype: mimeType, size: buffer.length, ...webpDimensions(buffer) },
     });
     logOutbound(roomId, eventId, 'sticker');
     return true;

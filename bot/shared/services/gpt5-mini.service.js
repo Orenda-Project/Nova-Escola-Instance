@@ -1703,6 +1703,7 @@ URDU LANGUAGE NOTES:
 BRAZILIAN PORTUGUESE NOTES:
 - Write the WHOLE script in natural Brazilian Portuguese (never English, never European Portuguese), even though the observation data above is in English
 - Address the teacher as "você"; stay gender-neutral (no adjective or participle that refers to the teacher, such as "pronto/pronta")
+- You speak to ONE teacher: every verb for them is singular (revise, informe, reprograme, experimente) — never the plural forms (revisem, informem, reprogramem)
 - Use Brazilian school words (turma, aula, atividade, estudantes) and Portuguese subject terms; no English words
 - Keep sentences short and flowing for speech
 ` : `

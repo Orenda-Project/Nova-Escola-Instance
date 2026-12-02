@@ -10,7 +10,7 @@ this directory empty. Add files here to make the bot look like your brand.
 
 | Path | Used by | What it is | If missing |
 |------|---------|------------|------------|
-| `loading-sticker.webp` | `WhatsAppService.sendSticker` (called from text/voice handlers) | WebP sticker shown while a long-running feature is processing. Square, ≤ 100 KB, 512×512. | The sticker send is skipped silently. The feature still completes. |
+| `loading-sticker.webp` | `WhatsAppService.sendSticker` (called from text/voice handlers) | WebP sticker shown while a long-running feature is processing. Square, ≤ 100 KB, 512×512. **A generic default ships** (an animated typing bubble, drawn by `bot/scripts/deployment/make-loading-sticker.py`); replace it with your own. | The sticker send is skipped silently. The feature still completes. |
 | `Rumi White.jpg` | `PDFReportService` (coaching reports) + `ReadingReportService` | Brand logo embedded in the top-left of generated PDF reports. PNG or JPG, ~200×80 px. | Reports render without a logo (the surrounding header text is unchanged). |
 | `Rumi Transparent.png` | `observation-report.template.js` (the HTML observation report) | Transparent-background logo embedded as base64 in the HTML report. | Report renders without the logo image. |
 
@@ -24,13 +24,15 @@ this directory empty. Add files here to make the bot look like your brand.
 3. Run the bot. The new assets are picked up on next request; no restart
    needed for the PDF logos, restart once for the loading sticker.
 
-## Why this directory is empty by default
+## Why this directory is (nearly) empty by default
 
 The original production deployment shipped a specific brand identity (the
 Rumi smile mark, the cartoon teacher loading sticker). Those are
 trademarked artwork and aren't appropriate to bundle with a generic
-open-source release. So the directory ships with this README and nothing
-else — every code path that reads from here is `existsSync`-guarded and
-degrades gracefully when the file isn't present.
+open-source release. So the directory ships with this README and one generic
+asset — `loading-sticker.webp`, a plain animated typing bubble drawn by
+`bot/scripts/deployment/make-loading-sticker.py`, so the "working on it"
+moment shows something out of the box. Every code path that reads from here
+is `existsSync`-guarded and degrades gracefully when a file isn't present.
 
 Locked by `tests/setup/asset-references.test.js`.
