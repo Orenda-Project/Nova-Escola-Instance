@@ -39,6 +39,7 @@ function makeFakeDb(tables = {}) {
       eq(col, val) { filters.push((r) => r[col] === val); return builder; },
       neq(col, val) { filters.push((r) => r[col] !== val); return builder; },
       in(col, vals) { filters.push((r) => vals.includes(r[col])); return builder; },
+      is(col, val) { filters.push((r) => (r[col] === undefined ? null : r[col]) === val); return builder; },
       not() { return builder; },
       or() { return builder; },
       gte() { return builder; },

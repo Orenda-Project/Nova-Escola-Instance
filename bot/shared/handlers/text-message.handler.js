@@ -8,6 +8,7 @@ const FeatureRegistrationService = require('../services/feature-registration.ser
 const ContextService = require('../services/context.service'); // Phase 2: Conditional Feature Context
 const redisService = require('../services/cache/railway-redis.service');
 const redis = redisService.redis; // Get Redis instance
+const StaleCoaching = require('../services/coaching/stale-coaching-session');
 const CoachingService = require('../services/coaching-orchestrator.service');
 const MenuService = require('../services/menu.service');
 // MediaLibraryService removed - Issue #28: AI Video Generation replaces Media Library
@@ -1269,6 +1270,118 @@ async function handleTextMessage(message, from, messageBody, user = null) {
     }
   }
 
+  // Check if user is responding to a stuck session recovery prompt
+  if (user) {
+    try {
+      const expectingRecoveryKey = StaleCoaching.recoveryKey(user.id);
+      const stuckSessionId = await redis.get(expectingRecoveryKey);
+
+      if (stuckSessionId) {
+        // User is responding to recovery prompt
+        logToFile('🔍 User responding to stuck session recovery', {
+          sessionId: stuckSessionId,
+          response: messageBody
+        });
+
+        // Fetch the stuck session
+        const { data: stuckSession } = await ownCoaching(supabase
+          .from('coaching_sessions')
+          .select('*')
+          .eq('id', stuckSessionId)) // the reply below can fail or re-run it: never a coach's observation
+          .single();
+
+        if (stuckSession) {
+          const choice = messageBody.trim();
+
+          if (choice === '1') {
+            // Retry analysis
+            typingController.stop();
+            await redis.del(expectingRecoveryKey);
+
+            const pendingQuestion = stuckSession.status === 'conducting_conversation'
+              ? StaleCoaching.pendingQuestionNumber(stuckSession.conversation_state)
+              : null;
+            try {
+              if (pendingQuestion) {
+                // Waiting for the teacher's answer: ask that question again (this also restarts the clock).
+                logToFile('♻️ User chose to continue the coaching session', { sessionId: stuckSessionId, pendingQuestion });
+                const ReflectiveConversationService = require('../services/coaching/reflective-conversation.service');
+                await ReflectiveConversationService.conductReflectiveConversation(stuckSessionId, from, pendingQuestion);
+              } else {
+                logToFile('♻️ User chose to retry stuck session', { sessionId: stuckSessionId });
+                await WhatsAppService.sendMessage(from, StaleCoaching.retryingMessage(responseLanguage));
+                await CoachingService.retryAnalysis(stuckSessionId, from);
+              }
+            } catch (error) {
+              logToFile('❌ Failed to resume the coaching session', { sessionId: stuckSessionId, error: error.message });
+              await WhatsAppService.sendMessage(from, StaleCoaching.retryFailedMessage(responseLanguage));
+            }
+            return;
+          } else if (choice === '2') {
+            // Start fresh
+            typingController.stop();
+            await redis.del(expectingRecoveryKey);
+
+            logToFile('🆕 User chose to start fresh', { oldSessionId: stuckSessionId });
+
+            await supabase
+              .from('coaching_sessions')
+              .update({ status: 'failed', updated_at: new Date().toISOString() })
+              .eq('id', stuckSessionId);
+
+            const freshMessages = {
+              en: "✅ Okay! Starting fresh.\n\nTo begin a new coaching session, please send me:\n1️⃣ Your classroom audio or video\n2️⃣ Your lesson plan (PDF or text)",
+              ur: "✅ ٹھیک ہے! نیا آغاز کرتے ہیں۔\n\nنیا کوچنگ سیشن شروع کرنے کے لیے، براہ کرم بھیجیں:\n1️⃣ اپنی کلاس روم آڈیو یا ویڈیو\n2️⃣ اپنا لیسن پلان (PDF یا ٹیکسٹ)",
+              ar: "✅ حسناً! نبدأ من جديد.\n\nلبدء جلسة تدريب جديدة، يرجى إرسال:\n1️⃣ صوت أو فيديو الفصل الدراسي\n2️⃣ خطة الدرس (PDF أو نص)",
+              es: "✅ ¡De acuerdo! Empecemos de nuevo.\n\nPara comenzar una nueva sesión de coaching, envíame:\n1️⃣ Tu audio o video del aula\n2️⃣ Tu plan de lección (PDF o texto)",
+              'pt-BR': "✅ Combinado! Vamos começar do zero.\n\nPara iniciar uma nova sessão de coaching, me envie:\n1️⃣ O áudio ou vídeo da sua aula\n2️⃣ O seu plano de aula (PDF ou texto)"
+            };
+
+            await WhatsAppService.sendMessage(from, freshMessages[responseLanguage] || freshMessages.en);
+            return;
+          } else if (choice === '3') {
+            // Ignore/archive
+            typingController.stop();
+            await redis.del(expectingRecoveryKey);
+
+            logToFile('📦 User chose to ignore/archive stuck session', { sessionId: stuckSessionId });
+
+            await supabase
+              .from('coaching_sessions')
+              .update({ status: 'failed', updated_at: new Date().toISOString() })
+              .eq('id', stuckSessionId);
+
+            const ignoreMessages = {
+              en: "✅ Got it! I've archived that session. What would you like to do now?",
+              ur: "✅ سمجھ گئی! میں نے اس سیشن کو آرکائیو کر دیا۔ اب آپ کیا کرنا چاہتے ہیں؟",
+              ar: "✅ فهمت! لقد أرشفت تلك الجلسة. ماذا تريد أن تفعل الآن؟",
+              es: "✅ ¡Entendido! He archivado esa sesión. ¿Qué te gustaría hacer ahora?",
+              'pt-BR': "✅ Entendi! Arquivei essa sessão. O que você gostaria de fazer agora?"
+            };
+
+            await WhatsAppService.sendMessage(from, ignoreMessages[responseLanguage] || ignoreMessages.en);
+            return;
+          } else {
+            // Invalid choice - ask again
+            typingController.stop();
+            const clarificationMessages = {
+              en: "I didn't quite understand. Please reply with *1*, *2*, or *3*:",
+              ur: "میں سمجھ نہیں پائی۔ براہ کرم *1*، *2*، یا *3* سے جواب دیں:",
+              ar: "لم أفهم تماماً. يرجى الرد بـ *1* أو *2* أو *3*:",
+              es: "No entendí bien. Por favor responde con *1*, *2* o *3*:",
+              'pt-BR': "Não entendi bem. Por favor, responda com *1*, *2* ou *3*:"
+            };
+
+            await WhatsAppService.sendMessage(from, clarificationMessages[responseLanguage] || clarificationMessages.en);
+            return;
+          }
+        }
+      }
+    } catch (error) {
+      logToFile('Error checking recovery prompt response', { error: error.message });
+    }
+  }
+
   // CHECK FOR ACTIVE COACHING SESSION (Reflective Question Response)
   if (user) {
     try {
@@ -1282,29 +1395,17 @@ async function handleTextMessage(message, from, messageBody, user = null) {
         .maybeSingle();
 
       if (activeCoaching) {
-        // Check if session is stuck (no update in last hour)
-        const lastUpdate = new Date(activeCoaching.updated_at);
-        const now = new Date();
-        const hoursSinceUpdate = (now - lastUpdate) / (1000 * 60 * 60);
-
-        if (hoursSinceUpdate > 1) {
-          logToFile('⚠️  Stuck coaching session detected', {
+        // Teachers answer when they can: within STALE_SESSION_HOURS the reply is the answer. Past it, ask what to
+        // do with the unfinished session and open the 1/2/3 reply for the recovery handler above.
+        if (StaleCoaching.isStale(activeCoaching)) {
+          logToFile('⚠️  Stale coaching session — asking the teacher what to do', {
             coachingSessionId: activeCoaching.id,
             lastUpdate: activeCoaching.updated_at,
-            hoursSinceUpdate: hoursSinceUpdate.toFixed(2),
             conversationState: activeCoaching.conversation_state?.current_state
           });
-
-          // Offer recovery options
           typingController.stop();
-          await WhatsAppService.sendMessage(
-            from,
-            "⚠️ I noticed your previous coaching session didn't complete properly.\n\n" +
-            "Would you like to:\n" +
-            "1️⃣ *Try again* - I'll re-analyze your lesson\n" +
-            "2️⃣ *Start fresh* - Begin a new coaching session\n\n" +
-            "Reply with *1* or *2*"
-          );
+          await redis.setex(StaleCoaching.recoveryKey(user.id), StaleCoaching.RECOVERY_REPLY_TTL_SECONDS, activeCoaching.id);
+          await WhatsAppService.sendMessage(from, StaleCoaching.stalePrompt(responseLanguage));
           return;
         }
 
@@ -1379,112 +1480,6 @@ async function handleTextMessage(message, from, messageBody, user = null) {
       if (error.code !== 'PGRST116') { // Ignore "no rows found"
         logToFile('Error checking for stuck sessions', { error: error.message });
       }
-    }
-  }
-
-  // Check if user is responding to a stuck session recovery prompt
-  if (user) {
-    try {
-      const expectingRecoveryKey = `user:${user.id}:expecting:recovery`;
-      const stuckSessionId = await redis.get(expectingRecoveryKey);
-
-      if (stuckSessionId) {
-        // User is responding to recovery prompt
-        logToFile('🔍 User responding to stuck session recovery', {
-          sessionId: stuckSessionId,
-          response: messageBody
-        });
-
-        // Fetch the stuck session
-        const { data: stuckSession } = await ownCoaching(supabase
-          .from('coaching_sessions')
-          .select('*')
-          .eq('id', stuckSessionId)) // the reply below can fail or re-run it: never a coach's observation
-          .single();
-
-        if (stuckSession) {
-          const choice = messageBody.trim();
-
-          if (choice === '1') {
-            // Retry analysis
-            typingController.stop();
-            await redis.del(expectingRecoveryKey);
-
-            logToFile('♻️ User chose to retry stuck session', { sessionId: stuckSessionId });
-            await WhatsAppService.sendMessage(from, "⏳ Retrying your lesson analysis...");
-
-            try {
-              await CoachingService.retryAnalysis(stuckSessionId, from);
-            } catch (error) {
-              logToFile('❌ Failed to retry analysis', { error: error.message });
-              await WhatsAppService.sendMessage(
-                from,
-                "❌ Sorry, I couldn't retry the analysis. Please try starting a new session."
-              );
-            }
-            return;
-          } else if (choice === '2') {
-            // Start fresh
-            typingController.stop();
-            await redis.del(expectingRecoveryKey);
-
-            logToFile('🆕 User chose to start fresh', { oldSessionId: stuckSessionId });
-
-            await supabase
-              .from('coaching_sessions')
-              .update({ status: 'failed', updated_at: new Date().toISOString() })
-              .eq('id', stuckSessionId);
-
-            const freshMessages = {
-              en: "✅ Okay! Starting fresh.\n\nTo begin a new coaching session, please send me:\n1️⃣ Your classroom audio or video\n2️⃣ Your lesson plan (PDF or text)",
-              ur: "✅ ٹھیک ہے! نیا آغاز کرتے ہیں۔\n\nنیا کوچنگ سیشن شروع کرنے کے لیے، براہ کرم بھیجیں:\n1️⃣ اپنی کلاس روم آڈیو یا ویڈیو\n2️⃣ اپنا لیسن پلان (PDF یا ٹیکسٹ)",
-              ar: "✅ حسناً! نبدأ من جديد.\n\nلبدء جلسة تدريب جديدة، يرجى إرسال:\n1️⃣ صوت أو فيديو الفصل الدراسي\n2️⃣ خطة الدرس (PDF أو نص)",
-              es: "✅ ¡De acuerdo! Empecemos de nuevo.\n\nPara comenzar una nueva sesión de coaching, envíame:\n1️⃣ Tu audio o video del aula\n2️⃣ Tu plan de lección (PDF o texto)",
-              'pt-BR': "✅ Combinado! Vamos começar do zero.\n\nPara iniciar uma nova sessão de coaching, me envie:\n1️⃣ O áudio ou vídeo da sua aula\n2️⃣ O seu plano de aula (PDF ou texto)"
-            };
-
-            await WhatsAppService.sendMessage(from, freshMessages[responseLanguage] || freshMessages.en);
-            return;
-          } else if (choice === '3') {
-            // Ignore/archive
-            typingController.stop();
-            await redis.del(expectingRecoveryKey);
-
-            logToFile('📦 User chose to ignore/archive stuck session', { sessionId: stuckSessionId });
-
-            await supabase
-              .from('coaching_sessions')
-              .update({ status: 'failed', updated_at: new Date().toISOString() })
-              .eq('id', stuckSessionId);
-
-            const ignoreMessages = {
-              en: "✅ Got it! I've archived that session. What would you like to do now?",
-              ur: "✅ سمجھ گئی! میں نے اس سیشن کو آرکائیو کر دیا۔ اب آپ کیا کرنا چاہتے ہیں؟",
-              ar: "✅ فهمت! لقد أرشفت تلك الجلسة. ماذا تريد أن تفعل الآن؟",
-              es: "✅ ¡Entendido! He archivado esa sesión. ¿Qué te gustaría hacer ahora?",
-              'pt-BR': "✅ Entendi! Arquivei essa sessão. O que você gostaria de fazer agora?"
-            };
-
-            await WhatsAppService.sendMessage(from, ignoreMessages[responseLanguage] || ignoreMessages.en);
-            return;
-          } else {
-            // Invalid choice - ask again
-            typingController.stop();
-            const clarificationMessages = {
-              en: "I didn't quite understand. Please reply with *1*, *2*, or *3*:",
-              ur: "میں سمجھ نہیں پائی۔ براہ کرم *1*، *2*، یا *3* سے جواب دیں:",
-              ar: "لم أفهم تماماً. يرجى الرد بـ *1* أو *2* أو *3*:",
-              es: "No entendí bien. Por favor responde con *1*, *2* o *3*:",
-              'pt-BR': "Não entendi bem. Por favor, responda com *1*, *2* ou *3*:"
-            };
-
-            await WhatsAppService.sendMessage(from, clarificationMessages[responseLanguage] || clarificationMessages.en);
-            return;
-          }
-        }
-      }
-    } catch (error) {
-      logToFile('Error checking recovery prompt response', { error: error.message });
     }
   }
 
@@ -2670,38 +2665,10 @@ async function showStuckSessionReminder(from, userId, language) {
       if (reminderAge < 1440) { // 24 hours
         await redis.del(reminderKey); // Show once only
 
-        const reminderMessages = {
-          en: "📝 By the way, you have an unfinished coaching session from earlier. Would you like to:\n" +
-              "1️⃣ Complete it\n" +
-              "2️⃣ Start fresh\n" +
-              "3️⃣ Ignore (I'll archive it)\n\n" +
-              "Reply with 1, 2, or 3",
-          ur: "📝 ویسے، آپ کا ایک نامکمل کوچنگ سیشن ہے۔ کیا آپ:\n" +
-              "1️⃣ اسے مکمل کرنا چاہتے ہیں\n" +
-              "2️⃣ نیا شروع کرنا چاہتے ہیں\n" +
-              "3️⃣ نظر انداز کریں (میں اسے آرکائیو کر دوں گی)\n\n" +
-              "1، 2، یا 3 سے جواب دیں",
-          ar: "📝 بالمناسبة، لديك جلسة تدريب غير مكتملة من وقت سابق. هل تريد:\n" +
-              "1️⃣ إكمالها\n" +
-              "2️⃣ البدء من جديد\n" +
-              "3️⃣ تجاهلها (سأقوم بأرشفتها)\n\n" +
-              "رد بـ 1 أو 2 أو 3",
-          es: "📝 Por cierto, tienes una sesión de coaching sin terminar. ¿Te gustaría:\n" +
-              "1️⃣ Completarla\n" +
-              "2️⃣ Empezar de nuevo\n" +
-              "3️⃣ Ignorarla (la archivaré)\n\n" +
-              "Responde con 1, 2 o 3",
-          'pt-BR': "📝 A propósito, você tem uma sessão de coaching que ficou sem terminar. Você gostaria de:\n" +
-              "1️⃣ Concluir a sessão\n" +
-              "2️⃣ Começar do zero\n" +
-              "3️⃣ Ignorar (eu arquivo a sessão)\n\n" +
-              "Responda com 1, 2 ou 3"
-        };
-
-        await WhatsAppService.sendMessage(from, reminderMessages[language] || reminderMessages.en);
+        await WhatsAppService.sendMessage(from, StaleCoaching.stalePrompt(language));
 
         // Set a flag to expect recovery response on NEXT message
-        await redis.setex(`user:${userId}:expecting:recovery`, 300, reminder.sessionId); // 5 min expiry
+        await redis.setex(StaleCoaching.recoveryKey(userId), StaleCoaching.RECOVERY_REPLY_TTL_SECONDS, reminder.sessionId);
 
         logToFile('📬 Stuck session reminder sent', {
           userId,
