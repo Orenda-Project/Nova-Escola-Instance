@@ -20,6 +20,25 @@ const supabase = require('../config/supabase');
 const redisService = require('./cache/railway-redis.service');
 const { logToFile } = require('../utils/logger');
 const { ownCoaching } = require('./coaching/own-coaching');
+const { getForcedLanguage } = require('../config/supported-languages');
+
+// The titles /status and /cancel show the teacher. English is what this list has
+// always said; FORCED_LANGUAGE=pt-BR selects Portuguese. Ids never change.
+const TITLES_PT_BR = {
+  quiz: (cls, topic) => `Quiz · ${cls} · ${topic}`,
+  coaching: 'Sessão de coaching em andamento',
+  lessonPlan: (topic) => `Plano de aula · ${topic || 'em andamento'}`,
+  video: 'Geração de vídeo',
+  reading: 'Avaliação de leitura em andamento',
+  attendance: 'Chamada em aberto',
+};
+
+/** The pt-BR title on a pt-BR deployment, else `english`. */
+function titleFor(key, english, ...args) {
+  if (getForcedLanguage() !== 'pt-BR') return english;
+  const entry = TITLES_PT_BR[key];
+  return typeof entry === 'function' ? entry(...args) : entry;
+}
 
 const ONE_HOUR_AGO = () => new Date(Date.now() - 60 * 60 * 1000).toISOString();
 const THIRTY_MIN_AGO = () => new Date(Date.now() - 30 * 60 * 1000).toISOString();
@@ -165,7 +184,7 @@ async function listActiveResources(userId) {
       if (allDone) continue;
       items.push({
         id: `cancel_quiz_${q.id}`,
-        title: `Quiz · ${cls} · ${q.topic}`.slice(0, 70),
+        title: titleFor('quiz', `Quiz · ${cls} · ${q.topic}`, cls, q.topic).slice(0, 70),
         kind: 'quiz',
         refId: q.id
       });
@@ -186,7 +205,7 @@ async function listActiveResources(userId) {
     for (const c of (coachingRows || [])) {
       items.push({
         id: `cancel_coaching_${c.id}`,
-        title: 'Coaching session in progress',
+        title: titleFor('coaching', 'Coaching session in progress'),
         kind: 'coaching',
         refId: c.id
       });
@@ -207,7 +226,7 @@ async function listActiveResources(userId) {
     for (const lp of (lpRows || [])) {
       items.push({
         id: `cancel_lp_${lp.id}`,
-        title: `Lesson plan · ${lp.topic || 'in progress'}`.slice(0, 70),
+        title: titleFor('lessonPlan', `Lesson plan · ${lp.topic || 'in progress'}`, lp.topic).slice(0, 70),
         kind: 'lesson_plan',
         refId: lp.id
       });
@@ -228,17 +247,17 @@ async function listActiveResources(userId) {
       for (const k of videoKeys) {
         const v = await redisService.redis.get(k);
         if (v) {
-          items.push({ id: 'cancel_video', title: 'Video generation', kind: 'video', refId: null });
+          items.push({ id: 'cancel_video', title: titleFor('video', 'Video generation'), kind: 'video', refId: null });
           break;
         }
       }
       const readingState = await redisService.redis.get(`reading:user:${userId}:current_assessment`);
       if (readingState) {
-        items.push({ id: 'cancel_reading', title: 'Reading assessment in progress', kind: 'reading', refId: null });
+        items.push({ id: 'cancel_reading', title: titleFor('reading', 'Reading assessment in progress'), kind: 'reading', refId: null });
       }
       const attState = await redisService.redis.get(`attendance:session:${userId}`);
       if (attState) {
-        items.push({ id: 'cancel_attendance', title: 'Attendance flow open', kind: 'attendance', refId: null });
+        items.push({ id: 'cancel_attendance', title: titleFor('attendance', 'Attendance flow open'), kind: 'attendance', refId: null });
       }
     }
   } catch (err) {

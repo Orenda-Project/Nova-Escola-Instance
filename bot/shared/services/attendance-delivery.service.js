@@ -25,6 +25,7 @@ const AttendanceDates = require('./attendance-dates');
 const WhatsAppService = require('./whatsapp.service');
 const AttendanceConversationService = require('./attendance-conversation.service');
 const { logToFile } = require('../utils/logger');
+const { localized } = require('./attendance-copy');
 const { deliverRegisterFile } = require('./attendance-register-delivery.service');
 const crypto = require('crypto');
 const supabase = require('../config/supabase');
@@ -135,7 +136,7 @@ class AttendanceDeliveryService {
           success: false,
           saved: true,
           sessionId: dbResult.sessionId,
-          error: 'Your attendance is saved, but the register file could not be sent on this channel.'
+          error: localized('notSentOnChannel', 'Your attendance is saved, but the register file could not be sent on this channel.')
         };
       }
 
@@ -236,16 +237,16 @@ class AttendanceDeliveryService {
     const dateDisplay = AttendanceDates.formatDisplayDate(AttendanceDates.toDateString(sessionDate));
 
     const lines = [
-      `📋 *Monthly Attendance Register*`,
+      localized('monthlyTitle', `📋 *Monthly Attendance Register*`),
       `📚 ${displayName}`,
-      `📅 ${AttendanceRegister.MONTH_NAMES[month - 1]} ${year}`,
+      `📅 ${localized('monthYear', `${AttendanceRegister.MONTH_NAMES[month - 1]} ${year}`, month, year)}`,
       '',
-      replaced ? `${dateDisplay} — updated:` : `${dateDisplay}:`,
-      `✅ Present: ${daySummary?.present || 0}`,
-      `❌ Absent: ${daySummary?.absent || 0}`,
-      `🟡 On leave: ${daySummary?.leave || 0}`,
+      replaced ? localized('dayUpdated', `${dateDisplay} — updated:`, dateDisplay) : `${dateDisplay}:`,
+      localized('presentCount', `✅ Present: ${daySummary?.present || 0}`, daySummary?.present || 0),
+      localized('absentCount', `❌ Absent: ${daySummary?.absent || 0}`, daySummary?.absent || 0),
+      localized('leaveCount', `🟡 On leave: ${daySummary?.leave || 0}`, daySummary?.leave || 0),
       '',
-      'This file holds the whole month so far — the newest copy replaces the last.'
+      localized('monthlyFooter', 'This file holds the whole month so far — the newest copy replaces the last.')
     ];
 
     return lines.join('\n');
@@ -434,14 +435,14 @@ class AttendanceDeliveryService {
     const dateStr = AttendanceGeneratorService.formatDateForDisplay(metadata.date);
 
     const lines = [
-      `📋 *Attendance - ${className}*`,
+      localized('captionTitle', `📋 *Attendance - ${className}*`, className),
       `📅 ${dateStr}`,
       '',
-      `✅ Present: ${summary?.present || 0}`,
-      `❌ Absent: ${summary?.absent || 0}`,
-      `📈 Attendance: ${summary?.attendancePercentage?.toFixed(0) || 0}%`,
+      localized('presentCount', `✅ Present: ${summary?.present || 0}`, summary?.present || 0),
+      localized('absentCount', `❌ Absent: ${summary?.absent || 0}`, summary?.absent || 0),
+      localized('rateLine', `📈 Attendance: ${summary?.attendancePercentage?.toFixed(0) || 0}%`, summary?.attendancePercentage?.toFixed(0) || 0),
       '',
-      'Your attendance file is ready!'
+      localized('fileReady', 'Your attendance file is ready!')
     ];
 
     return lines.join('\n');

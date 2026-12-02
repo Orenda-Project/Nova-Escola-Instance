@@ -45,6 +45,7 @@
  */
 
 const { AsyncLocalStorage } = require('async_hooks');
+const { message: textFlowMessage, MESSAGES: TEXT_FLOW_MESSAGES } = require('../text-flow-messages');
 const { logToFile } = require('../../../utils/logger');
 const { prefixFor } = require('../channel-registry');
 const matrixIdentity = require('../matrix-identity');
@@ -253,7 +254,7 @@ async function advanceActiveTextFlow(from, text) {
   logToFile('🧩 Matrix inbound: text-flow reply', { from, status: result.status, step: result.render?.kind || null });
 
   if (result.status === 'cancelled') {
-    await matrixChannel.sendMessage(from, 'Okay, cancelled. Type /menu to see what else I can do.');
+    await matrixChannel.sendMessage(from, textFlowMessage('cancelled'));
     return { handled: true };
   }
   if (result.status === 'step' || result.status === 'aborted') {
@@ -281,7 +282,7 @@ async function advanceActiveTextFlow(from, text) {
       ? await textFlow().renderStep(from, definition, state.stepIndex, state.answers, state.context)
       : null;
     if (render) {
-      await matrixChannel.sendMessage(from, "Sorry, I didn't catch that. Please pick one of these -- or reply **cancel** to stop.");
+      await matrixChannel.sendMessage(from, textFlowMessage('retry'));
       await matrixChannel._sendTextFlowStep(from, render);
       return { handled: true };
     }

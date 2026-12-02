@@ -8,6 +8,7 @@
 
 const whatsappService = require('../whatsapp.service');
 const { logToFile } = require('../../utils/logger');
+const { localized } = require('./exam-checker.copy');
 
 class DeliveryService {
   /**
@@ -55,24 +56,24 @@ class DeliveryService {
     const studentCount = gradingResults.successful.length;
     const failedCount = gradingResults.failed.length;
 
-    let message = `✅ *Exam Grading Complete!*\n\n`;
-    message += `📊 *Summary:*\n`;
-    message += `• Students graded: ${studentCount}\n`;
+    let message = localized('gradingComplete', `✅ *Exam Grading Complete!*\n\n`);
+    message += localized('summary', `📊 *Summary:*\n`);
+    message += localized('studentsGraded', `• Students graded: ${studentCount}\n`, studentCount);
 
     if (failedCount > 0) {
-      message += `• Failed to grade: ${failedCount}\n`;
+      message += localized('failedToGrade', `• Failed to grade: ${failedCount}\n`, failedCount);
     }
 
     if (summary) {
-      message += `• Average score: ${summary.averagePercentage}%\n`;
-      message += `• Highest: ${summary.highestScore}%\n`;
-      message += `• Lowest: ${summary.lowestScore}%\n\n`;
+      message += localized('averageScore', `• Average score: ${summary.averagePercentage}%\n`, summary.averagePercentage);
+      message += localized('highest', `• Highest: ${summary.highestScore}%\n`, summary.highestScore);
+      message += localized('lowest', `• Lowest: ${summary.lowestScore}%\n\n`, summary.lowestScore);
 
       // Grade distribution
       if (summary.gradeDistribution) {
-        message += `📈 *Grade Distribution:*\n`;
+        message += localized('distribution', `📈 *Grade Distribution:*\n`);
         for (const [grade, count] of Object.entries(summary.gradeDistribution)) {
-          message += `${grade}: ${count} student${count !== 1 ? 's' : ''}\n`;
+          message += localized('distributionLine', `${grade}: ${count} student${count !== 1 ? 's' : ''}\n`, grade, count);
         }
       }
     }
@@ -91,7 +92,7 @@ class DeliveryService {
       if (imagesSent >= MAX_IMAGES) {
         await whatsappService.sendMessage(
           phoneNumber,
-          `📷 Showing first ${MAX_IMAGES} annotated exams. View all in the portal.`
+          localized('firstImages', `📷 Showing first ${MAX_IMAGES} annotated exams. View all in the portal.`, MAX_IMAGES)
         );
         break;
       }
@@ -102,7 +103,7 @@ class DeliveryService {
         try {
           // A URL, not a file path: sendImageFromUrl lets the channel driver
           // fetch it (an R2 object, or a file:// page kept on local disk).
-          await whatsappService.sendImageFromUrl(phoneNumber, imageUrl, `${studentImages.student}'s graded exam`);
+          await whatsappService.sendImageFromUrl(phoneNumber, imageUrl, localized('gradedExamCaption', `${studentImages.student}'s graded exam`, studentImages.student));
           imagesSent++;
 
           // Rate limiting
@@ -132,12 +133,12 @@ class DeliveryService {
       }
       card += `\n\n`;
 
-      card += `🎯 Score: ${marksAwarded}/${totalMarks} (${percentage}%)\n`;
-      card += `📊 Grade: ${grade}\n\n`;
+      card += localized('score', `🎯 Score: ${marksAwarded}/${totalMarks} (${percentage}%)\n`, marksAwarded, totalMarks, percentage);
+      card += localized('grade', `📊 Grade: ${grade}\n\n`, grade);
 
       // Question breakdown (brief)
       if (questionResults && questionResults.length <= 10) {
-        card += `*Question Breakdown:*\n`;
+        card += localized('breakdown', `*Question Breakdown:*\n`);
         for (const qr of questionResults) {
           const emoji = qr.marksAwarded === qr.maxMarks ? '✅' :
                        qr.marksAwarded > 0 ? '🟡' : '❌';
@@ -165,9 +166,9 @@ class DeliveryService {
     }
     const examUrl = `${portalBase}/portal/exams/${session.id}`;
 
-    const message = `🔗 *View & Edit Results*\n\n` +
+    const message = localized('portalMessage', `🔗 *View & Edit Results*\n\n` +
       `See detailed grades, edit marks, and download reports:\n${examUrl}\n\n` +
-      `💡 You can adjust any grades and add comments in the portal.`;
+      `💡 You can adjust any grades and add comments in the portal.`, examUrl);
 
     await whatsappService.sendMessage(phoneNumber, message, {
       preview_url: true
@@ -185,11 +186,11 @@ class DeliveryService {
    * Send error notification to user
    */
   static async sendErrorNotification(phoneNumber, sessionId, errorMessage) {
-    const message = `❌ *Exam Grading Error*\n\n` +
+    const message = localized('errorNotification', `❌ *Exam Grading Error*\n\n` +
       `Something went wrong while grading your exams.\n\n` +
       `Error: ${errorMessage}\n\n` +
       `Please try again by sending "check exams" and uploading the images again.\n\n` +
-      `If the problem persists, contact support.`;
+      `If the problem persists, contact support.`, errorMessage);
 
     await whatsappService.sendMessage(phoneNumber, message);
   }
@@ -203,7 +204,7 @@ class DeliveryService {
     // Only send updates at 25%, 50%, 75%
     if (![25, 50, 75].includes(percentage)) return;
 
-    const message = `⏳ Grading progress: ${completed}/${total} exams (${percentage}%)...`;
+    const message = localized('progress', `⏳ Grading progress: ${completed}/${total} exams (${percentage}%)...`, completed, total, percentage);
     await whatsappService.sendMessage(phoneNumber, message);
   }
 }

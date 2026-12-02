@@ -19,6 +19,7 @@
  */
 
 const { logToFile } = require('../../../utils/logger');
+const { message: textFlowMessage, MESSAGES: TEXT_FLOW_MESSAGES } = require('../text-flow-messages');
 const connection = require('../baileys-connection');
 const baileysChannel = require('../baileys-channel.service');
 const pendingOptions = require('../pending-options');
@@ -301,7 +302,7 @@ async function advanceActiveTextFlow(from, text) {
   });
 
   if (result.status === 'cancelled') {
-    await baileysChannel.sendMessage(from, 'Okay, cancelled. Type /menu to see what else I can do.');
+    await baileysChannel.sendMessage(from, textFlowMessage('cancelled'));
     return { handled: true };
   }
 
@@ -351,9 +352,13 @@ async function advanceActiveTextFlow(from, text) {
       ? await textFlow.renderStep(from, definition, state.stepIndex, state.answers, state.context)
       : null;
     if (render) {
+      // WhatsApp's English wording (single-asterisk bold) stays as it was; a
+      // pt-BR deployment gets the shared Portuguese line.
       await baileysChannel.sendMessage(
         from,
-        "Sorry, I didn't catch that. Please pick one of these — or reply *cancel* to stop."
+        textFlowMessage('retry') === TEXT_FLOW_MESSAGES.retry.en
+          ? "Sorry, I didn't catch that. Please pick one of these — or reply *cancel* to stop."
+          : textFlowMessage('retry')
       );
       await baileysChannel._sendTextFlowStep(from, render);
       return { handled: true };

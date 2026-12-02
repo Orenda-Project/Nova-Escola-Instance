@@ -25,20 +25,21 @@ const AttendanceDeliveryService = require('./attendance-delivery.service');
 const AttendanceDates = require('./attendance-dates');
 const { driverForIdentifier } = require('./messaging/channel-registry');
 const { logToFile } = require('../utils/logger');
+const { localized } = require('./attendance-copy');
 
-const CANCEL_WORDS = ['cancel', 'منسوخ'];
-const EVERYONE_PRESENT_KEYWORDS = ['everyone present', 'all present', 'سب حاضر', 'سب موجود', '3'];
+const CANCEL_WORDS = ['cancel', 'منسوخ', 'cancelar'];
+const EVERYONE_PRESENT_KEYWORDS = ['everyone present', 'all present', 'سب حاضر', 'سب موجود', '3', 'todos presentes', 'todos presente'];
 
 /** A head teacher who also teaches says "class attendance" to reach their class. */
 function requestedSubject(messageBody) {
-  return /\bclass\b|\bclasses\b|کلاس/i.test(String(messageBody || '')) ? 'class' : undefined;
+  return /\bclass\b|\bclasses\b|کلاس|\bturmas?\b/i.test(String(messageBody || '')) ? 'class' : undefined;
 }
 
 /** Why a named day was refused, in words. */
 function dateRefusal(error) {
-  if (error.error === 'future') return 'That day is in the future — attendance can only be marked for today or an earlier day.';
-  if (error.error === 'too_old') return `That day is more than ${error.maxBack} days ago, too far back to correct here.`;
-  return 'I could not read that date. Try "attendance yesterday", "attendance 30 sep" or "attendance 2026-09-30".';
+  if (error.error === 'future') return localized('dateFuture', 'That day is in the future — attendance can only be marked for today or an earlier day.');
+  if (error.error === 'too_old') return localized('dateTooOld', `That day is more than ${error.maxBack} days ago, too far back to correct here.`, error.maxBack);
+  return localized('dateUnreadable', 'I could not read that date. Try "attendance yesterday", "attendance 30 sep" or "attendance 2026-09-30".');
 }
 
 /**
@@ -67,14 +68,14 @@ async function sendMarkingForm(user, from, result) {
   if (driverForIdentifier(from) === 'slack') {
     await WhatsAppService.sendInteractiveButtons(from, {
       body: result.message,
-      buttons: [{ id: 'open_modal:attendance_mark', title: 'Mark Attendance' }],
+      buttons: [{ id: 'open_modal:attendance_mark', title: localized('markAttendanceButton', 'Mark Attendance') }],
     });
     return;
   }
   if (driverForIdentifier(from) === 'discord') {
     await WhatsAppService.sendInteractiveButtons(from, {
       body: result.message,
-      buttons: [{ id: 'discord_start_flow:attendance_mark', title: 'Mark Attendance' }],
+      buttons: [{ id: 'discord_start_flow:attendance_mark', title: localized('markAttendanceButton', 'Mark Attendance') }],
     });
     return;
   }
@@ -85,7 +86,7 @@ async function sendMarkingForm(user, from, result) {
   const isStaff = sessionState?.subject === 'staff';
   const displayName = result.selectedClass
     ? AttendanceConversationService.formatClassDisplayName(result.selectedClass)
-    : 'Class';
+    : localized('classFallback', 'Class');
   // Flow token: userId:target:date:sessionType:encodedName — everything the
   // submission handler needs, for a class (target = list id) or staff.
   const flowToken = markingFlowToken(user.id, {
@@ -101,9 +102,11 @@ async function sendMarkingForm(user, from, result) {
   const markingSent = await WhatsAppService.sendFlow(from, {
     flowId: process.env.ATTENDANCE_MARKING_FLOW_ID || '',
     flowKind: 'attendance-mark',
-    header: isStaff ? `📋 ${displayName} Staff Attendance` : `📋 ${displayName} Attendance`,
+    header: isStaff
+      ? localized('markingHeaderStaff', `📋 ${displayName} Staff Attendance`, displayName)
+      : localized('markingHeaderClass', `📋 ${displayName} Attendance`, displayName),
     body: result.message,
-    buttonText: 'Mark Attendance',
+    buttonText: localized('markAttendanceButton', 'Mark Attendance'),
     // Note: Don't specify screen for data_api_version 3.0+ flows with endpoint
     // The endpoint determines first screen via INIT response
     flowToken,
@@ -123,7 +126,7 @@ async function sendMarkingForm(user, from, result) {
       ...sessionState,
       state: AttendanceConversationService.STATES.AWAITING_MARKING_METHOD,
     });
-    await WhatsAppService.sendMessage(from, 'The marking form is not available on this channel. Reply *1* to mark by voice note, or *3* if everyone is present.');
+    await WhatsAppService.sendMessage(from, localized('formUnavailable', 'The marking form is not available on this channel. Reply *1* to mark by voice note, or *3* if everyone is present.'));
     logToFile('⚠️ Attendance marking flow unavailable on this channel', { userId: user.id });
   }
 }
@@ -153,14 +156,14 @@ async function generateAndDeliver(user, from, result) {
       logToFile('📋 Cleared session state after delivery failure', { userId: user.id, saved: deliveryResult.saved, error: deliveryResult.error });
       await WhatsAppService.sendMessage(from, deliveryResult.saved
         ? deliveryResult.error
-        : `Sorry, there was an error saving your attendance: ${deliveryResult.error}\n\nSay "attendance" to try again.`);
+        : localized('saveError', `Sorry, there was an error saving your attendance: ${deliveryResult.error}\n\nSay "attendance" to try again.`, deliveryResult.error));
     } else {
       logToFile('📋 Cleared session state after successful delivery', { userId: user.id });
     }
   } catch (deliveryError) {
     await AttendanceConversationService.clearSessionState(user.id);
     logToFile('Attendance delivery error - state cleared', { error: deliveryError.message, userId: user.id });
-    await WhatsAppService.sendMessage(from, 'Sorry, something went wrong delivering your attendance file. Say "attendance" to try again.');
+    await WhatsAppService.sendMessage(from, localized('deliveryError', 'Sorry, something went wrong delivering your attendance file. Say "attendance" to try again.'));
   }
 }
 
@@ -188,14 +191,14 @@ async function sendSetupFlow(user, from, result) {
   if (driverForIdentifier(from) === 'slack') {
     await WhatsAppService.sendInteractiveButtons(from, {
       body: result.message,
-      buttons: [{ id: 'open_modal:attendance', title: 'Set Up Class' }],
+      buttons: [{ id: 'open_modal:attendance', title: localized('setUpClassButton', 'Set Up Class') }],
     });
     return;
   }
   if (driverForIdentifier(from) === 'discord') {
     await WhatsAppService.sendInteractiveButtons(from, {
       body: result.message,
-      buttons: [{ id: 'discord_start_flow:attendance', title: 'Set Up Class' }],
+      buttons: [{ id: 'discord_start_flow:attendance', title: localized('setUpClassButton', 'Set Up Class') }],
     });
     return;
   }
@@ -203,9 +206,9 @@ async function sendSetupFlow(user, from, result) {
   const setupSent = await WhatsAppService.sendFlow(from, {
     flowId: process.env.ATTENDANCE_SETUP_FLOW_ID || '',
     flowKind: 'class-setup',
-    header: '📋 Class Setup',
+    header: localized('setupHeader', '📋 Class Setup'),
     body: result.message,
-    buttonText: 'Set Up Class',
+    buttonText: localized('setUpClassButton', 'Set Up Class'),
     screen: 'CLASS_INFO',
     flowToken: user.id, // Pass user ID so endpoint can create class for correct user
   });
@@ -268,7 +271,7 @@ async function handleInSession({ user, from, messageBody, typingController }) {
 
         case STATES.AWAITING_VOICE_INPUT:
           // Text when a voice note is expected — prompt, or switch to tapping.
-          if (messageBody === '2' || lower.includes('tap')) {
+          if (messageBody === '2' || lower.includes('tap') || lower.includes('tocar') || lower.includes('toque')) {
             await AttendanceConversationService.saveSessionState(user.id, {
               ...sessionState, state: STATES.AWAITING_MARKING_METHOD,
             });
@@ -276,7 +279,7 @@ async function handleInSession({ user, from, messageBody, typingController }) {
           } else {
             result = {
               action: 'PROMPT_VOICE',
-              message: 'Please send a *voice message* with your roll call.\n\nOr reply "2" to switch to Tap to Mark.'
+              message: localized('promptVoice', 'Please send a *voice message* with your roll call.\n\nOr reply "2" to switch to Tap to Mark.')
             };
           }
           break;
@@ -306,12 +309,12 @@ async function handleInSession({ user, from, messageBody, typingController }) {
             await AttendanceConversationService.clearSessionState(user.id);
             result = {
               action: 'ERROR',
-              message: 'Your previous attendance session timed out. Say "attendance" to start a new one.'
+              message: localized('timedOut', 'Your previous attendance session timed out. Say "attendance" to start a new one.')
             };
           } else {
             result = {
               action: 'PROCESSING',
-              message: 'Your attendance is being processed. Please wait a moment...'
+              message: localized('processing', 'Your attendance is being processed. Please wait a moment...')
             };
           }
           break;
@@ -321,7 +324,7 @@ async function handleInSession({ user, from, messageBody, typingController }) {
           await AttendanceConversationService.clearSessionState(user.id);
           result = {
             action: 'ERROR',
-            message: 'Something went wrong with attendance. Say "attendance" to start again.'
+            message: localized('unknownState', 'Something went wrong with attendance. Say "attendance" to start again.')
           };
       }
     }
@@ -354,7 +357,7 @@ async function handleTrigger({ user, from, messageBody, typingController }) {
     await respond(user, from, result);
   } catch (error) {
     logToFile('Error starting attendance session', { error: error.message, userId: user?.id });
-    await WhatsAppService.sendMessage(from, 'Sorry, something went wrong. Please try again.');
+    await WhatsAppService.sendMessage(from, localized('triggerError', 'Sorry, something went wrong. Please try again.'));
   }
   return true;
 }
