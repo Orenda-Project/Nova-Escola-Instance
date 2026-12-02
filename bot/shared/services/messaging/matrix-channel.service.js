@@ -398,9 +398,18 @@ function matrixErrorDetail(error) {
   return { message: redactUrl(error?.message), body: error?.body };
 }
 
-/** One structured line per outbound send -- no message bodies (teacher privacy). */
-function logOutbound(roomId, eventId, type) {
-  logToFile('✅ Matrix message sent', { channel: 'matrix', direction: 'outbound', roomId, eventId, type });
+/**
+ * LOG_MESSAGE_TEXT=true adds each message's text to its log line, so a test
+ * deployment's conversations can be reviewed (Matrix is end-to-end encrypted:
+ * the homeserver cannot show them). Off by default -- teacher privacy.
+ */
+const logsMessageText = () => /^(true|1|on)$/i.test(String(process.env.LOG_MESSAGE_TEXT || '').trim());
+
+/** One structured line per outbound send -- no message bodies unless LOG_MESSAGE_TEXT is on. */
+function logOutbound(roomId, eventId, type, text) {
+  const detail = { channel: 'matrix', direction: 'outbound', roomId, eventId, type };
+  if (logsMessageText() && typeof text === 'string') detail.text = text;
+  logToFile('✅ Matrix message sent', detail);
   // A reply ends "Rumi is typing…" in that room (a reaction is not a reply).
   if (type !== 'reaction') typingAnsweredBy(roomId, typingOrigin());
   // So a teacher's reply to this message in a group room counts as addressed
@@ -433,8 +442,9 @@ async function sendMessage(to, message) {
   try {
     const roomId = await getRoomId(to);
     const client = await getClient();
-    const eventId = await client.sendMessage(roomId, buildTextContent(message));
-    logOutbound(roomId, eventId, 'text');
+    const content = buildTextContent(message);
+    const eventId = await client.sendMessage(roomId, content);
+    logOutbound(roomId, eventId, 'text', content.body);
     return true;
   } catch (error) {
     logToFile('❌ Matrix: error sending message', { ...matrixErrorDetail(error) });
@@ -453,7 +463,7 @@ async function sendTextReturningId(to, message, opts = {}) {
       content['m.relates_to'] = { 'm.in_reply_to': { event_id: opts.contextMessageId } };
     }
     const eventId = await client.sendMessage(roomId, content);
-    logOutbound(roomId, eventId, 'text');
+    logOutbound(roomId, eventId, 'text', content.body);
     return eventId || null;
   } catch (error) {
     logToFile('❌ Matrix: error sending message (returning id)', { ...matrixErrorDetail(error) });
@@ -833,7 +843,7 @@ async function uploadAndSend(to, buffer, mimeType, filename, msgtype, rawCaption
     content.formatted_body = renderMarkdownToHtml(caption);
   }
   const eventId = await client.sendMessage(roomId, content);
-  logOutbound(roomId, eventId, msgtype);
+  logOutbound(roomId, eventId, msgtype, caption || undefined);
   return eventId;
 }
 

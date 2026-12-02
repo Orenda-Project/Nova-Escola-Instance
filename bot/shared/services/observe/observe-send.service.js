@@ -42,6 +42,7 @@
  */
 
 const crypto = require('crypto');
+const BUDGETS = require('./observe-llm-budgets');
 const fs = require('fs');
 const path = require('path');
 const { t, observeLang } = require('./observe-strings');
@@ -578,7 +579,7 @@ async function _extractNotes(session, coachName, teacherLang, material) {
       const GPT5MiniService = require('../gpt5-mini.service');
       const { result } = await GPT5MiniService.completeJson(
         TR.buildDebriefNotesPrompt(transcript, { coachName }, LANGUAGE_NAMES[teacherLang] || teacherLang),
-        { maxTokens: 2000, label: 'observeTeacherNotes' },
+        { maxTokens: BUDGETS.TEACHER_NOTES, label: 'observeTeacherNotes' },
       );
       notes = result;
     }

@@ -26,6 +26,7 @@ const { languageFor } = require('./observe-language');
 const { logToFile } = require('../../utils/logger');
 const ObserveState = require('./observe-state.service');
 const GPT5MiniService = require('../gpt5-mini.service');
+const BUDGETS = require('./observe-llm-budgets');
 const {
   buildGuidePrompt,
   validateGuide,
@@ -367,7 +368,7 @@ async function startDebrief(sessionId, from, user) {
   let guide;
   try {
     const { result } = await GPT5MiniService.completeJson(buildGuidePrompt(v2, { language: lang }), {
-      maxTokens: 4000, label: 'observeDebriefGuide',
+      maxTokens: BUDGETS.DEBRIEF_GUIDE, label: 'observeDebriefGuide',
     });
     validateGuide(result, S, lang);
     guide = result;
@@ -564,7 +565,7 @@ async function _deliverCoachFeedback(sessionId, coach, from, feedback, S, lang, 
  */
 async function coachFeedbackWithRepair(prompt, sessionId) {
   const { validateCoachFeedback } = require('./observe-coach-feedback');
-  const { result } = await GPT5MiniService.completeJson(prompt, { maxTokens: 6000, label: 'observeCoachFeedback' });
+  const { result } = await GPT5MiniService.completeJson(prompt, { maxTokens: BUDGETS.COACH_FEEDBACK, label: 'observeCoachFeedback' });
   try {
     validateCoachFeedback(result);
     return result;
@@ -572,7 +573,7 @@ async function coachFeedbackWithRepair(prompt, sessionId) {
     logToFile('⚠️ observe debrief: feedback failed validation — one guided repair', { sessionId, error: vErr.message });
     const repairPrompt = `${prompt}\n\nIMPORTANT — your previous answer was rejected by a strict validator with this error:\n"${vErr.message}"\nProduce the SAME JSON shape again, corrected so the validator passes. Stay faithful to the transcript; fix only what the error names. Remember the hard rules: a harmful debrief (teacher disparaged, or feedback aimed at the person not the moves) must have wins: [], NO praise_line, and a filled concern {what_happened, why_it_matters, instead}; a non-harmful one needs a praise_line and exactly 2 wins, each with behaviour + evidence; no number, score or percentage anywhere.`;
     const { result: repaired } = await GPT5MiniService.completeJson(repairPrompt, {
-      maxTokens: 6000, label: 'observeCoachFeedbackRepair',
+      maxTokens: BUDGETS.COACH_FEEDBACK_REPAIR, label: 'observeCoachFeedbackRepair',
     });
     validateCoachFeedback(repaired);   // still strict — throws on a second miss
     return repaired;
