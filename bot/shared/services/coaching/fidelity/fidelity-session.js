@@ -5,39 +5,10 @@
  */
 const { computeLpFidelity, resolveFidelitySources } = require('./fidelity-orchestrator');
 const { renderLinkedPlanText } = require('./lesson-plan-text');
+const { waitForUploadedPlan } = require('../lesson-plan-wait');
 
 function log(message, detail) {
   try { require('../../../utils/logger').logToFile(message, detail); } catch (_) { /* never fails a grading */ }
-}
-
-const DEFAULT_PLAN_WAIT_SECONDS = 90;
-
-function planWaitMs() {
-  const n = Number(process.env.LP_FIDELITY_PLAN_WAIT_SECONDS);
-  return (Number.isFinite(n) && n >= 0 ? n : DEFAULT_PLAN_WAIT_SECONDS) * 1000;
-}
-
-/**
- * An uploaded plan is read by a job queued at the same moment as the analysis, so the analysis can start before the
- * plan's text exists. While the upload is still being read, wait for it (polling the session) rather than grade
- * "no plan" and recover later. Returns the session with the plan's fields refreshed.
- */
-async function waitForPlanText(session, pollMs) {
-  const deadline = Date.now() + planWaitMs();
-  let current = session;
-  const supabase = require('../../../config/supabase');
-  while (Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, pollMs));
-    const { data } = await supabase
-      .from('coaching_sessions')
-      .select('lesson_plan_text, lesson_plan_link_method, lesson_plan_extraction_status, linked_lesson_plan_id')
-      .eq('id', session.id)
-      .maybeSingle();
-    if (data) current = { ...current, ...data };
-    if (!data || current.lesson_plan_extraction_status !== 'pending') break;
-  }
-  log('[lp-fidelity] waited for the uploaded plan', { sessionId: session.id, found: !!current.lesson_plan_text });
-  return current;
 }
 
 /**
@@ -90,9 +61,7 @@ async function computeFidelityForSession(session, opts = {}) {
   const render = opts.renderLinkedPlanText || renderLinkedPlanText;
   const compute = opts.computeLpFidelity || computeLpFidelity;
   let s = session || {};
-  if (opts.waitForPlan && s.id && !s.lesson_plan_text && s.lesson_plan_extraction_status === 'pending') {
-    s = await waitForPlanText(s, opts.pollMs || 3000);
-  }
+  if (opts.waitForPlan) s = await waitForUploadedPlan(s, { pollMs: opts.pollMs });
 
   let linkedPlanText = null;
   if (!s.lesson_plan_text && s.linked_lesson_plan_id) {

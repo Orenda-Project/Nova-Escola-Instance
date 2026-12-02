@@ -64,7 +64,7 @@ ${beat}
 - GENDER-NEUTRALITY PRINCIPLE: the question must NEVER require knowing the teacher's gender. ${gender_hint}
 - SUBJECT-MATTER TERMS STAY IN ENGLISH (Latin) inside the question — grammar/science/maths terms (proper noun, photosynthesis, place value) and any English word she used. Helps TTS + matches how teachers code-switch.
 - REMIND WHEN it happened + just enough specific detail to place her back in the moment, then stop. NEVER raw MM:SS. NEVER say "Q1/Q2". Open ending.
-- NO HONORIFICS when you ADDRESS her: use the bare first name ("${firstName || 'Afshan'}") or none — never "${firstName || 'Afshan'} ji", never "Mwalimu"/"Teacher"/"Madam" as a form of address. (You MAY still quote her or a student's exact words verbatim even if the transcript labels a line "Mwalimu:" — quoting the moment is not addressing her by an honorific.)
+- NO HONORIFICS when you ADDRESS her: ${firstName ? `use the bare first name ("${firstName}") or none — never "${firstName} ji"` : 'you do not know her name, so address her by NO name at all — never invent one'}, never "Mwalimu"/"Teacher"/"Madam" as a form of address. (You MAY still quote her or a student's exact words verbatim even if the transcript labels a line "Mwalimu:" — quoting the moment is not addressing her by an honorific.)
 - LENGTH: aim for ≤75 words. Cut padding — no "I am wondering", no restating the question twice. But NEVER sacrifice the insight to hit the limit: depth lives in the question's structure, not word count.`;
 }
 
