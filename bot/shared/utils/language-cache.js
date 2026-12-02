@@ -368,8 +368,25 @@ async function getLanguageStats() {
 
 // Phone-based function removed - use setUserLanguage(user.id, languageCode) instead
 
+/**
+ * The language to answer this user in, for callers that already hold the user
+ * row (button and list callbacks in whatsapp-bot.js). A single-language
+ * deployment (FORCED_LANGUAGE) always wins; then the row's own
+ * preferred_language; then the stored preference.
+ *
+ * @param {{id?: string, preferred_language?: string}|null} user users row
+ * @returns {Promise<string>} language code
+ */
+async function languageForUser(user) {
+  const forced = getForcedLanguage();
+  if (forced) return forced;
+  if (user && VALID_LANGUAGES.includes(user.preferred_language)) return user.preferred_language;
+  return user && user.id ? getUserLanguage(user.id) : DEFAULT_LANGUAGE;
+}
+
 module.exports = {
   getUserLanguage,
+  languageForUser,
   setUserLanguage,
   setLanguageLock,
   clearUserLanguageCache,

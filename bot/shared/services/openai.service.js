@@ -882,7 +882,7 @@ Return ONLY one word: lesson_plan, presentation, video, quiz, or general`
         messages: [
           {
             role: 'system',
-            content: 'Extract the main topic from the user message. Return ONLY the topic, nothing else. If the message is in Urdu, return the topic in English for API use.'
+            content: 'Extract the main topic from the user message. Return ONLY the topic, nothing else. If the message is in Urdu, return the topic in English for API use. Otherwise write the topic in the same language as the message and never translate it ("Reprodução para o 2º ano" stays "Reprodução para o 2º ano").'
           },
           {
             role: 'user',

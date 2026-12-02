@@ -30,7 +30,7 @@ const { routeTestPaperSelection, routeTestPaperDocument } = require('./shared/ha
 const { logToFile, LOGS_DIR } = require('./shared/utils/logger');
 const validators = require('./shared/utils/validators');
 const constants = require('./shared/utils/constants');
-const { setUserLanguage, setLanguageLock } = require('./shared/utils/language-cache');
+const { setUserLanguage, setLanguageLock, languageForUser } = require('./shared/utils/language-cache');
 
 // Import Database helpers
 const { getOrCreateUser, getOrCreateUserByChannel, trackChatStart } = require('./shared/database/bot-helpers');
@@ -743,7 +743,7 @@ async function handleWebhookPost(req, res) {
               questions,
               updatedFlow.answers,
               assessment?.grade_level || 2,
-              user.language || 'en'
+              await languageForUser(user)
             );
 
             // Store results
@@ -765,7 +765,7 @@ async function handleWebhookPost(req, res) {
               assessmentId,
               user.id,
               from,
-              user.language || 'en'
+              await languageForUser(user)
             );
           }
         } else {
@@ -1129,7 +1129,7 @@ async function handleWebhookPost(req, res) {
             user,
             from,
             buttonPayload,
-            user.language || 'en'
+            await languageForUser(user)
           );
         } else {
           logToFile('⚠️ No user found for menu button', { buttonPayload, from });
@@ -1400,7 +1400,7 @@ async function handleWebhookPost(req, res) {
         const classId = listId.slice('quiz_class_'.length);
         try {
           const QuizOrchestrator = require('./shared/services/quiz/quiz-orchestrator.service');
-          await QuizOrchestrator.continueWithClass(user, from, classId, user.language || 'en');
+          await QuizOrchestrator.continueWithClass(user, from, classId, await languageForUser(user));
         } catch (quizErr) {
           logToFile('❌ quiz class selection failed', { classId, error: quizErr.message });
           await WhatsAppService.sendMessage(from, 'Sorry, something went wrong. Please try /quiz again.');
@@ -1642,7 +1642,7 @@ async function handleWebhookPost(req, res) {
             user,
             from,
             listId,
-            user.language || 'en'
+            await languageForUser(user)
           );
         } else {
           logToFile('⚠️ No user found for menu list selection', { listId, from });
