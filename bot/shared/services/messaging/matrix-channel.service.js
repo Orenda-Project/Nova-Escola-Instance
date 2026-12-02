@@ -51,6 +51,7 @@ const { prefixFor } = require('./channel-registry');
 const matrixIdentity = require('./matrix-identity');
 const pendingOptions = require('./pending-options');
 const { channelCommandCopy } = require('./command-words');
+const OutboundLanguage = require('./outbound-language-guard');
 const { audioKind } = require('./audio-kind');
 
 const META_SOURCE_PATH = path.join(__dirname, 'meta-channel.service.js');
@@ -442,7 +443,8 @@ async function sendMessage(to, message) {
   try {
     const roomId = await getRoomId(to);
     const client = await getClient();
-    const content = buildTextContent(message);
+    // A FORCED_LANGUAGE deployment never sends English (outbound-language-guard.js).
+    const content = buildTextContent(await OutboundLanguage.ensure(message));
     const eventId = await client.sendMessage(roomId, content);
     logOutbound(roomId, eventId, 'text', content.body);
     return true;
@@ -456,7 +458,8 @@ async function sendTextReturningId(to, message, opts = {}) {
   try {
     const roomId = await getRoomId(to);
     const client = await getClient();
-    const content = buildTextContent(message);
+    // A FORCED_LANGUAGE deployment never sends English (outbound-language-guard.js).
+    const content = buildTextContent(await OutboundLanguage.ensure(message));
     // Matrix's quote-equivalent is a real rich reply relation, not an
     // approximated thread the way Slack's thread_ts is.
     if (opts.contextMessageId) {
@@ -822,7 +825,7 @@ function voiceMessageFields(buffer) {
 
 /** Uploads a buffer to the homeserver's media repo, then sends it as the given msgtype. Returns the event id. */
 async function uploadAndSend(to, buffer, mimeType, filename, msgtype, rawCaption, { voice = false } = {}) {
-  const caption = commandCopy(rawCaption);
+  const caption = commandCopy(await OutboundLanguage.ensure(rawCaption));
   const roomId = await getRoomId(to);
   const client = await getClient();
   const media = await uploadForRoom(client, roomId, buffer, mimeType, filename);
