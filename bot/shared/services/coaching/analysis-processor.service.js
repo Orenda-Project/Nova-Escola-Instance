@@ -22,6 +22,7 @@ const { selectFramework } = require('./frameworks/framework-selector');
 const { getCoachingMessage } = require('../../config/coaching-messages');
 const { isFidelityEnabled } = require('./fidelity/fidelity-orchestrator');
 const { computeFidelityForSession, applyFrameworkFidelity } = require('./fidelity/fidelity-session');
+const { waitForUploadedPlan } = require('./lesson-plan-wait');
 
 /**
  * Look up the teacher's preferred language for a coaching session.
@@ -74,16 +75,20 @@ class AnalysisProcessorService {
       logToFile('🔄 Starting pedagogical analysis', { coachingSessionId });
 
       // Get session data
-      const { data: session, error: sessionError } = await supabase
+      const { data: loadedSession, error: sessionError } = await supabase
         .from('coaching_sessions')
         .select('*, users!inner(phone_number, first_name, last_name)')
         .eq('id', coachingSessionId)
         .single();
 
-      if (sessionError || !session) {
+      if (sessionError || !loadedSession) {
         logToFile('❌ Session query error', { sessionError, coachingSessionId });
         throw new Error('Coaching session not found');
       }
+
+      // An uploaded plan is read by a job queued alongside this one: wait for it (bounded) so the lesson is
+      // scored against the plan the teacher just sent, not as if there were none.
+      const session = await waitForUploadedPlan(loadedSession);
 
       const from = payload.from || session.users.phone_number;
       // A coach's observation of a teacher (/observe), read from the ROW. The
@@ -169,7 +174,7 @@ class AnalysisProcessorService {
         // against the plan the COACH linked (observe-plan.service) — so it waits for an open plan question first.
         !fidelityOn ? Promise.resolve(null)
           : isObservation ? _observationPlanRow(session).then((row) => { observedRow = row; return computeFidelityForSession(row); })
-            : computeFidelityForSession(session, { waitForPlan: true }),
+            : computeFidelityForSession(session), // the plan was already waited for above
       ]);
       if (analysisSettled.status === 'rejected') throw analysisSettled.reason;
       const analysisResult = analysisSettled.value;

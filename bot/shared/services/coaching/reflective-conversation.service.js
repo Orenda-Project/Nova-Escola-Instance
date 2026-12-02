@@ -41,7 +41,7 @@ class ReflectiveConversationService {
       // Get session data including full transcript and user_id
       const { data: session, error: sessionError } = await supabase
         .from('coaching_sessions')
-        .select('analysis_data, conversation_state, transcript_text, user_id')
+        .select('analysis_data, conversation_state, transcript_text, user_id, users(first_name)')
         .eq('id', coachingSessionId)
         .single();
 
@@ -69,7 +69,11 @@ class ReflectiveConversationService {
       // question per language so the teacher still receives a prompt instead
       // of an outage.
       const corpus = session.analysis_data && session.analysis_data.reflective_corpus;
-      const teacherFirstName = (session.analysis_data && session.analysis_data.teacherFirstName) || '';
+      // The teacher's bare first name for the question to address. analysis_data rarely carries it, so the
+      // users row is the source; with neither, the question addresses nobody by name.
+      const teacherFirstName = (session.analysis_data && session.analysis_data.teacherFirstName)
+        || (session.users && session.users.first_name)
+        || '';
 
       let question;
       if (corpus) {
