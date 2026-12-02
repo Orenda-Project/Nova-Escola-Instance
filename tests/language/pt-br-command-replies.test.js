@@ -136,7 +136,7 @@ jest.mock('../../bot/shared/services/quiz/transcript-quiz-list.service', () => (
 // ── the far end of each command ──
 jest.mock('../../bot/shared/services/menu.service', () => ({
   sendMenu: record('menu.sendMenu', true),
-  _handleLessonPlanningChoice: jest.fn(),
+  _handleLessonPlanningChoice: record('menu.lessonPlanning', true),
   _handleMediaLibraryChoice: jest.fn(),
   _handleClassroomCoachingChoice: jest.fn(),
   checkAwaitingLessonPlanTopic: jest.fn().mockResolvedValue(false),

@@ -128,3 +128,61 @@ describeWithBotDeps('a text reply to a reflective question, through the real tex
     expect(t.sent[t.sent.length - 1]).toMatch(/começar do zero/);
   });
 });
+
+/**
+ * A command is never the answer to a reflective question. "/lessonplan" sent
+ * while question 1 was open was saved as the answer and question 2 came back
+ * as a voice note; "menu" was swallowed the same way. And when a command opens
+ * its own flow (lessonplan asks for a topic), the reply to THAT question
+ * belongs to it, not to the coaching session still waiting in the background.
+ */
+describeWithBotDeps('a command while a reflective question is waiting', () => {
+  const savedForced = process.env.FORCED_LANGUAGE;
+  beforeEach(() => { process.env.FORCED_LANGUAGE = 'pt-BR'; });
+  afterEach(() => { if (savedForced === undefined) delete process.env.FORCED_LANGUAGE; else process.env.FORCED_LANGUAGE = savedForced; });
+  const LP_TOPIC_KEY = 'user:u1:awaiting_lesson_plan_topic';
+
+  test.each(['lessonplan', '/lessonplan', 'lesson plan'])('"%s" asks for the topic and is not saved as the answer', async (body) => {
+    const t = load();
+    await t.handleTextMessage({ id: 'm1' }, FROM, body, USER);
+    expect(t.handleReflectiveResponse).not.toHaveBeenCalled();
+    expect(t.sent[t.sent.length - 1]).toMatch(/Sobre qual tema/);
+    expect(t.redisStore.has(LP_TOPIC_KEY)).toBe(true);
+  });
+
+  test('the topic sent next goes to the lesson plan, not to the coaching question', async () => {
+    const t = load();
+    await t.handleTextMessage({ id: 'm1' }, FROM, 'lessonplan', USER);
+    await t.handleTextMessage({ id: 'm2' }, FROM, 'Frações para o 5º ano', USER);
+    expect(t.handleReflectiveResponse).not.toHaveBeenCalled();
+    expect(t.redisStore.has(LP_TOPIC_KEY)).toBe(false);
+  });
+
+  test.each(['/menu', 'menu'])('"%s" is not saved as the answer', async (body) => {
+    const t = load();
+    await t.handleTextMessage({ id: 'm1' }, FROM, body, USER);
+    expect(t.handleReflectiveResponse).not.toHaveBeenCalled();
+  });
+
+  test('over a day later, a command runs without the unfinished-session prompt', async () => {
+    const t = load({ updated_at: new Date(Date.now() - 26 * HOUR).toISOString() });
+    await t.handleTextMessage({ id: 'm1' }, FROM, 'lessonplan', USER);
+    expect(t.sent.join('\n')).not.toMatch(/Concluir a sessão/);
+    expect(t.sent[t.sent.length - 1]).toMatch(/Sobre qual tema/);
+  });
+
+  test('a command while the 1/2/3 choice is open runs instead of "reply 1, 2 or 3"', async () => {
+    const t = load({ updated_at: new Date(Date.now() - 26 * HOUR).toISOString() });
+    await t.handleTextMessage({ id: 'm1' }, FROM, 'oi', USER);
+    await t.handleTextMessage({ id: 'm2' }, FROM, 'lessonplan', USER);
+    expect(t.sent[t.sent.length - 1]).toMatch(/Sobre qual tema/);
+    expect(t.sent.join('\n')).not.toMatch(/responda com \*1\*/i);
+  });
+
+  test('after the command, a plain reply still answers the question', async () => {
+    const t = load();
+    await t.handleTextMessage({ id: 'm1' }, FROM, 'menu', USER);
+    await t.handleTextMessage({ id: 'm2' }, FROM, 'Eu quis valorizar a resposta dela.', USER);
+    expect(t.handleReflectiveResponse).toHaveBeenCalledWith('cs1', FROM, 'Eu quis valorizar a resposta dela.', 'text', 'pt-BR');
+  });
+});

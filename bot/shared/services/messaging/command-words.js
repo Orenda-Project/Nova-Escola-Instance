@@ -40,7 +40,7 @@ const { isQuizMenuRequest } = require('../quiz/quiz-menu-request');
  */
 const COMMAND_WORDS = Object.freeze([
   'menu', 'register', 'language', 'settings', 'status', 'portal',
-  'quiz', 'video',
+  'quiz', 'video', 'lessonplan', 'lesson plan',
   'reading test', 'readingtest',
   'testpaper', 'test paper', 'mypapers', 'my papers',
   'homework', 'editclass', 'addclass', 'attendance',
