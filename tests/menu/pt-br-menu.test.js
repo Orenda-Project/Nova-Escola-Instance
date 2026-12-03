@@ -15,10 +15,17 @@ describe('feature menu copy', () => {
   const { featureMenuFor } = require('../../bot/shared/services/messaging/feature-menu-copy');
 
   it('has a Portuguese menu with WhatsApp-sized labels', () => {
+    // Every entry switched on, so every label is measured (video and the portal
+    // are offered only when their feature can run — see feature-menu-copy.js).
+    const saved = { v: process.env.VIDEO_GENERATION_ENABLED, k: process.env.KIE_API_KEY, p: process.env.PORTAL_URL };
+    Object.assign(process.env, { VIDEO_GENERATION_ENABLED: 'true', KIE_API_KEY: 'kie', PORTAL_URL: 'https://p.example.org' });
     const menu = featureMenuFor('pt-BR');
+    for (const [k, v] of [['VIDEO_GENERATION_ENABLED', saved.v], ['KIE_API_KEY', saved.k], ['PORTAL_URL', saved.p]]) {
+      if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
     expect(menu.header).toMatch(/posso fazer/);
     expect(menu.options.map((o) => o.id)).toEqual(
-      expect.arrayContaining(['menu_lesson_plan', 'menu_coaching', 'menu_video', 'menu_other']));
+      expect.arrayContaining(['menu_lesson_plan', 'menu_pic_lp', 'menu_coaching', 'menu_exam', 'menu_video', 'menu_portal', 'menu_other']));
     expect([...menu.button].length).toBeLessThanOrEqual(20);
     menu.options.forEach((o) => {
       expect([...o.title].length).toBeLessThanOrEqual(24);

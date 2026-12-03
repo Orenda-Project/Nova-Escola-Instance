@@ -11,7 +11,7 @@ const { logToFile } = require('../../utils/logger');
 const { getUserLanguage } = require('../../utils/language-cache');
 const PicLpSession = require('./pic-lp-session.service');
 
-const MAX_PIC_LP_PAGES = 5;
+const { MAX_PIC_LP_PAGES } = require('./pic-lp-limits');
 const PAGE_TIMEOUT_MS = 120000; // 2 minutes — matches coaching
 
 // Receipt-notification debounce. When teachers send multiple photos in quick
