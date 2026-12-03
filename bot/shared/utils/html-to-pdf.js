@@ -23,8 +23,60 @@
  */
 
 const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const { chromium } = require('playwright-core');
 const { logToFile } = require('./logger');
+
+// The fonts the bot ships (Lexend, Fraunces, Noto Nastaliq/Naskh).
+const BUNDLED_FONTS_DIR = path.join(__dirname, '..', 'fonts');
+
+const xmlEscape = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/**
+ * A fontconfig file that keeps whatever fonts Chromium would see anyway and
+ * adds the bundled ones as system fonts. A host whose Chromium has NO system
+ * fonts (a Nixpacks image with only `chromium` added) drew every image with
+ * no text at all — not even the @font-face fonts embedded in the page — so
+ * the commitment card and report arrived blank. Written once per process.
+ *
+ * @returns {string|null} path to the config, or null when it can't be written
+ */
+let _fontConfigPath;
+function bundledFontConfig() {
+  if (_fontConfigPath !== undefined) return _fontConfigPath;
+  try {
+    const dir = path.join(os.tmpdir(), `rumi-fontconfig-${process.pid}`);
+    fs.mkdirSync(path.join(dir, 'cache'), { recursive: true });
+    const inherited = process.env.FONTCONFIG_FILE || '/etc/fonts/fonts.conf';
+    const conf = [
+      '<?xml version="1.0"?>',
+      '<!DOCTYPE fontconfig SYSTEM "fonts.dtd">',
+      '<fontconfig>',
+      `  <include ignore_missing="yes">${xmlEscape(inherited)}</include>`,
+      `  <dir>${xmlEscape(BUNDLED_FONTS_DIR)}</dir>`,
+      // Rendering defaults a desktop config would supply; without them glyph
+      // spacing drifts ("estudant e") on a host that has no config of its own.
+      '  <match target="font">',
+      '    <edit name="antialias" mode="assign"><bool>true</bool></edit>',
+      '    <edit name="hinting" mode="assign"><bool>true</bool></edit>',
+      '    <edit name="hintstyle" mode="assign"><const>hintslight</const></edit>',
+      '    <edit name="rgba" mode="assign"><const>none</const></edit>',
+      '    <edit name="lcdfilter" mode="assign"><const>lcddefault</const></edit>',
+      '  </match>',
+      `  <cachedir>${xmlEscape(path.join(dir, 'cache'))}</cachedir>`,
+      '</fontconfig>',
+      '',
+    ].join('\n');
+    const file = path.join(dir, 'fonts.conf');
+    fs.writeFileSync(file, conf);
+    _fontConfigPath = file;
+  } catch (error) {
+    logToFile('⚠️ Could not write the bundled-fonts config (images may lack text on hosts without fonts)', { error: error.message });
+    _fontConfigPath = null;
+  }
+  return _fontConfigPath;
+}
 
 function resolveChromiumPath() {
   // Explicit env vars first (PLAYWRIGHT_* preferred; PUPPETEER_* accepted for
@@ -71,6 +123,10 @@ async function getBrowser() {
 
       // Use system Chromium when present so we don't pull the bundled
       // Playwright binary into the build image.
+      // The bundled fonts as system fonts (see bundledFontConfig).
+      const fontConfig = bundledFontConfig();
+      if (fontConfig) launchOptions.env = { ...process.env, FONTCONFIG_FILE: fontConfig };
+
       const execPath = resolveChromiumPath();
       if (execPath) {
         launchOptions.executablePath = execPath;
@@ -251,4 +307,5 @@ process.on('exit', () => {
 process.on('SIGINT', () => closeBrowser().finally(() => process.exit()));
 process.on('SIGTERM', () => closeBrowser().finally(() => process.exit()));
 
-module.exports = { htmlToPdf, htmlToImage, closeBrowser };
+module.exports = {
+  _bundledFontConfig: bundledFontConfig, htmlToPdf, htmlToImage, closeBrowser };
