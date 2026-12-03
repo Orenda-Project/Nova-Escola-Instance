@@ -20,6 +20,8 @@
 const { isCanvasAvailable, getCanvas } = require('./canvas-loader');
 const { logToFile } = require('./logger');
 const { getClient } = require('../services/llm-client');
+const { isPortugueseReading } = require('../services/reading/reading-language');
+const { ptBrWordListPrompt, PT_BR_HIGH_FREQUENCY_WORDS } = require('../services/reading/pt-br-passage-prompts');
 
 const openai = getClient();
 
@@ -43,6 +45,10 @@ const LINE_HEIGHT_MULTIPLIER = 1.8; // Consistent with word rendering
 async function generateRandomWords(wordCount, gradeLevel, language) {
   if (wordCount !== 14) {
     throw new Error(`requires exactly 14 words, got ${wordCount}`);
+  }
+
+  if (isPortugueseReading(language)) {
+    return generatePortugueseWords(wordCount, gradeLevel);
   }
 
   try {
@@ -138,6 +144,55 @@ Example output format: word1, word2, word3, ...`;
     });
     throw error;
   }
+}
+
+/** A single lower-case Portuguese word (letters, accents allowed). */
+const PT_WORD = /^[a-zà-öø-ÿ]+$/;
+
+/**
+ * 14 high-frequency Brazilian Portuguese words: the model's picks (pinned to
+ * pt-BR), keeping only real single words, topped up from the curated list when
+ * the model returns too few — the grid must never fail for want of words.
+ *
+ * @param {number} wordCount must be 14
+ * @param {number} gradeLevel
+ * @returns {Promise<string[]>}
+ */
+async function generatePortugueseWords(wordCount, gradeLevel) {
+  let picked = [];
+  try {
+    const response = await openai.chat.completions.create({
+      model: 'gpt-4o',
+      messages: [
+        { role: 'system', content: 'You are an expert in early-grade literacy in Brazil and age-appropriate Brazilian Portuguese vocabulary.' },
+        { role: 'user', content: ptBrWordListPrompt(gradeLevel) },
+      ],
+      temperature: 0.8,
+      max_tokens: 500,
+    });
+    picked = String(response.choices[0].message.content || '')
+      .split(/[,\n]/)
+      .map((w) => w.trim().normalize('NFC').toLowerCase());
+  } catch (error) {
+    logToFile('⚠️ pt-BR word generation failed, using the curated list', { error: error.message });
+  }
+
+  const words = [];
+  for (const w of [...picked, ...shuffleCopy(PT_BR_HIGH_FREQUENCY_WORDS)]) {
+    if (words.length >= wordCount) break;
+    if (PT_WORD.test(w) && !words.includes(w)) words.push(w);
+  }
+  logToFile('✅ pt-BR word selection complete', { gradeLevel, fromModel: picked.length, words: words.join(', ') });
+  return words;
+}
+
+function shuffleCopy(list) {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
 }
 
 /**

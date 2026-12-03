@@ -8,6 +8,9 @@
  * Public API:
  *   renderReadingReportHtml(reportData) → string  (full HTML doc)
  *
+ * A pt-BR report (language 'pt-BR') renders the Portuguese body from
+ * reading-report-pt-br.js: Portuguese labels, CAEd reader profile, no benchmark.
+ *
  * Conditional sections (gated explicitly):
  *   - Pronunciation Errors + Pronunciation Assessment: only when
  *     language='en' AND pronunciation_data is present
@@ -21,6 +24,8 @@
 
 const fs = require('fs');
 const path = require('path');
+const { isPortugueseReading } = require('../services/reading/reading-language');
+const { renderPtBrReadingReportBody } = require('./reading-report-pt-br');
 
 const FONT_DIR = path.join(__dirname, '..', 'fonts');
 const ASSETS_DIR = path.join(__dirname, '..', 'assets');
@@ -467,6 +472,23 @@ html, body { font-family:'Lexend', sans-serif; font-size:10pt; color:#000; backg
 function renderReadingReportHtml(reportData) {
   const fonts = getFonts();
   const logo = getLogo();
+
+  // Brazilian Portuguese: Portuguese labels and a CAEd reader profile instead
+  // of the benchmark section (reading-report-pt-br.js); same stylesheet.
+  if (isPortugueseReading(reportData.language)) {
+    const name = escapeHtml(String(reportData.studentIdentifier || '').normalize('NFC'));
+    return `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Avaliação de leitura — ${name}</title>
+<style>${buildStyles(fonts)}</style>
+</head>
+<body>
+${renderPtBrReadingReportBody(reportData, { escapeHtml, fmtTime, logoB64: logo })}
+</body>
+</html>`;
+  }
 
   return `<!DOCTYPE html>
 <html lang="en">

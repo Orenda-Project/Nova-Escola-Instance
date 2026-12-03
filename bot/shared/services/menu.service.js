@@ -2,6 +2,7 @@ const supabase = require('../config/supabase');
 const { getUserLanguage } = require('../utils/language-cache');
 const { getForcedLanguage } = require('../config/supported-languages');
 const { isReadingAvailable, readingUnavailableMessage } = require('./reading/reading-availability');
+const { MESSAGES: READING_PT_BR_MESSAGES, FLOW_INVITE: READING_FLOW_INVITE_PT_BR } = require('./reading/pt-br-reading-copy');
 const { logToFile } = require('../utils/logger');
 const WhatsAppService = require('./whatsapp.service');
 const { getClient } = require('./llm-client');
@@ -136,7 +137,7 @@ class MenuService {
           break;
 
         case 'menu_reading':
-          // A deployment forced to a language without reading norms (e.g. pt-BR) says so plainly.
+          // A deployment forced to a language without a reading path says so plainly.
           if (!isReadingAvailable(language)) {
             await WhatsAppService.sendMessage(from, readingUnavailableMessage(language));
             break;
@@ -160,10 +161,12 @@ class MenuService {
             flowId: process.env.READING_ASSESSMENT_FLOW_ID,
             flowKind: 'reading-assessment',
             flowToken: `${user.id}:reading-assessment:${Date.now()}`,
-            header: '📚 Reading Assessment',
-            body: 'Let\'s set up a reading assessment for your student. This will help measure their reading fluency and comprehension.',
-            footer: 'Takes about 5-10 minutes',
-            buttonText: 'Start Assessment',
+            ...(language === 'pt-BR' ? READING_FLOW_INVITE_PT_BR : {
+              header: '📚 Reading Assessment',
+              body: 'Let\'s set up a reading assessment for your student. This will help measure their reading fluency and comprehension.',
+              footer: 'Takes about 5-10 minutes',
+              buttonText: 'Start Assessment',
+            }),
             screen: 'BASIC_INFO'  // Multi-screen flow v3: first screen
           });
 
@@ -174,13 +177,15 @@ class MenuService {
             // A native Flow IS configured here, so false means the send itself
             // failed (a passing Graph error): the assessment exists, try again.
             logToFile('⚠️ Reading assessment flow send failed (menu)', { userId: user.id });
-            await WhatsAppService.sendMessage(from,
-              "I couldn't open the reading assessment right now. Please try again in a moment, or type /menu.");
+            await WhatsAppService.sendMessage(from, language === 'pt-BR'
+              ? READING_PT_BR_MESSAGES.flowSendFailed
+              : "I couldn't open the reading assessment right now. Please try again in a moment, or type /menu.");
           } else {
             // Not an exception: this channel simply cannot offer the assessment.
             logToFile('⚠️ Reading assessment unavailable on this channel (menu)', { userId: user.id });
-            await WhatsAppService.sendMessage(from,
-              'The reading assessment is not set up on this deployment yet. Type /menu to see what else I can do.');
+            await WhatsAppService.sendMessage(from, language === 'pt-BR'
+              ? READING_PT_BR_MESSAGES.notConfigured
+              : 'The reading assessment is not set up on this deployment yet. Type /menu to see what else I can do.');
           }
           break;
 

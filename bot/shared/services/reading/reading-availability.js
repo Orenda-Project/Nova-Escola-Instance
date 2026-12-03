@@ -2,16 +2,19 @@
 /**
  * Which teacher languages can run a reading assessment.
  *
- * Scoring needs language-specific norms that only exist for English and Urdu
- * today: WCPM/LCPM benchmarks (config/reading-benchmarks.js and the
- * check_benchmark_status SQL function), letter names, and passage generation.
- * Any other language would be pushed into an English/Urdu-only flow, so the
- * entry points ask here first and tell the teacher plainly instead.
+ * Every stage needs a path for the language — passages, letter names,
+ * alignment, scoring and the report. English and Urdu score against WCPM/LCPM
+ * benchmarks (config/reading-benchmarks.js); Brazilian Portuguese (pt-BR) has
+ * its own path and reports a CAEd-style reader profile instead
+ * (config/caed-reader-profiles.js). Any other language would be pushed into a
+ * flow in the wrong language, so the entry points ask here first and tell the
+ * teacher plainly instead.
  */
 
 const { getForcedLanguage } = require('../../config/supported-languages');
+const { READING_LANGUAGE_CODES } = require('./reading-language');
 
-const READING_LANGUAGES = Object.freeze(['en', 'ur']);
+const READING_LANGUAGES = READING_LANGUAGE_CODES;
 
 const UNAVAILABLE_MESSAGES = Object.freeze({
   'pt-BR': '📖 A avaliação de leitura ainda não está disponível em português. Enquanto isso, posso ajudar com planos de aula, quiz e retorno sobre a sua aula — é só pedir!',
@@ -19,10 +22,11 @@ const UNAVAILABLE_MESSAGES = Object.freeze({
 });
 
 /**
- * Can this teacher start a reading assessment? English and Urdu always can.
- * A deployment forced to one language without reading norms (FORCED_LANGUAGE,
- * e.g. pt-BR) cannot. Otherwise unchanged: in a multi-language deployment a
- * teacher of any language can still assess an English or Urdu passage.
+ * Can this teacher start a reading assessment? English, Urdu and pt-BR always
+ * can. A deployment forced to one language without a reading path
+ * (FORCED_LANGUAGE, e.g. fr) cannot. Otherwise unchanged: in a multi-language
+ * deployment a teacher of any language can still assess an English or Urdu
+ * passage.
  *
  * @param {string|null|undefined} language teacher's language code
  * @param {Object<string, string|undefined>} [env=process.env]

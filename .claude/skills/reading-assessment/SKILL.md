@@ -59,9 +59,32 @@ Nastaliq natively.)
 | English | Full (provider-based) | Hasbrouck-Tindal ORF norms |
 | Urdu | LLM fallback (no provider scoring) | L2-adjusted (~70% of EN; recalibrate after enough production data) |
 | Arabic | LLM fallback, RTL | L2-adjusted |
+| Brazilian Portuguese (pt-BR) | LLM text analysis in Portuguese | none — CAEd-style reader profile instead (below) |
 | Others | LLM fallback | extrapolated |
 
 RTL languages (Urdu/Arabic) render grids right-to-left with reversed letter order and direction indicators.
+
+### Brazilian Portuguese (pt-BR)
+
+pt-BR has its own path at every stage; it is never mapped onto the English path.
+
+- **Entry**: on a `FORCED_LANGUAGE=pt-BR` deployment the menu offers "Avaliação de leitura"; the text flow
+  skips the language question and submits `2_Portuguese` (same `index_Label` contract).
+- **Shared helpers**: [reading/reading-language.js](../../../bot/shared/services/reading/reading-language.js) —
+  label parsing, Portuguese tokenizing, the lenient word key (case, accents and punctuation folded, so ASR
+  accent variance is not an error), digits → number words, and the `languagePin()` prompt pin.
+- **Passages**: [reading/pt-br-passage-prompts.js](../../../bot/shared/services/reading/pt-br-passage-prompts.js)
+  (Brazilian names/themes, narrative paragraph and story, Portuguese alphabet letters without a model call,
+  high-frequency words with a curated top-up).
+- **Verdict**: no benchmark lookup. [config/caed-reader-profiles.js](../../../bot/shared/config/caed-reader-profiles.js)
+  maps each mode to the closest CAEd-style profile, labelled "Perfil de leitor (referência CAEd, 2º ano)":
+  letters → pré-leitor 1–2; words/sentences → up to leitor iniciante; paragraph/story → up to leitor fluente.
+  Cut-offs come from a municipal CAEd 2º-ano guide, not an official CAEd criteria document.
+- **Copy**: fixed Portuguese operational messages in
+  [reading/pt-br-reading-copy.js](../../../bot/shared/services/reading/pt-br-reading-copy.js); the report body
+  in [templates/reading-report-pt-br.js](../../../bot/shared/templates/reading-report-pt-br.js); voice script in
+  [reading/pt-br-voice-feedback-prompt.js](../../../bot/shared/services/reading/pt-br-voice-feedback-prompt.js);
+  comprehension prompts in [reading/pt-br-comprehension-prompts.js](../../../bot/shared/services/reading/pt-br-comprehension-prompts.js).
 
 ### Benchmark labels (EGRA convention)
 

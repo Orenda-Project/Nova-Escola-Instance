@@ -33,9 +33,10 @@ describe('feature menu copy', () => {
     });
   });
 
-  it('leaves out reading where reading assessment cannot run', () => {
+  it('offers reading on a pt-BR deployment (Portuguese reading assessment)', () => {
     process.env.FORCED_LANGUAGE = 'pt-BR';
-    expect(featureMenuFor('pt-BR').options.map((o) => o.id)).not.toContain('menu_reading');
+    const reading = featureMenuFor('pt-BR').options.find((o) => o.id === 'menu_reading');
+    expect(reading).toEqual(expect.objectContaining({ title: 'Avaliação de leitura' }));
   });
 
   it('returns null for languages without a pack, so drivers keep their English menu', () => {

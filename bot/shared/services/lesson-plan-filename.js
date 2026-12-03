@@ -54,4 +54,31 @@ function picLessonPlanFilename({ grade, subject, topic } = {}, language) {
   return `Grade${asciiSlug(grade, 4) || 'X'}_${asciiSlug(subject, SLUG_MAX) || 'Subject'}_${asciiSlug(topic, SLUG_MAX) || 'Lesson'}_LessonPlan.pdf`;
 }
 
-module.exports = { lessonPlanFilename, picLessonPlanFilename };
+/** DDMMYYYY, local time — the date stamp reading reports have always carried. */
+function ddmmyyyy(date) {
+  const d = date instanceof Date ? date : new Date();
+  return `${String(d.getDate()).padStart(2, '0')}${String(d.getMonth() + 1).padStart(2, '0')}${d.getFullYear()}`;
+}
+
+/**
+ * The file name of a reading-assessment report. pt-BR:
+ * "Avaliacao_de_leitura_Fluencia[_e_compreensao]_<Aluno>_<DDMMYYYY>.pdf" (ASCII,
+ * like the lesson plans); other languages keep the original
+ * "Fluency_Only|Fluency_Comprehension_<student>_<DDMMYYYY>.pdf" byte for byte.
+ *
+ * @param {{studentName?: string, withComprehension?: boolean, date?: Date}} args
+ * @param {string} language assessment language
+ * @returns {string}
+ */
+function readingReportFilename({ studentName, withComprehension, date } = {}, language) {
+  const SLUG_MAX = 60;
+  const stamp = ddmmyyyy(date);
+  if (language === 'pt-BR') {
+    const scope = withComprehension ? 'Fluencia_e_compreensao' : 'Fluencia';
+    return `Avaliacao_de_leitura_${scope}_${asciiSlug(studentName, SLUG_MAX) || 'Estudante'}_${stamp}.pdf`;
+  }
+  const reportType = withComprehension ? 'Fluency_Comprehension' : 'Fluency_Only';
+  return `${reportType}_${studentName || 'Student'}_${stamp}.pdf`;
+}
+
+module.exports = { lessonPlanFilename, picLessonPlanFilename, readingReportFilename };

@@ -23,6 +23,7 @@ const RegionFeaturesService = require('../services/region-features.service');
 const { getUserRegion, getUserLanguageRegion } = require('../utils/region');
 const { getForcedLanguage, forcedLanguageNotice } = require('../config/supported-languages');
 const { isReadingAvailable, readingUnavailableMessage } = require('../services/reading/reading-availability');
+const { MESSAGES: READING_PT_BR_MESSAGES, FLOW_INVITE: READING_FLOW_INVITE_PT_BR } = require('../services/reading/pt-br-reading-copy');
 const VideoOrchestrator = require('../services/video/video-orchestrator.service');
 const AttendanceDetectorService = require('../services/attendance-detector.service');
 const AttendanceEntryService = require('../services/attendance-entry.service');
@@ -702,7 +703,7 @@ async function handleTextMessage(message, from, messageBody, user = null) {
   if (trimmedMessage === '/reading test' || trimmedMessage === '/readingtest') {
     logToFile('📖 /reading test command detected', { userId: user?.id, phoneNumber: from });
 
-    // A deployment forced to a language without reading norms (e.g. pt-BR) says so plainly.
+    // A deployment forced to a language without a reading path says so plainly.
     if (!isReadingAvailable(responseLanguage)) {
       typingController.stop();
       await WhatsAppService.sendMessage(from, readingUnavailableMessage(responseLanguage));
@@ -759,10 +760,12 @@ async function handleTextMessage(message, from, messageBody, user = null) {
         flowId: process.env.READING_ASSESSMENT_FLOW_ID,
         flowKind: 'reading-assessment',
         flowToken: `${user.id}:reading-assessment:${Date.now()}`,
-        header: '📚 Reading Assessment',
-        body: 'Let\'s set up a reading assessment for your student. This will help measure their reading fluency and comprehension.',
-        footer: 'Takes about 5-10 minutes',
-        buttonText: 'Start Assessment',
+        ...(getForcedLanguage() === 'pt-BR' ? READING_FLOW_INVITE_PT_BR : {
+          header: '📚 Reading Assessment',
+          body: 'Let\'s set up a reading assessment for your student. This will help measure their reading fluency and comprehension.',
+          footer: 'Takes about 5-10 minutes',
+          buttonText: 'Start Assessment',
+        }),
         screen: 'BASIC_INFO'  // Multi-screen flow v3: first screen
       });
 
@@ -777,7 +780,8 @@ async function handleTextMessage(message, from, messageBody, user = null) {
         logToFile('⚠️ Reading assessment unavailable on this channel', { userId: user.id });
         await WhatsAppService.sendMessage(from, ({
           ur: 'ریڈنگ اسسمنٹ ابھی سیٹ اپ نہیں ہے۔ /menu ٹائپ کریں یہ دیکھنے کے لیے کہ میں اور کیا کر سکتا ہوں۔',
-        })[await getUserLanguage(from) || 'en']
+          'pt-BR': READING_PT_BR_MESSAGES.notConfigured,
+        })[getForcedLanguage() || await getUserLanguage(from) || 'en']
           || 'The reading assessment is not set up on this deployment yet. Type /menu to see what else I can do.');
       }
     } catch (error) {
@@ -789,7 +793,9 @@ async function handleTextMessage(message, from, messageBody, user = null) {
 
       await WhatsAppService.sendMessage(
         from,
-        'Sorry, something went wrong starting the reading test. Please try again later.\n\nمعذرت، ریڈنگ ٹیسٹ شروع کرنے میں کچھ غلط ہو گیا۔'
+        getForcedLanguage() === 'pt-BR'
+          ? READING_PT_BR_MESSAGES.setupFailed
+          : 'Sorry, something went wrong starting the reading test. Please try again later.\n\nمعذرت، ریڈنگ ٹیسٹ شروع کرنے میں کچھ غلط ہو گیا۔'
       );
     }
 
@@ -1164,20 +1170,11 @@ async function handleTextMessage(message, from, messageBody, user = null) {
             hasImage: !!nextQuestion.imageUrl
           });
 
-          // Handle image questions (word-level comprehension)
-          if (nextQuestion.imageUrl && nextQuestion.buttons) {
-            await WhatsAppService.sendImageWithButtons(
-              from,
-              nextQuestion.imageUrl,
-              `Question ${nextQuestionIndex + 1}/${questions.length}: ${nextQuestion.question}`,
-              nextQuestion.buttons
-            );
-          } else {
-            await WhatsAppService.sendMessage(
-              from,
-              `Question ${nextQuestionIndex + 1}/${questions.length}: ${nextQuestion.question}`
-            );
-          }
+          // Image or text question, labelled in the assessment language
+          // ("Pergunta n/N" on pt-BR) — the same sender as the first question.
+          await require('../services/reading/analysis.service')._sendComprehensionQuestion(
+            from, nextQuestion, nextQuestionIndex + 1, questions.length, language
+          );
 
           logToFile('✅ Next comprehension question sent (text flow)', {
             questionIndex: nextQuestionIndex,
@@ -1220,7 +1217,12 @@ async function handleTextMessage(message, from, messageBody, user = null) {
           // Generate combined fluency + comprehension report
           const ReadingAnalysisService = require('../services/reading/analysis.service');
           try {
-            await ReadingAnalysisService.generateCombinedReport(assessmentId, from);
+            // (assessmentId, userId, phoneNumber, userLanguage) — this call used
+            // to pass the phone as the userId and no phone at all, so a typed
+            // final answer never got its report.
+            await ReadingAnalysisService.generateCombinedReport(
+              assessmentId, user.id, from, getForcedLanguage() || user.preferred_language || language
+            );
           } catch (reportError) {
             logToFile('❌ CRITICAL: Failed to generate combined report after comprehension completion', {
               assessmentId,
@@ -1229,7 +1231,9 @@ async function handleTextMessage(message, from, messageBody, user = null) {
             });
             await WhatsAppService.sendMessage(
               from,
-              'Sorry, there was an error generating the final report. Please contact support.\n\nمعذرت، رپورٹ بنانے میں خرابی آ گئی۔'
+              getForcedLanguage() === 'pt-BR'
+                ? READING_PT_BR_MESSAGES.reportFailed
+                : 'Sorry, there was an error generating the final report. Please contact support.\n\nمعذرت، رپورٹ بنانے میں خرابی آ گئی۔'
             );
           }
         }

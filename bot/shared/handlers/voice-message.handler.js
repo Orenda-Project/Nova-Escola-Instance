@@ -119,7 +119,11 @@ async function handleVoiceMessage(message, from, user = null) {
     // ============================================================
     if (user) {
       try {
-        const isPendingName = await FeatureRegistrationService.isPendingName(user.id);
+        // A voice note while a reading assessment waits for the student's
+        // recording (or a comprehension answer) is the reading, not the
+        // teacher's name — the name question can wait for a later message.
+        const isPendingName = await FeatureRegistrationService.isPendingName(user.id)
+          && !(await require('../services/reading-assessment.service').awaitsStudentVoice(user.id));
         if (isPendingName) {
           logToFile('📝 User is pending name registration (voice), transcribing for name', { userId: user.id });
 
@@ -342,20 +346,11 @@ async function handleVoiceMessage(message, from, user = null) {
               questionText: nextQuestion.question.substring(0, 50) + '...'
             });
 
-            // Handle image questions (word-level comprehension)
-            if (nextQuestion.imageUrl && nextQuestion.buttons) {
-              await WhatsAppService.sendImageWithButtons(
-                from,
-                nextQuestion.imageUrl,
-                `Question ${nextQuestionIndex + 1}/${questions.length}: ${nextQuestion.question}`,
-                nextQuestion.buttons
-              );
-            } else {
-              await WhatsAppService.sendMessage(
-                from,
-                `Question ${nextQuestionIndex + 1}/${questions.length}: ${nextQuestion.question}`
-              );
-            }
+            // Image or text question, labelled in the assessment language
+            // ("Pergunta n/N" on pt-BR) — the same sender as the first question.
+            await require('../services/reading/analysis.service')._sendComprehensionQuestion(
+              from, nextQuestion, nextQuestionIndex + 1, questions.length, language
+            );
 
             // State already updated in Redis by recordAnswer
             logToFile('✅ Next comprehension question sent, state updated in Redis', {
@@ -412,7 +407,7 @@ async function handleVoiceMessage(message, from, user = null) {
                 assessmentId,
                 user.id,
                 from,
-                user.preferred_language || 'en'
+                getForcedLanguage() || user.preferred_language || 'en'
               );
 
               logToFile('✅ Comprehension assessment completed and combined report generated');
@@ -434,7 +429,7 @@ async function handleVoiceMessage(message, from, user = null) {
                 'pt-BR': "Registrei todas as suas respostas, mas houve um erro ao gerar o relatório. Tente /reading test de novo, por favor."
               };
 
-              const userLanguage = user.preferred_language || 'en';
+              const userLanguage = getForcedLanguage() || user.preferred_language || 'en';
               await WhatsAppService.sendMessage(from, errorMessages[userLanguage] || errorMessages.en);
             }
           }
@@ -533,7 +528,7 @@ async function handleVoiceMessage(message, from, user = null) {
               'pt-BR': "Encontrei uma avaliação que não está mais ativa. Comece uma nova avaliação de leitura com /reading test"
             };
 
-            const userLanguage = user.preferred_language || 'en';
+            const userLanguage = getForcedLanguage() || user.preferred_language || 'en';
             const errorMessage = errorMessages[userLanguage] || errorMessages.en;
 
             typingController.stop();
@@ -653,7 +648,7 @@ async function handleVoiceMessage(message, from, user = null) {
                 format: audioFormat,
                 sizeBytes: audioBuffer.length
               },
-              user.preferred_language || 'en'
+              getForcedLanguage() || user.preferred_language || 'en'
             );
 
             logToFile('✅ Reading assessment audio processing completed successfully', {
@@ -692,7 +687,7 @@ async function handleVoiceMessage(message, from, user = null) {
               'pt-BR': "Desculpe, houve um erro ao processar a avaliação de leitura. Tente de novo com /reading test"
             };
 
-            const userLanguage = user.preferred_language || 'en';
+            const userLanguage = getForcedLanguage() || user.preferred_language || 'en';
             const errorMessage = errorMessages[userLanguage] || errorMessages.en;
 
             // Skip when the analysis service already apologised (it sets this

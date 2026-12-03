@@ -30,6 +30,9 @@ const { generateRandomWords, generateWordGrid } = require('../../utils/word-grid
 const https = require('https');
 const { getPresignedUrl } = require('../../storage/r2');
 const { privateTempPath, removePrivateTemp } = require('../../utils/private-temp');
+const { isPortugueseReading } = require('./reading-language');
+const PtBrPassages = require('./pt-br-passage-prompts');
+const { MESSAGES: PT_BR_MESSAGES } = require('./pt-br-reading-copy');
 
 const openai = getClient();
 
@@ -459,6 +462,14 @@ class PassageGenerationService {
       const readingDirectionUrdu = 'دائیں سے بائیں';  // Right to left in Urdu
       const readingDirectionArabic = 'من اليمين إلى اليسار';  // Right to left in Arabic
 
+      // A pt-BR assessment gets fixed Portuguese instructions: no model call,
+      // never in English.
+      if (isPortugueseReading(language) || isPortugueseReading(userLanguage)) {
+        await WhatsAppService.sendMessage(phoneNumber, this.portugueseInstructions(passageConfig.type));
+        logToFile('✅ Passage generation complete', { assessmentId, wordCount: passageConfig.wordCount, language });
+        return;
+      }
+
       let instructionsPrompt;
 
       if (passageConfig.type === 'letters') {
@@ -522,6 +533,11 @@ class PassageGenerationService {
         })
         .eq('id', assessmentId);
 
+      if (isPortugueseReading(language) || isPortugueseReading(userLanguage)) {
+        await WhatsAppService.sendMessage(phoneNumber, PT_BR_MESSAGES.passageFailed);
+        throw error;
+      }
+
       // Send error message to user
       const errorPrompt = `Generate a brief error message in language code "${userLanguage}" saying:
 1. There was an error generating the passage
@@ -559,6 +575,10 @@ class PassageGenerationService {
    * @returns {Promise<string>} Generated passage text
    */
   static async generatePassageText(language, type, wordCount, grade) {
+    if (isPortugueseReading(language)) {
+      return this.generatePortuguesePassageText(type, wordCount, grade);
+    }
+
     const prompts = {
       letters: {
         en: `CRITICAL: Output ONLY the letters with spaces between them. NO explanatory text, NO titles, NO descriptions, NO meta-commentary.
@@ -882,6 +902,71 @@ IMPORTANT: Return ONLY valid JSON in this exact format (no markdown, no code blo
     // Return object with both title and passage for paragraph/story types
     // For other types, only passage is returned (title is null)
     return { text: cleanedPassageText, title: passageTitle };
+  }
+
+  /**
+   * The fixed Portuguese instructions for a passage type.
+   * @param {string} type
+   * @returns {string}
+   */
+  static portugueseInstructions(type) {
+    if (type === 'letters') return PT_BR_MESSAGES.passageInstructions.letters;
+    if (type === 'words') return PT_BR_MESSAGES.passageInstructions.words;
+    return PT_BR_MESSAGES.passageInstructions.text;
+  }
+
+  /**
+   * Brazilian Portuguese passage text, every level. Letters come from the
+   * Portuguese alphabet without a model call; words from the high-frequency
+   * word generator; sentences, paragraph and story from a pinned pt-BR prompt
+   * (pt-br-passage-prompts.js). Output is NFC so accents render as one glyph.
+   *
+   * @param {string} type
+   * @param {number} wordCount
+   * @param {number} grade
+   * @returns {Promise<{text: string, title: (string|null)}>}
+   */
+  static async generatePortuguesePassageText(type, wordCount, grade) {
+    if (type === 'letters') {
+      const letters = PtBrPassages.generatePortugueseLetters(wordCount || 14);
+      return { text: letters.join(' '), title: null };
+    }
+    if (type === 'words') {
+      const words = await generateRandomWords(14, grade, 'pt-BR');
+      return { text: words.slice(0, wordCount || 14).join('\n'), title: null };
+    }
+
+    const prompt = PtBrPassages.ptBrPassagePrompt(type, { wordCount, grade });
+    if (!prompt) throw new Error(`Invalid passage type or language: ${type}, pt-BR`);
+
+    logToFile('Generating pt-BR passage', { type, wordCount, grade });
+    const response = await openai.chat.completions.create({
+      model: 'gpt-4o',
+      messages: [
+        { role: 'system', content: PtBrPassages.PT_BR_PASSAGE_SYSTEM_PROMPT },
+        { role: 'user', content: prompt },
+      ],
+      temperature: 0.7,
+      max_tokens: wordCount * 4,
+    });
+
+    let text = String(response.choices[0].message.content || '').trim();
+    let title = null;
+    if (type === 'paragraph' || type === 'story') {
+      try {
+        const parsed = JSON.parse(text.replace(/```json\s*|\s*```/g, '').trim());
+        if (parsed.title && parsed.passage) {
+          title = String(parsed.title).trim().normalize('NFC');
+          text = String(parsed.passage).trim();
+        }
+      } catch (jsonError) {
+        logToFile('⚠️ pt-BR passage was not JSON, using the full text', { type, error: jsonError.message });
+      }
+    }
+
+    const cleaned = text.replace(/^\d+\.\s+/gm, '').trim().normalize('NFC');
+    logToFile('✅ pt-BR passage generated', { type, length: cleaned.length, hasTitle: title !== null });
+    return { text: cleaned, title };
   }
 
   /**
