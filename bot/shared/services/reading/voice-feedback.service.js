@@ -29,6 +29,8 @@ const FluencyService = require('./fluency.service');
 const { logToFile } = require('../../utils/logger');
 const { redactUrl } = require('../../utils/redact-url');
 const { OPENAI_API_KEY, TEMP_DIR } = require('../../utils/constants');
+const { isPortugueseReading } = require('./reading-language');
+const PtBrVoicePrompt = require('./pt-br-voice-feedback-prompt');
 
 const openai = getClient();
 
@@ -98,6 +100,9 @@ class VoiceFeedbackService {
    * @returns {Promise<string>} Feedback script for TTS
    */
   static async generateFeedbackScript(assessment, teacherName, studentName, userLanguage) {
+    if (isPortugueseReading(assessment.language)) {
+      return this._generatePortugueseScript(assessment, teacherName, studentName);
+    }
     try {
       // Build context from assessment data
       const gradeLevel = this._getGradeLabel(assessment.grade_level);
@@ -454,6 +459,25 @@ ${hasComprehension ? '- ¡Equilibra errores de pronunciación y orientación de 
       });
       throw error;
     }
+  }
+
+  /**
+   * pt-BR script: Portuguese, pinned, built on the CAEd-style profile
+   * (pt-br-voice-feedback-prompt.js).
+   */
+  static async _generatePortugueseScript(assessment, teacherName, studentName) {
+    const response = await openai.chat.completions.create({
+      model: 'gpt-4o',
+      messages: [
+        { role: 'system', content: PtBrVoicePrompt.systemPrompt(teacherName, studentName) },
+        { role: 'user', content: PtBrVoicePrompt.scriptPrompt(assessment, teacherName, studentName) },
+      ],
+      temperature: 0.7,
+      max_tokens: 500,
+    });
+    const script = response.choices[0].message.content.trim();
+    logToFile('✅ pt-BR feedback script generated', { assessmentId: assessment.id, wordCount: script.split(/\s+/).length });
+    return script;
   }
 
   /**
