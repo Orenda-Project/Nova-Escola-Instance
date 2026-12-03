@@ -62,6 +62,11 @@ const LABELS = {
   'pt-BR': { eyebrow: '🎯 Seu compromisso · Próxima aula', tryLabel: 'Uma coisa específica para experimentar', foot: 'Da nossa reflexão em conjunto' },
 };
 
+// A bullseye in the card's palette (gold rings, navy gaps), sized like the emoji it replaces.
+const TARGET_MARK = '<svg class="em" viewBox="0 0 24 24" width="1.15em" height="1.15em" aria-hidden="true" '
+  + 'style="vertical-align:-0.2em"><circle cx="12" cy="12" r="11" fill="#f5b301"/><circle cx="12" cy="12" r="7.5" fill="#0c1a4e"/>'
+  + '<circle cx="12" cy="12" r="4.5" fill="#f5b301"/><circle cx="12" cy="12" r="1.8" fill="#0c1a4e"/></svg>';
+
 function escapeHtml(s) {
   return String(s).replace(/[&<>]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[m]));
 }
@@ -111,7 +116,8 @@ function buildCardHtml(card, opts = {}) {
     const hl = highlightText(card.action || '', card.highlights);
     return rtl ? wrapLatinRtl(hl) : hl;
   })();
-  const eyebrow = labels.eyebrow.replace('🎯', '<span class="em">🎯</span>');
+  // The target mark is drawn, not typed: a host with no emoji font drew 🎯 as an empty box.
+  const eyebrow = labels.eyebrow.replace('🎯', TARGET_MARK);
   const who = [teacher, lessonLabel].filter(Boolean).join(' · ');
 
   return `<!doctype html><html dir="${rtl ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><style>

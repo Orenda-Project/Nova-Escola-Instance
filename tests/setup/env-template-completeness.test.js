@@ -87,6 +87,9 @@ const ALLOWED_MISSING = new Set([
   'TZ',
   'HOSTNAME',
   'PWD',
+  // fontconfig's own variable: html-to-pdf.js chains whatever config the host
+  // set into the one it hands Chromium. A host setting, never a Rumi option.
+  'FONTCONFIG_FILE',
 
   // Railway-injected (auto-set by platform, not user-configurable)
   'RAILWAY_REPLICA_ID',
