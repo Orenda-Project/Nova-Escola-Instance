@@ -8,6 +8,7 @@
 const crypto = require('crypto');
 const { logToFile } = require('../../utils/logger');
 const { getCurrentCorrelationId, logEvent } = require('../../utils/structured-logger');
+const { dedupVariant } = require('./dedup-variant');
 
 class MemoryQueueService {
   constructor() {
@@ -195,7 +196,8 @@ class MemoryQueueService {
       queuedAt: new Date().toISOString(),
       version: '1.0'
     };
-    const id = this._add('video', envelope, { jobId: `${videoRequestId}-${jobType}` });
+    const variant = dedupVariant(payload);
+    const id = this._add('video', envelope, { jobId: `${videoRequestId}-${jobType}${variant ? `-${variant}` : ''}` });
     logToFile('📤 Video job queued (memory)', { videoRequestId, jobType, jobId: id });
     return id;
   }

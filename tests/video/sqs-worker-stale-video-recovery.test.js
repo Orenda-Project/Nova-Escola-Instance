@@ -101,3 +101,54 @@ describe('recoverStaleVideoRequests — recipient_identifier preservation', () =
     expect(whatsapp.sendMessage).not.toHaveBeenCalled();
   });
 });
+
+describe('recoverStaleVideoRequests — the re-queue is not dropped and the apology points to the menu', () => {
+  it('re-queues with a recovery nonce, so BullMQ does not ignore it as a duplicate of the lost job', async () => {
+    const staleRequest = {
+      id: 'video-4', user_id: 'user-4', topic: 'frações', language: 'pt-BR',
+      customization: null, style: 'cartoon', retry_count: 1, session_id: 'sess-4',
+      recipient_identifier: 'mtx:teacher-4',
+    };
+    const { worker, sqsQueue } = load({ staleRequests: [staleRequest] });
+
+    await worker.recoverStaleVideoRequests();
+
+    expect(sqsQueue.queueVideoJob).toHaveBeenCalledWith(
+      'video-4', 'video_generation', expect.objectContaining({ dedupNonce: 'recover-2' })
+    );
+  });
+
+  it('the pt-BR apology tells the teacher to use the menu, never /video (the Student Video Library)', async () => {
+    const staleRequest = {
+      id: 'video-5', user_id: 'user-5', topic: 'frações', language: 'pt-BR',
+      customization: null, style: 'cartoon', retry_count: 3, session_id: 'sess-5',
+      recipient_identifier: 'mtx:teacher-5',
+    };
+    const { worker, whatsapp } = load({ staleRequests: [staleRequest] });
+
+    await worker.recoverStaleVideoRequests();
+
+    const text = whatsapp.sendMessage.mock.calls[0][1];
+    expect(text).toContain('frações');
+    expect(text).toContain('Vídeos com IA');
+    expect(text).not.toContain('/video');
+  });
+
+  it('the English apology no longer points to /video either', async () => {
+    const staleRequest = {
+      id: 'video-6', user_id: 'user-6', topic: 'fractions', language: 'en',
+      customization: null, style: 'cartoon', retry_count: 3, session_id: 'sess-6',
+      recipient_identifier: '15550100006',
+    };
+    const { worker, whatsapp } = load({ staleRequests: [staleRequest] });
+
+    await worker.recoverStaleVideoRequests();
+
+    expect(whatsapp.sendMessage.mock.calls[0][1]).not.toContain('/video');
+  });
+
+  it('a request is only stale after the longest legitimate run (a slow Kling clip is not "lost")', () => {
+    const { worker } = load();
+    expect(worker.VIDEO_STALE_THRESHOLD_MINUTES).toBeGreaterThanOrEqual(30);
+  });
+});

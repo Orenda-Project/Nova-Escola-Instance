@@ -841,7 +841,7 @@ async function handleWebhookPost(req, res) {
             // No awaiting state - might be stale button click
             logToFile('⚠️ Style button clicked but no awaiting state', { buttonId, userId: user.id });
             await WhatsAppService.sendMessage(from,
-              "That style selection has expired. Please use /video to start a new video request."
+              VideoOrchestrator.styleExpiredMessage(await languageForUser(user))
             );
           }
         } else {
@@ -1113,7 +1113,7 @@ async function handleWebhookPost(req, res) {
               userId: user.id
             });
             await WhatsAppService.sendMessage(from,
-              "That style selection has expired. Please use /video to start a new video request."
+              VideoOrchestrator.styleExpiredMessage(await languageForUser(user))
             );
           }
         } else {
@@ -1623,7 +1623,7 @@ async function handleWebhookPost(req, res) {
             // No awaiting state - might be stale selection
             logToFile('⚠️ Style list selection but no awaiting state', { listId, userId: user.id });
             await WhatsAppService.sendMessage(from,
-              "That style selection has expired. Please use /video to start a new video request."
+              VideoOrchestrator.styleExpiredMessage(await languageForUser(user))
             );
           }
         } else {
@@ -1680,7 +1680,8 @@ async function handleWebhookPost(req, res) {
             error: error.message,
             stack: error.stack
           });
-          await WhatsAppService.sendMessage(from, 'Sorry, there was an error processing your language selection. Please try /video again.');
+          const VideoOrchestrator = require('./shared/services/video/video-orchestrator.service');
+          await WhatsAppService.sendMessage(from, VideoOrchestrator.languageErrorMessage(await languageForUser(user)));
         }
       }
       else {

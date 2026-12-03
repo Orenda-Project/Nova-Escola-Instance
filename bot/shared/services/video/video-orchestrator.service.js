@@ -13,7 +13,20 @@ const VIDEO_COPY = {
   comingSoon: { en: 'Video generation is coming soon! Stay tuned. 🎬', 'pt-BR': 'A geração de vídeos chega em breve! Fique de olho. 🎬' },
   genericError: { en: 'Sorry, something went wrong. Please try again later.', 'pt-BR': 'Desculpe, algo deu errado. Tente de novo mais tarde.' },
   invalidStyle: { en: 'Please select a valid style from the carousel.', 'pt-BR': 'Escolha um estilo válido da lista.' },
+  // /video opens the Student Video Library (not the generator) where a picker
+  // can render, so a stale choice points to the menu instead.
+  styleExpired: {
+    en: 'That style selection has expired. Open the menu and choose "AI Video Generation" to start again.',
+    'pt-BR': 'Essa escolha de estilo expirou. Abra o menu e escolha “Vídeos com IA” para começar de novo.',
+  },
+  languageError: {
+    en: 'Sorry, there was an error processing your language selection. Please open the menu and choose "AI Video Generation" again.',
+    'pt-BR': 'Desculpe, houve um erro ao processar a sua escolha de idioma. Abra o menu e escolha “Vídeos com IA” de novo.',
+  },
 };
+
+// Replies to the customization prompt that mean "no focus, just go on".
+const SKIP_REPLIES = new Set(['skip', 'no', 'نہیں', 'لا', 'تخطي', 'saltar', 'pular', 'não', 'nao', 'nenhum', 'nenhuma']);
 
 function videoCopy(key, language) {
   return VIDEO_COPY[key][language] || VIDEO_COPY[key].en;
@@ -30,6 +43,35 @@ const redis = redisService.redis;
 const VIDEO_STATE_TTL = 900; // 15 minutes
 
 class VideoOrchestrator {
+
+  /**
+   * Is a reply to the customization prompt a "skip"? Whole-reply match, so a
+   * focus that merely contains a skip word is kept.
+   * @param {string} text
+   * @returns {boolean}
+   */
+  static isSkipReply(text) {
+    const normalized = String(text || '').trim().toLowerCase().replace(/[.!]+$/, '').trim();
+    return SKIP_REPLIES.has(normalized);
+  }
+
+  /**
+   * The reply to a style choice whose state has expired.
+   * @param {string} language
+   * @returns {string}
+   */
+  static styleExpiredMessage(language) {
+    return videoCopy('styleExpired', language);
+  }
+
+  /**
+   * The reply when a video language pick could not be processed.
+   * @param {string} language
+   * @returns {string}
+   */
+  static languageErrorMessage(language) {
+    return videoCopy('languageError', language);
+  }
 
   /**
    * Initiate a video generation request
@@ -334,7 +376,7 @@ class VideoOrchestrator {
       ur: `🎬 بہت خوب! میں "${topic}" پر ویڈیو بناؤں گا۔\n\nکیا آپ کسی خاص پہلو پر توجہ چاہتے ہیں؟\n\n${suggestions}\n\nجواب دیں یا "skip" لکھیں۔`,
       ar: `🎬 رائع! سأنشئ فيديو عن "${topic}".\n\nهل تريدني التركيز على جانب معين؟\n\n${suggestions}\n\nاكتب تفضيلك أو "skip" للمتابعة.`,
       es: `🎬 ¡Genial! Crearé un video sobre "${topic}".\n\n¿Te gustaría que me enfoque en algún aspecto específico?\n\n${suggestions}\n\nEscribe tu preferencia o "skip" para continuar.`,
-      'pt-BR': `🎬 Ótimo! Vou criar um vídeo sobre "${topic}".\n\nQuer que eu dê foco a algum aspecto específico?\n\n${suggestions}\n\nResponda com sua preferência ou digite "skip" para continuar.`
+      'pt-BR': `🎬 Ótimo! Vou criar um vídeo sobre "${topic}".\n\nQuer que eu dê foco a algum aspecto específico?\n\n${suggestions}\n\nResponda com a sua preferência ou digite "pular" para continuar.`
     };
 
     // Store state in Redis - awaiting customization from this user

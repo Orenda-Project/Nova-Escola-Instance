@@ -197,7 +197,10 @@ class SQSQueueService {
       const isVideoQueue = !!this.videoQueueUrl;
 
       // Check Redis for duplicate job (idempotency check)
-      const idempotencyKey = `video:job:${videoRequestId}:${jobType}`;
+      // A retry / recovery carries a dedupNonce, which is part of its identity
+      // (see dedup-variant.js) — otherwise it is dropped as a duplicate.
+      const variant = dedupVariant(payload);
+      const idempotencyKey = `video:job:${videoRequestId}:${jobType}${variant ? `:${variant}` : ''}`;
 
       try {
         const existingMessageId = await RedisService.get(idempotencyKey);
@@ -239,7 +242,7 @@ class SQSQueueService {
 
         // FIFO queue parameters
         MessageGroupId: videoRequestId,
-        MessageDeduplicationId: `${videoRequestId}-${jobType}`,
+        MessageDeduplicationId: `${videoRequestId}-${jobType}${variant ? `-${variant}` : ''}`,
 
         // Message attributes for filtering/monitoring
         MessageAttributes: {
