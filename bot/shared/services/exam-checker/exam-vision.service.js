@@ -23,6 +23,7 @@
  */
 
 const { getClientForModel, getProviderInfo } = require('../llm-client');
+const { LANGUAGES } = require('../../config/supported-languages');
 const { logToFile } = require('../../utils/logger');
 
 // OpenRouter only: route to the fastest host for the model, and let it fall
@@ -94,6 +95,19 @@ async function _call(job, messages, { maxTokens = 4000, timeoutMs = DEFAULT_TIME
 }
 
 /**
+ * The line telling Call B which language the teacher reads. Empty for no
+ * language or English, so an English deployment's prompt is unchanged.
+ * @param {string|null|undefined} language a supported-languages code (e.g. pt-BR)
+ * @returns {string}
+ */
+function outputLanguageInstruction(language) {
+  if (!language || language === 'en') return '';
+  const name = LANGUAGES[language]?.english || language;
+  return `\n\nThe teacher reads ${name} (${language}). Write feedback_up, feedback_back, feedback_forward `
+    + `and any expected_answer you work out yourself in ${name}. Keep question_id values and the JSON keys exactly as given.`;
+}
+
+/**
  * Call A — a faithful read of one page.
  * @param {string} imageUrl  an image the model can fetch: a `data:image/...;base64,…`
  *   URL (what a private bucket needs — see toDataUrl) or a public https URL.
@@ -147,7 +161,8 @@ async function gradeAnswers(items, scheme = {}, meta = {}) {
     { role: 'user', content:
       `Grade — grade ${meta.grade || '?'}, subject ${meta.subject || '?'}.\n` +
       `Marking scheme: ${JSON.stringify(scheme || {})}\n` +
-      `Questions + verbatim answers:\n${JSON.stringify(qa, null, 1)}` },
+      `Questions + verbatim answers:\n${JSON.stringify(qa, null, 1)}` +
+      outputLanguageInstruction(meta.language) },
   ];
   const { parsed, usage, model } = await _call(JOBS.grade, messages, { maxTokens: 3000 });
   return {

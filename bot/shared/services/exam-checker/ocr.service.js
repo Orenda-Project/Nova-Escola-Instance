@@ -95,7 +95,8 @@ class OCRService {
     // Call A tags the name / class / date header as items with ids like
     // `student_name_ur` or `student_meta_en`. They are not questions and must
     // not be graded (graded against themselves, they come back "correct").
-    const items = (page.items || []).filter(it => !OCRService._isHeaderItem(it));
+    const allItems = page.items || [];
+    const items = allItems.filter(it => !OCRService._isHeaderItem(it));
 
     const questions = items.map((it, i) => ({
       number: it.question_id || String(i + 1),
@@ -112,7 +113,7 @@ class OCRService {
       : 0.5;
 
     return {
-      studentName: meta.student_name || null,
+      studentName: meta.student_name || OCRService._nameFromHeader(allItems),
       rollNumber: meta.roll_number || null,
       grade: meta.grade || null,
       subject: meta.subject || null,
@@ -133,8 +134,26 @@ class OCRService {
     const id = String(it?.question_id || '').toLowerCase();
     if (/^student[_-]?(name|meta|info|header)/.test(id)) return true;
     const text = String(it?.question_text || '').trim().toLowerCase();
-    if (/^name\b/.test(text) && /(class|date|subject|roll)/.test(text)) return true;
+    if (/^(name|nome)\b/.test(text) && /(class|date|subject|roll|turma|data|escola|s[ée]rie)/.test(text)) return true;
+    // A lone header label: "Nome:", "Turma", "Data", "Escola", "Série", "Name"
+    if (/^(name|nome|turma|data|escola|s[ée]rie|class|date|roll\s*no\.?)\s*:?$/.test(text)) return true;
     return false;
+  }
+
+  /**
+   * The student's name from a header item ("Nome: Ana"), for a page where Call
+   * A left page_meta.student_name empty.
+   * @param {Array} items - every Call A item on the page
+   * @returns {string|null}
+   */
+  static _nameFromHeader(items) {
+    const nameItem = items.find((it) => {
+      const id = String(it?.question_id || '').toLowerCase();
+      const text = String(it?.question_text || '').trim().toLowerCase();
+      return /^student[_-]?name/.test(id) || /^(name|nome)\s*:?$/.test(text);
+    });
+    const name = String(nameItem?.answer_text_verbatim || '').trim();
+    return name || null;
   }
 }
 

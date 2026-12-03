@@ -15,6 +15,7 @@ const pLimit = require('p-limit');
 const GradingScaleService = require('./grading-scale.service');
 const FeedbackService = require('./feedback.service');
 const examVision = require('./exam-vision.service');
+const { getForcedLanguage } = require('../../config/supported-languages');
 
 const VERDICTS = ['correct', 'partial', 'wrong', 'cannot_grade'];
 
@@ -31,6 +32,8 @@ class GradingService {
 
     const students = session.confirmed_students || [];
     const markingScheme = session.marking_scheme || { questions: [] };
+    // exam_check_sessions has no language column: resolve it once per batch.
+    session = { ...session, language: await this._resolveLanguage(session) };
 
     logToFile('📊 Starting batch grading', {
       sessionId: session.id,
@@ -94,7 +97,8 @@ class GradingService {
     logToFile('📝 Grading student (exam-vision)', { student: student.name });
 
     const board = session.board || session.grading_scale || 'Generic';
-    const language = session.language || 'en';
+    const outputLanguage = getForcedLanguage() || session.language || null;
+    const language = outputLanguage || 'en';
     const schemeQuestions = (markingScheme && markingScheme.questions) || [];
 
     // One item per scheme question: the student's copied answer, its box and
@@ -111,8 +115,9 @@ class GradingService {
       };
     });
 
+    const pageMeta = this._pageMeta(session, student);
     const graded = await examVision.gradeAnswers(items, markingScheme, {
-      grade: session.grade, subject: session.subject,
+      grade: pageMeta.grade, subject: pageMeta.subject, language: outputLanguage,
     });
 
     const gradedById = {};
@@ -187,6 +192,40 @@ class GradingService {
       board,
       gradedAt: new Date().toISOString()
     };
+  }
+
+  /**
+   * The language the feedback is written in: the deployment's forced language,
+   * else the teacher's own (null when it cannot be looked up: the prompt then
+   * names none, as before).
+   * @param {object} session
+   * @returns {Promise<string|null>}
+   */
+  static async _resolveLanguage(session) {
+    const forced = getForcedLanguage();
+    if (forced) return forced;
+    if (session.language) return session.language;
+    if (!session.user_id) return null;
+    try {
+      const { getUserLanguage } = require('../../utils/language-cache');
+      return (await getUserLanguage(session.user_id)) || null;
+    } catch (error) {
+      logToFile('⚠️ Exam grading language lookup failed (none named)', { sessionId: session.id, error: error.message });
+      return null;
+    }
+  }
+
+  /**
+   * Grade and subject as read off the student's pages (Call A's page_meta;
+   * exam_check_sessions has no such columns). Any page's will do when the
+   * student's own pages carry none.
+   * @returns {{grade: string|null, subject: string|null}}
+   */
+  static _pageMeta(session, student) {
+    const pages = (session.ocr_results && session.ocr_results.pages) || [];
+    const own = pages.filter(p => (student.pageNumbers || []).includes(p.pageNumber));
+    const pick = (field) => (own.find(p => p[field]) || pages.find(p => p[field]) || {})[field] || null;
+    return { grade: pick('grade'), subject: pick('subject') };
   }
 
   /**
