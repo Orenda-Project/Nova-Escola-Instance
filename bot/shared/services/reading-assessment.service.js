@@ -5,7 +5,12 @@ const { logToFile } = require('../utils/logger');
 const { getClient } = require('./llm-client');
 const { OPENAI_API_KEY } = require('../utils/constants');
 
+const { isPortugueseReading } = require('./reading/reading-language');
+const { MESSAGES: READING_PT_BR_MESSAGES } = require('./reading/pt-br-reading-copy');
 const openai = getClient();
+
+/** How long a generated passage waits for its recording (matches voice-message.handler.js). */
+const READING_AUDIO_WINDOW_MS = 30 * 60 * 1000;
 
 /**
  * Reading Assessment Service
@@ -515,6 +520,35 @@ If this is a concurrent session (student number > 1), mention this is for "${stu
   }
 
   /**
+   * Is a reading assessment waiting for a voice note from this teacher — the
+   * student's recording (a passage generated in the last 30 minutes, the same
+   * window the voice handler uses) or a comprehension answer? The voice
+   * handler asks before treating a voice note as the answer to the pending
+   * registration name question. Never throws: a failed lookup is "no".
+   *
+   * @param {string} userId
+   * @returns {Promise<boolean>}
+   */
+  static async awaitsStudentVoice(userId) {
+    try {
+      const RedisComprehensionService = require('./redis-comprehension.service');
+      if (await RedisComprehensionService.findActiveFlowByUser(userId)) return true;
+      const since = new Date(Date.now() - READING_AUDIO_WINDOW_MS).toISOString();
+      const { data } = await supabase
+        .from('reading_assessments')
+        .select('id')
+        .eq('user_id', userId)
+        .eq('status', 'passage_generated')
+        .gte('created_at', since)
+        .limit(1);
+      return Array.isArray(data) && data.length > 0;
+    } catch (error) {
+      logToFile('⚠️ Could not check for a reading awaiting audio', { userId, error: error.message });
+      return false;
+    }
+  }
+
+  /**
    * Handle audio receipt
    * Queue assessment analysis job
    */
@@ -580,7 +614,8 @@ If this is a concurrent session (student number > 1), mention this is for "${stu
           en: "This reading assessment is already being processed or has expired. Please start a new assessment with /reading test",
           ur: "یہ reading assessment پہلے سے پروسیس ہو رہی ہے یا ختم ہو گئی ہے۔ براہ کرم /reading test کے ساتھ نیا assessment شروع کریں",
           ar: "هذا التقييم القرائي قيد المعالجة بالفعل أو انتهت صلاحيته. يرجى بدء تقييم جديد باستخدام /reading test",
-          es: "Esta evaluación de lectura ya está siendo procesada o ha caducado. Por favor, inicia una nueva evaluación con /reading test"
+          es: "Esta evaluación de lectura ya está siendo procesada o ha caducado. Por favor, inicia una nueva evaluación con /reading test",
+          'pt-BR': READING_PT_BR_MESSAGES.assessmentExpired
         };
 
         const userErrorMessage = errorMessages[userLanguage] || errorMessages.en;
@@ -617,7 +652,8 @@ If this is a concurrent session (student number > 1), mention this is for "${stu
 
       logToFile('✅ Audio info stored', { assessmentId: assessment.id });
 
-      // Send "analyzing" message
+      // Send "analyzing" message (fixed Portuguese copy on a pt-BR assessment)
+      const isPortuguese = isPortugueseReading(assessment.language) || isPortugueseReading(userLanguage);
       const analyzingPrompt = `Generate a brief message in language code "${userLanguage}" saying:
 1. We received the audio
 2. We're analyzing ${assessment.student_identifier}'s reading
@@ -625,14 +661,14 @@ If this is a concurrent session (student number > 1), mention this is for "${stu
 4. Use friendly, encouraging tone
 5. NO markdown`;
 
-      const analyzingResponse = await openai.chat.completions.create({
-        model: 'gpt-4o-mini',
-        messages: [{ role: 'user', content: analyzingPrompt }],
-        temperature: 0.3,
-        max_tokens: 100
-      });
-
-      const analyzingMessage = analyzingResponse.choices[0].message.content.trim();
+      const analyzingMessage = isPortuguese
+        ? READING_PT_BR_MESSAGES.analyzing(assessment.student_identifier)
+        : (await openai.chat.completions.create({
+          model: 'gpt-4o-mini',
+          messages: [{ role: 'user', content: analyzingPrompt }],
+          temperature: 0.3,
+          max_tokens: 100
+        })).choices[0].message.content.trim();
 
       await WhatsAppService.sendMessage(phoneNumber, analyzingMessage);
 

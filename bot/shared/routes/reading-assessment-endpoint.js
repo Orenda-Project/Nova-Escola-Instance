@@ -140,7 +140,7 @@ async function handleReadingAssessmentDataExchange(userId, screen, screenData) {
  * @param {string} recipientIdentifier - phone number, or a prefixed "discord:<id>" identifier
  * @param {object} fields
  * @param {string} fields.studentName
- * @param {'en'|'ur'} fields.language
+ * @param {'en'|'ur'|'pt-BR'} fields.language
  * @param {boolean} fields.isAutoMode
  * @param {string|number} [fields.levelIndex] - required for manual mode
  * @param {boolean} [fields.comprehensionRequired]

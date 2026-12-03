@@ -198,7 +198,7 @@ function registerAll() {
     screenToSteps: readingAssessmentView.screenToSteps,
     mergeScreenData: readingAssessmentView.mergeScreenData,
     onFinish: async (response, ctx) => {
-      // A deployment forced to a language without reading norms (e.g. pt-BR) says so plainly.
+      // A deployment forced to a language without a reading path says so plainly.
       const { getForcedLanguage } = require('../config/supported-languages');
       const { isReadingAvailable, readingUnavailableMessage } = require('../services/reading/reading-availability');
       const forced = getForcedLanguage();
@@ -208,7 +208,8 @@ function registerAll() {
       }
       const data = response.data || {};
       const isAutoMode = String(data.assessment_mode || '').includes('Auto');
-      const language = String(data.Language || '').includes('Urdu') ? 'ur' : 'en';
+      // A pt-BR deployment assesses in Portuguese, whatever the dropdown said.
+      const language = forced === 'pt-BR' ? 'pt-BR' : (String(data.Language || '').includes('Urdu') ? 'ur' : 'en');
       const levelMatch = String(data.select_the_reading_level || '').match(/^(\d+)_/);
       try {
         await readingAssessment.startAssessment(ctx.userId, `discord:${ctx.discordUserId}`, {

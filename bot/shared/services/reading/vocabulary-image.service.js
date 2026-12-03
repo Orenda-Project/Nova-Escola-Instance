@@ -173,9 +173,10 @@ STRICT REQUIREMENTS:
    * Fallback to text-only question if Gemini fails
    * @param {string} targetWord - The correct word
    * @param {string[]} distractors - Distractor words
+   * @param {string} [language] - assessment language (pt-BR gets a Portuguese question)
    * @returns {object} Text-based question configuration
    */
-  static createTextFallbackQuestion(targetWord, distractors) {
+  static createTextFallbackQuestion(targetWord, distractors, language) {
     const correctPosition = Math.floor(Math.random() * 3) + 1;
 
     // Arrange options
@@ -197,7 +198,7 @@ STRICT REQUIREMENTS:
 
     return {
       type: 'receptive_text_fallback',
-      question: `Which of these is a "${targetWord}"?\n\n1. ${options[0]}\n2. ${options[1]}\n3. ${options[2]}`,
+      question: `${/^pt(-|$)/i.test(String(language || '')) ? `Qual destas opções é "${targetWord}"?` : `Which of these is a "${targetWord}"?`}\n\n1. ${options[0]}\n2. ${options[1]}\n3. ${options[2]}`,
       expected_answer: correctPosition.toString(),
       options: options,
       buttons: [

@@ -207,9 +207,14 @@ describe('FORCED_LANGUAGE', () => {
   describe('keyword detector (feature offers)', () => {
     const K = require('../../bot/shared/services/feature-keyword-detector.service');
 
-    it('never scores reading when forced to a language without reading norms', () => {
-      process.env.FORCED_LANGUAGE = 'pt-BR';
+    it('never scores reading when forced to a language without a reading path', () => {
+      process.env.FORCED_LANGUAGE = 'fr';
       expect(K.calculateFeatureScores('can you do a reading test for my class').reading).toBe(0);
+    });
+
+    it('scores reading on a pt-BR deployment (Portuguese reading assessment)', () => {
+      process.env.FORCED_LANGUAGE = 'pt-BR';
+      expect(K.calculateFeatureScores('can you do a reading test for my class').reading).toBeGreaterThan(0);
     });
 
     it('still scores reading when not forced', () => {

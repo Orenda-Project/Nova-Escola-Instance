@@ -204,6 +204,10 @@ const READING_LANGUAGES = [
   { id: '1_Urdu', title: 'Urdu' },
 ];
 
+// A pt-BR deployment assesses in Portuguese only, so the language question is
+// skipped and this id is submitted instead (same "index_Label" contract).
+const READING_LANGUAGE_PT_BR = Object.freeze({ id: '2_Portuguese', title: 'Português' });
+
 const READING_MODES = [
   { id: '0_Auto', title: 'Automatic', description: 'Rumi finds the right level as you go' },
   { id: '1_Manual', title: 'Choose the level myself', description: '' },
@@ -259,6 +263,9 @@ function readingAssessmentFlow() {
       },
       {
         id: 'Language',
+        // Skipped on a pt-BR deployment: the assessment is Portuguese there
+        // (onComplete submits READING_LANGUAGE_PT_BR).
+        when: () => !isPtBr(),
         options: () => localizeOptions(READING_LANGUAGES, READING_PT_BR),
         prompt: () => ({ body: copyFor('readingLanguage', 'Which language will they read in?') }),
       },
@@ -287,6 +294,9 @@ function readingAssessmentFlow() {
       for (const [field, answer] of Object.entries(answers)) {
         if (field.startsWith('_')) continue;
         responseJson[field] = answer.id;
+      }
+      if (!responseJson.Language && isPtBr()) {
+        responseJson.Language = READING_LANGUAGE_PT_BR.id;
       }
       // Manual mode requires a level; automatic mode is levelled by the
       // handler itself, but the field must still be present and parseable.
@@ -580,6 +590,7 @@ module.exports = {
   markingFlowToken,
   ATTENDANCE_FREQUENCIES,
   READING_LANGUAGES,
+  READING_LANGUAGE_PT_BR,
   READING_MODES,
   READING_LEVELS,
   READING_SCOPES,

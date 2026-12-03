@@ -148,6 +148,7 @@ jest.mock('../../bot/shared/handlers/portal-command.handler', () => ({
 }));
 jest.mock('../../bot/shared/services/feature-intro.service', () => ({
   sendFirstUseIntroIfNeeded: record('featureIntro.sendFirstUseIntroIfNeeded', false),
+  markFeatureUsed: record('featureIntro.markFeatureUsed', true),
 }));
 jest.mock('../../bot/shared/services/quiz/quiz-orchestrator.service', () => ({
   initiateQuizRequest: record('quiz.initiateQuizRequest', true),

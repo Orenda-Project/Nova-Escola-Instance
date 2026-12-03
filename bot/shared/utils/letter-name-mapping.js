@@ -11,6 +11,7 @@
  */
 
 const { logToFile } = require('./logger');
+const { isPortugueseReading, tokenizePortuguese, readingWordKey } = require('../services/reading/reading-language');
 
 // ============================================================================
 // URDU LETTER NAMES (37 letters + variations)
@@ -135,6 +136,72 @@ const ENGLISH_LETTER_NAMES = {
 };
 
 // ============================================================================
+// PORTUGUESE LETTER NAMES (Brazilian alphabet, 26 letters since the 2009 reform)
+// Names as Brazilian children say them, with common ASR spellings. Matching
+// folds accents, so "be"/"bê" and "aga"/"agá" are the same; the letter itself
+// (ASR often writes "B") always counts too.
+// ============================================================================
+
+const PORTUGUESE_LETTER_NAMES = Object.freeze({
+  A: ['á', 'a'],
+  B: ['bê'],
+  C: ['cê'],
+  D: ['dê'],
+  E: ['é', 'ê'],
+  F: ['efe', 'éfe', 'fê'],
+  G: ['gê', 'guê'],
+  H: ['agá', 'agah', 'hagá'],
+  I: ['i'],
+  J: ['jota'],
+  K: ['cá', 'ká', 'capa'],
+  L: ['ele', 'éle', 'lê'],
+  M: ['eme', 'ême', 'mê'],
+  N: ['ene', 'êne', 'nê'],
+  O: ['ó', 'ô'],
+  P: ['pê'],
+  Q: ['quê', 'kê'],
+  R: ['erre', 'érre', 'rê'],
+  S: ['esse', 'ésse'],
+  T: ['tê'],
+  U: ['u'],
+  V: ['vê'],
+  W: ['dáblio', 'dábliu', 'dabliú'],
+  X: ['xis', 'chis'],
+  Y: ['ípsilon', 'ipsilone', 'ipisilone'],
+  Z: ['zê'],
+});
+
+/** Spoken tokens a child may read only a few positions late (repeats, "hmm"). */
+const PT_LETTER_LOOKAHEAD = 3;
+
+function portugueseLetterKeys(letter) {
+  const upper = String(letter || '').toUpperCase();
+  const names = PORTUGUESE_LETTER_NAMES[upper] || [];
+  return new Set([readingWordKey(upper), ...names.map(readingWordKey)]);
+}
+
+/**
+ * Portuguese letters, matched IN ORDER: each letter looks for one of its names
+ * in the next few spoken tokens and consumes it, so one spoken name never
+ * counts for two letters and a skipped letter stays unmatched.
+ */
+function matchPortugueseLetters(letters, transcript) {
+  const tokens = tokenizePortuguese(transcript).map(readingWordKey);
+  let cursor = 0;
+  return letters.map((letter) => {
+    const keys = portugueseLetterKeys(letter);
+    const end = Math.min(tokens.length, cursor + PT_LETTER_LOOKAHEAD);
+    for (let k = cursor; k < end; k++) {
+      if (keys.has(tokens[k])) {
+        cursor = k + 1;
+        return true;
+      }
+    }
+    return false;
+  });
+}
+
+// ============================================================================
 // MATCHING FUNCTIONS
 // ============================================================================
 
@@ -199,7 +266,9 @@ function matchAllLetters(letters, transcript, language) {
     return { matches: [], accuracy: 0, matched: 0, total: 0 };
   }
 
-  const matches = letters.map(letter => matchLetterToTranscript(letter, transcript, language));
+  const matches = isPortugueseReading(language)
+    ? matchPortugueseLetters(letters, transcript)
+    : letters.map(letter => matchLetterToTranscript(letter, transcript, language));
   const matched = matches.filter(Boolean).length;
   const accuracy = Math.round((matched / letters.length) * 100);
 
@@ -227,6 +296,9 @@ function matchAllLetters(letters, transcript, language) {
  * @returns {string} Primary spoken name
  */
 function getLetterName(letter, language) {
+  if (isPortugueseReading(language)) {
+    return (PORTUGUESE_LETTER_NAMES[String(letter).toUpperCase()] || [])[0] || letter;
+  }
   const isUrdu = language === 'ur' || /[\u0600-\u06FF]/.test(letter);
   const letterMap = isUrdu ? URDU_LETTER_NAMES : ENGLISH_LETTER_NAMES;
   const names = letterMap[letter] || letterMap[letter.toUpperCase()] || [];
@@ -236,6 +308,7 @@ function getLetterName(letter, language) {
 module.exports = {
   URDU_LETTER_NAMES,
   ENGLISH_LETTER_NAMES,
+  PORTUGUESE_LETTER_NAMES,
   normalizeText,
   matchLetterToTranscript,
   matchAllLetters,

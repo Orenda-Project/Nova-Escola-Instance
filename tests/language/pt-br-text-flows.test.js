@@ -106,14 +106,16 @@ describe('text-flow-definitions — pt-BR', () => {
     expect(parsed.filter((s) => s.parentPhone || s.parent_phone).length).toBe(2);
   });
 
-  it('reading-assessment options are Portuguese, keep their ids and fit list caps', async () => {
+  it('reading-assessment skips the language question on pt-BR and keeps option ids within list caps', async () => {
     forcePtBr();
     const { definitions, textFlow } = load();
     const first = await textFlow.start(PHONE, 'reading-assessment', {}, CTX);
     expectPortuguese(first.prompt.body);
-    const language = await textFlow.advance(PHONE, 'Ana');
-    expect(language.render.options.map((o) => o.id)).toEqual(definitions.READING_LANGUAGES.map((o) => o.id));
-    expect(language.render.options[0].title).toBe('Inglês');
+    // The assessment is Portuguese on a pt-BR deployment: no language question.
+    const mode = await textFlow.advance(PHONE, 'Ana');
+    expect(mode.render.options.map((o) => o.id)).toEqual(definitions.READING_MODES.map((o) => o.id));
+    expect(mode.render.options[0].title).toBe('Automático');
+    expectPortuguese(mode.render.prompt.body);
 
     for (const [id, t] of Object.entries(definitions._READING_PT_BR)) {
       expect({ id, title: len(t.title) <= LIST_TITLE_MAX }).toEqual({ id, title: true });
@@ -125,21 +127,37 @@ describe('text-flow-definitions — pt-BR', () => {
     expect(Object.keys(definitions._READING_PT_BR).sort()).toEqual([...allIds].sort());
   });
 
-  it('a pt-BR reading run still submits the original ids', async () => {
+  it('a pt-BR reading run submits Portuguese in the "index_Label" format the handler parses', async () => {
     forcePtBr();
     const { textFlow } = load();
     await textFlow.start(PHONE, 'reading-assessment', {}, CTX);
     let last;
-    for (const reply of ['Ana', 'Inglês', 'Escolher o nível', 'Frases', 'Fluência + compreensão']) {
+    for (const reply of ['Ana', 'Escolher o nível', 'Frases', 'Fluência + compreensão']) {
       last = await textFlow.advance(PHONE, reply);
       expect(last.status).not.toBe('unmatched');
     }
     const outcome = await last.definition.onComplete(PHONE, last.answers, CTX);
     const json = JSON.parse(outcome.metaMessage.interactive.nfm_reply.response_json);
     expect(json).toMatchObject({
-      Language: '0_English', Assessment_Mode: '1_Manual',
+      Student_Full_Name: 'Ana', Language: '2_Portuguese', Assessment_Mode: '1_Manual',
       Select_the_reading_level: '2_Sentences', Scope_of_Assessment_: '1_Fluency_+_Comprehension',
     });
+    const { readingLanguageFromFlowValue } = require('../../bot/shared/services/reading/reading-language');
+    expect(readingLanguageFromFlowValue(json.Language)).toBe('pt-BR');
+  });
+
+  it('a pt-BR automatic run asks only name, mode and scope', async () => {
+    forcePtBr();
+    const { textFlow } = load();
+    await textFlow.start(PHONE, 'reading-assessment', {}, CTX);
+    let last;
+    for (const reply of ['Bia', '1', 'Só fluência']) {
+      last = await textFlow.advance(PHONE, reply);
+      expect(last.status).not.toBe('unmatched');
+    }
+    const outcome = await last.definition.onComplete(PHONE, last.answers, CTX);
+    const json = JSON.parse(outcome.metaMessage.interactive.nfm_reply.response_json);
+    expect(json).toMatchObject({ Language: '2_Portuguese', Assessment_Mode: '0_Auto', Scope_of_Assessment_: '0_Fluency_Only' });
   });
 
   it('student-videos and settings open with Portuguese questions', async () => {

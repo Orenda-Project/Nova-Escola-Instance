@@ -708,11 +708,15 @@ async function handleWebhookPost(req, res) {
             isCorrect
           });
 
-          // Send feedback
+          // Send feedback (Portuguese on a pt-BR deployment)
+          const vocabLanguage = await languageForUser(user);
+          const ptBrCopy = vocabLanguage === 'pt-BR' ? require('./shared/services/reading/pt-br-reading-copy').MESSAGES : null;
           if (isCorrect) {
-            await WhatsAppService.sendMessage(from, '✅ Correct!');
+            await WhatsAppService.sendMessage(from, ptBrCopy ? ptBrCopy.vocabCorrect : '✅ Correct!');
           } else {
-            await WhatsAppService.sendMessage(from, `❌ That was ${currentQuestion.expected_answer}`);
+            await WhatsAppService.sendMessage(from, ptBrCopy
+              ? ptBrCopy.vocabWrong(currentQuestion.expected_answer)
+              : `❌ That was ${currentQuestion.expected_answer}`);
           }
 
           // Check if more questions
@@ -720,20 +724,11 @@ async function handleWebhookPost(req, res) {
           if (nextQuestionIndex < questions.length) {
             const nextQuestion = questions[nextQuestionIndex];
 
-            // Send next question (handle image questions)
-            if (nextQuestion.imageUrl && nextQuestion.buttons) {
-              await WhatsAppService.sendImageWithButtons(
-                from,
-                nextQuestion.imageUrl,
-                `Question ${nextQuestionIndex + 1}/${questions.length}: ${nextQuestion.question}`,
-                nextQuestion.buttons
-              );
-            } else {
-              await WhatsAppService.sendMessage(
-                from,
-                `Question ${nextQuestionIndex + 1}/${questions.length}: ${nextQuestion.question}`
-              );
-            }
+            // Send next question (image or text), labelled in the teacher's
+            // language — "Pergunta n/N" on pt-BR.
+            await require('./shared/services/reading/analysis.service')._sendComprehensionQuestion(
+              from, nextQuestion, nextQuestionIndex + 1, questions.length, vocabLanguage
+            );
           } else {
             // All questions answered - finalize
             const ComprehensionService = require('./shared/services/reading/comprehension.service');
@@ -774,7 +769,9 @@ async function handleWebhookPost(req, res) {
           }
         } else {
           logToFile('⚠️ No comprehension flow found for vocab answer', { userId: user.id });
-          await WhatsAppService.sendMessage(from, 'Please start a reading assessment first.');
+          await WhatsAppService.sendMessage(from, (await languageForUser(user)) === 'pt-BR'
+            ? require('./shared/services/reading/pt-br-reading-copy').MESSAGES.noComprehensionFlow
+            : 'Please start a reading assessment first.');
         }
       }
       // Feature video consent buttons (Integration Point 1 - after feature completion)

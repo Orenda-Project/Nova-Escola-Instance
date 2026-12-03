@@ -27,6 +27,7 @@ const { logToFile } = require('../../utils/logger');
 const { redactUrl } = require('../../utils/redact-url');
 const { OPENAI_API_KEY, TEMP_DIR } = require('../../utils/constants');
 const { privateTempPath, removePrivateTemp } = require('../../utils/private-temp');
+const { isPortugueseReading, tokenizePortuguese, readingWordKey, languagePin } = require('./reading-language');
 
 const openai = getClient();
 
@@ -67,6 +68,11 @@ class PronunciationService {
         referenceLength: referenceText.length,
         transcriptLength: transcribedText.length
       });
+
+      if (isPortugueseReading(language)) {
+        // Brazilian Portuguese: LLM analysis in Portuguese (no provider scoring)
+        return await this.assessPortuguesePronunciation(assessmentId, referenceText, transcribedText);
+      }
 
       if (language === 'en') {
         // English: Use Azure Pronunciation Assessment
@@ -410,6 +416,65 @@ Format your response as JSON:
   }
 
   /**
+   * Brazilian Portuguese: an LLM reads the passage against the transcript and
+   * answers in Portuguese (pinned to pt-BR). Word-level scores come from the
+   * accent-aware text comparison, so an accent the ASR dropped is never a
+   * mispronunciation; the model adds the scores and the strengths/improvements
+   * that the diagnostic summary and the voice feedback use.
+   * @param {string} assessmentId
+   * @param {string} referenceText
+   * @param {string} transcribedText
+   * @returns {Promise<object>}
+   */
+  static async assessPortuguesePronunciation(assessmentId, referenceText, transcribedText) {
+    const base = this.fallbackPronunciationAssessment(referenceText, transcribedText, 'pt-BR');
+    const prompt = `Você é especialista em avaliação de leitura oral de crianças brasileiras nos anos iniciais.
+
+Texto de referência (o que a criança devia ler):
+${referenceText}
+
+Transcrição automática da leitura (o que foi lido):
+${transcribedText}
+
+Compare a transcrição com o texto e avalie a pronúncia e a fluência da leitura em voz alta.
+Diferenças só de acentuação, maiúsculas ou pontuação vêm da transcrição automática e NÃO são erros.
+
+Responda SOMENTE com JSON válido, neste formato (textos em português do Brasil):
+{
+  "pronunciationScore": 0-100,
+  "fluencyScore": 0-100,
+  "mispronunciations": ["palavras lidas de forma diferente do texto"],
+  "strengths": ["1 a 2 pontos fortes da leitura"],
+  "improvements": ["1 a 2 pontos a desenvolver, com dica prática"]
+}${languagePin('pt-BR')}`;
+
+    try {
+      const response = await openai.chat.completions.create({
+        model: 'gpt-4o-mini',
+        messages: [{ role: 'user', content: prompt }],
+        temperature: 0.2,
+        response_format: { type: 'json_object' },
+      });
+      const parsed = JSON.parse(response.choices[0].message.content || '{}');
+      const score = (value, fallback) => (Number.isFinite(Number(value)) ? Math.max(0, Math.min(100, Number(value))) : fallback);
+      const list = (value) => (Array.isArray(value) ? value.map(String).filter(Boolean).slice(0, 5) : []);
+      return {
+        ...base,
+        pronunciationScore: score(parsed.pronunciationScore, base.pronunciationScore),
+        fluencyScore: score(parsed.fluencyScore, base.fluencyScore),
+        mispronunciations: list(parsed.mispronunciations),
+        strengths: list(parsed.strengths),
+        improvements: list(parsed.improvements),
+        source: 'llm-text',
+        model: 'gpt-4o-mini',
+      };
+    } catch (error) {
+      logToFile('⚠️ pt-BR pronunciation analysis failed, using the text comparison', { assessmentId, error: error.message });
+      return base;
+    }
+  }
+
+  /**
    * Fallback pronunciation assessment (text-based comparison)
    * @param {string} referenceText - Reference passage
    * @param {string} transcribedText - Transcribed text
@@ -420,12 +485,16 @@ Format your response as JSON:
     logToFile('Using fallback pronunciation assessment (text-based)', { language });
 
     // Normalize texts for comparison
+    const isPortuguese = isPortugueseReading(language);
     const normalize = (text) => text.toLowerCase().replace(/[^\w\s]/g, '').trim();
-    const refWords = normalize(referenceText).split(/\s+/);
-    const transWords = normalize(transcribedText).split(/\s+/);
+    // pt-BR keeps accented letters in the words and compares accent-insensitively.
+    const refWords = isPortuguese ? tokenizePortuguese(referenceText) : normalize(referenceText).split(/\s+/);
+    const transWords = isPortuguese ? tokenizePortuguese(transcribedText) : normalize(transcribedText).split(/\s+/);
+    const transKeys = isPortuguese ? transWords.map(readingWordKey) : transWords;
+    const wasRead = (w) => transKeys.includes(isPortuguese ? readingWordKey(w) : w);
 
     // Simple word-level comparison
-    const matches = refWords.filter(w => transWords.includes(w)).length;
+    const matches = refWords.filter(wasRead).length;
     const accuracyScore = Math.round((matches / refWords.length) * 100);
 
     // Estimate fluency based on length similarity
@@ -439,10 +508,10 @@ Format your response as JSON:
       prosodyScore: 70, // Default estimate
       pronunciationScore: Math.round((accuracyScore + fluencyScore) / 2),
 
-      words: refWords.map((word, i) => ({
+      words: refWords.map((word) => ({
         word: word,
-        accuracyScore: transWords.includes(word) ? 100 : 0,
-        errorType: transWords.includes(word) ? 'None' : 'Mispronunciation'
+        accuracyScore: wasRead(word) ? 100 : 0,
+        errorType: wasRead(word) ? 'None' : 'Mispronunciation'
       })),
 
       phonemes: [],

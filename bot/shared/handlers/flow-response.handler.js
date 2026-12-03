@@ -51,6 +51,9 @@ const WhatsAppService = require('../services/whatsapp.service');
 const AttendanceFlowHandler = require('./attendance-flow.handler');
 const AttendanceDeliveryService = require('../services/attendance-delivery.service');
 const { startAssessment } = require('../routes/reading-assessment-endpoint');
+const { readingLanguageFromFlowValue, READING_LANGUAGE_CODES } = require('../services/reading/reading-language');
+const { MESSAGES: READING_PT_BR_MESSAGES } = require('../services/reading/pt-br-reading-copy');
+const { getForcedLanguage } = require('../config/supported-languages');
 const { logToFile } = require('../utils/logger');
 
 // Flow IDs - configure via environment variables. Canonical list lives in
@@ -210,9 +213,9 @@ async function handleReadingAssessmentFlow(message, phoneNumber, userId) {
     // 2. Extract language (parse "index_label" format) - check both v1 and v2
     const languageRaw = responseJson.screen_0_Language_1 ||
                         responseJson.Language || '';
-    const languageParts = languageRaw.split('_'); // ["0", "English"] or ["1", "Urdu"]
-    const languageLabel = languageParts.length > 1 ? languageParts.slice(1).join('_') : languageRaw;
-    const language = languageLabel.toLowerCase() === 'english' ? 'en' : 'ur';
+    // "0_English" | "1_Urdu" | "2_Portuguese": split on "_", the label decides
+    // (anything unknown keeps the historical Urdu fallback).
+    const language = readingLanguageFromFlowValue(languageRaw);
 
     // 3. Extract reading level (parse "index_label_details" format) - check both v1 and v2
     const levelRaw = responseJson.screen_0_Select_the_reading_level_2 ||
@@ -253,7 +256,7 @@ async function handleReadingAssessmentFlow(message, phoneNumber, userId) {
       throw new Error('Missing required field: Student Name');
     }
 
-    if (!language || !['en', 'ur'].includes(language.toLowerCase())) {
+    if (!language || !READING_LANGUAGE_CODES.includes(language)) {
       throw new Error(`Invalid or missing language: ${language}`);
     }
 
@@ -293,10 +296,12 @@ async function handleReadingAssessmentFlow(message, phoneNumber, userId) {
       }
     });
 
-    // Send error message to user
+    // Send error message to user (in Portuguese on a pt-BR deployment)
     await WhatsAppService.sendMessage(
       phoneNumber,
-      'Sorry, something went wrong setting up the reading assessment. Please try typing "/reading test" again.'
+      getForcedLanguage() === 'pt-BR'
+        ? READING_PT_BR_MESSAGES.setupFailed
+        : 'Sorry, something went wrong setting up the reading assessment. Please try typing "/reading test" again.'
     );
 
     return false;

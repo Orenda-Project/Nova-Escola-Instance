@@ -24,6 +24,7 @@ const { logToFile } = require('../../utils/logger');
 const { TEMP_DIR, OPENAI_API_KEY } = require('../../utils/constants');
 const { htmlToPdf } = require('../../utils/html-to-pdf');
 const renderReadingReportHtml = require('../../templates/reading-report.template');
+const { isPortugueseReading } = require('./reading-language');
 
 // OpenAI client for translating non-Latin text
 const openai = getClient();
@@ -117,6 +118,15 @@ class ReadingReportService {
       const html = renderReadingReportHtml(reportData);
       return await htmlToPdf(html);
     } catch (error) {
+      // The PDFKit renderer is English-only and benchmark-based: a pt-BR
+      // report fails instead, and the teacher gets the Portuguese
+      // "could not analyse" message rather than an English PDF.
+      if (isPortugueseReading(reportData.language)) {
+        logToFile('❌ HTML→PDF render failed for a pt-BR report (no English fallback)', {
+          error: error.message, student: reportData.studentIdentifier,
+        });
+        throw error;
+      }
       logToFile('⚠️ HTML→PDF render failed, falling back to PDFKit', {
         error: error.message,
         student: reportData.studentIdentifier,
