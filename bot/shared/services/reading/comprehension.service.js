@@ -19,6 +19,9 @@ const AudioService = require('../audio.service');
 const VocabularyImageService = require('./vocabulary-image.service');
 const { logToFile } = require('../../utils/logger');
 const { OPENAI_API_KEY } = require('../../utils/constants');
+const { isPortugueseReading } = require('./reading-language');
+const PtBrPrompts = require('./pt-br-comprehension-prompts');
+const { COMPREHENSION_BENCHMARK: PT_BR_BENCHMARK, WORD_CATEGORIES: PT_BR_CATEGORIES } = require('./pt-br-reading-copy');
 
 const openai = getClient();
 
@@ -131,7 +134,9 @@ ${passageText}
 صرف درست JSON واپس کریں، markdown code blocks نہیں۔`
       };
 
-      const prompt = prompts[language] || prompts.en;
+      const prompt = isPortugueseReading(language)
+        ? PtBrPrompts.questionsPrompt(passageText, gradeLevel)
+        : (prompts[language] || prompts.en);
 
       const response = await openai.chat.completions.create({
         model: 'gpt-4o', // gpt-4 deprecated, use gpt-4o for JSON mode support
@@ -174,7 +179,9 @@ ${passageText}
       });
 
       // GPT-4 semantic evaluation (bilingual-aware) - same as voice but skip transcription
-      const evaluationPrompt = `You are evaluating a student's comprehension answer in a bilingual context (Pakistan).
+      const evaluationPrompt = isPortugueseReading(language)
+        ? PtBrPrompts.evaluationPrompt(questionData, textAnswer, 'typed')
+        : `You are evaluating a student's comprehension answer in a bilingual context (Pakistan).
 
 **Question**: ${questionData.question}
 
@@ -259,7 +266,10 @@ Respond in JSON:
       });
 
       // Step 1: Transcribe student's voice answer
-      const transcription = await AudioService.transcribe(studentAudioPath, false);
+      // A pt-BR answer is transcribed with the Portuguese hint; others auto-detect as before.
+      const transcription = isPortugueseReading(language)
+        ? await AudioService.transcribe(studentAudioPath, false, language)
+        : await AudioService.transcribe(studentAudioPath, false);
       const studentAnswer = transcription.text;
 
       logToFile('Student answer transcribed', {
@@ -269,7 +279,9 @@ Respond in JSON:
       });
 
       // Step 2: GPT-4 semantic evaluation (bilingual-aware)
-      const evaluationPrompt = `You are evaluating a student's comprehension answer in a bilingual context (Pakistan).
+      const evaluationPrompt = isPortugueseReading(language)
+        ? PtBrPrompts.evaluationPrompt(questionData, studentAnswer, 'voice')
+        : `You are evaluating a student's comprehension answer in a bilingual context (Pakistan).
 
 **Question**: ${questionData.question}
 
@@ -336,7 +348,14 @@ Respond in JSON:
    * @param {number} gradeLevel - Grade level (0-5)
    * @returns {object} { status, label, description, color }
    */
-  static calculateBenchmarkStatus(correctAnswers, gradeLevel) {
+  static calculateBenchmarkStatus(correctAnswers, gradeLevel, language) {
+    const status = this._englishBenchmarkStatus(correctAnswers, gradeLevel);
+    // Same thresholds and colours; Portuguese label and description on pt-BR.
+    return isPortugueseReading(language) ? { ...status, ...PT_BR_BENCHMARK[status.status] } : status;
+  }
+
+  /** The EGRA thresholds with their original English labels. */
+  static _englishBenchmarkStatus(correctAnswers, gradeLevel) {
     // EGRA-based thresholds
     const benchmarks = {
       0: { below: 2, at: 3, above: 4 },      // Kindergarten (rare to test)
@@ -460,7 +479,13 @@ ${comprehensionAnalysis.answers.map(a =>
 مختصر، گرم، اور قابل عمل اگلے اقدامات پر مرکوز رہیں۔`
       };
 
-      const prompt = prompts[language] || prompts.en;
+      const prompt = isPortugueseReading(language)
+        ? PtBrPrompts.guidancePrompt(comprehensionAnalysis, {
+          literal: `${literalCorrect}/${literalTotal}`,
+          inferential: `${inferentialCorrect}/${inferentialTotal}`,
+          vocabulary: `${vocabularyCorrect}/${vocabularyTotal}`,
+        })
+        : (prompts[language] || prompts.en);
 
       const response = await openai.chat.completions.create({
         model: 'gpt-4o', // gpt-4 deprecated, use gpt-4o for consistency
@@ -507,7 +532,7 @@ ${comprehensionAnalysis.answers.map(a =>
       const totalQuestions = questions.length;
       const score = Math.round((correctAnswers / totalQuestions) * 100);
 
-      const benchmarkStatus = this.calculateBenchmarkStatus(correctAnswers, gradeLevel);
+      const benchmarkStatus = this.calculateBenchmarkStatus(correctAnswers, gradeLevel, language);
 
       const comprehensionAnalysis = {
         correctAnswers,
@@ -561,6 +586,7 @@ ${comprehensionAnalysis.answers.map(a =>
    */
   static async generateWordLevelQuestions(passageText, language, gradeLevel) {
     try {
+      const isPortuguese = isPortugueseReading(language);
       // Parse words from passage
       const words = passageText.split(/\s+/).filter(w => w.length >= 2);
 
@@ -583,9 +609,11 @@ ${comprehensionAnalysis.answers.map(a =>
       const categorizationQ = {
         id: 1,
         type: 'categorization',
-        question: language === 'ur'
-          ? `ان الفاظ میں سے کتنے ${categoryAnalysis.mostCommonCategory} کے بارے میں ہیں؟`
-          : `How many of these words are about ${categoryAnalysis.mostCommonCategory}?`,
+        question: isPortuguese
+          ? `Quantas destas palavras são sobre ${PT_BR_CATEGORIES[categoryAnalysis.mostCommonCategory] || PT_BR_CATEGORIES.objects}?`
+          : language === 'ur'
+            ? `ان الفاظ میں سے کتنے ${categoryAnalysis.mostCommonCategory} کے بارے میں ہیں؟`
+            : `How many of these words are about ${categoryAnalysis.mostCommonCategory}?`,
         expected_answer: categoryAnalysis.count.toString(),
         acceptable_variations: [
           categoryAnalysis.count.toString(),
@@ -608,9 +636,11 @@ ${comprehensionAnalysis.answers.map(a =>
         receptiveQ = {
           id: 2,
           type: 'receptive',
-          question: language === 'ur'
-            ? `کون سی تصویر "${targetWord}" دکھاتی ہے؟`
-            : `Which picture shows the word "${targetWord}"?`,
+          question: isPortuguese
+            ? `Qual imagem mostra a palavra "${targetWord}"?`
+            : language === 'ur'
+              ? `کون سی تصویر "${targetWord}" دکھاتی ہے؟`
+              : `Which picture shows the word "${targetWord}"?`,
           expected_answer: correctButton,
           imageUrl: imageUrl,  // Gemini-generated composite image
           buttons: [
@@ -623,7 +653,7 @@ ${comprehensionAnalysis.answers.map(a =>
       } catch (geminiError) {
         // Fallback to text-only question if Gemini fails
         logToFile('⚠️ Gemini failed, using text fallback', { error: geminiError.message });
-        receptiveQ = VocabularyImageService.createTextFallbackQuestion(targetWord, distractors);
+        receptiveQ = VocabularyImageService.createTextFallbackQuestion(targetWord, distractors, language);
         receptiveQ.id = 2;
       }
 
@@ -632,9 +662,11 @@ ${comprehensionAnalysis.answers.map(a =>
       const productiveQ = {
         id: 3,
         type: 'productive',
-        question: language === 'ur'
-          ? `"${productiveWord}" لفظ کو اسکول کے بارے میں ایک جملے میں استعمال کریں۔`
-          : `Use the word "${productiveWord}" in a sentence about school.`,
+        question: isPortuguese
+          ? `Use a palavra "${productiveWord}" em uma frase sobre a escola.`
+          : language === 'ur'
+            ? `"${productiveWord}" لفظ کو اسکول کے بارے میں ایک جملے میں استعمال کریں۔`
+            : `Use the word "${productiveWord}" in a sentence about school.`,
         expected_answer: null, // GPT scores response
         acceptable_variations: [], // Any valid sentence using the word
         targetWord: productiveWord,
