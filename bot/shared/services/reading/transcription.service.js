@@ -29,7 +29,7 @@ class TranscriptionService {
    * Transcribe student reading audio with speaker filtering
    * @param {string} assessmentId - UUID of reading assessment
    * @param {string} audioUrl - R2 URL of audio file
-   * @param {string} expectedLanguage - Expected language ('en' or 'ur')
+   * @param {string} expectedLanguage - Expected language ('en', 'ur' or 'pt-BR'; Soniox gets the base code as its hint)
    * @returns {Promise<object>} Transcription result with speaker filtering
    */
   static async transcribeReading(assessmentId, audioUrl, expectedLanguage = 'en') {
@@ -190,7 +190,9 @@ class TranscriptionService {
       let diarization = sonioxResult.diarization || null;
 
       // Check for language mismatch
-      const languageMismatch = detectedLanguage && detectedLanguage !== expectedLanguage;
+      // Compared on the base code: Soniox reports "pt" for a "pt-BR" reading.
+      const baseCode = (code) => String(code || '').split('-')[0].toLowerCase();
+      const languageMismatch = Boolean(detectedLanguage) && baseCode(detectedLanguage) !== baseCode(expectedLanguage);
       if (languageMismatch) {
         logToFile('⚠️ Language mismatch detected', {
           expected: expectedLanguage,

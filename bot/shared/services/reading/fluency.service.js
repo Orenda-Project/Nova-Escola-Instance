@@ -25,6 +25,7 @@
 const { logToFile } = require('../../utils/logger');
 const { matchAllLetters, matchLetterToTranscript } = require('../../utils/letter-name-mapping');
 const { getClient } = require('../llm-client');
+const { isPortugueseReading, tokenizePortuguese, readingWordKey } = require('./reading-language');
 const { OPENAI_API_KEY } = require('../../utils/constants');
 
 const openai = getClient();
@@ -56,11 +57,15 @@ class FluencyService {
       // CRITICAL FIX: Clean transcript artifacts before word alignment
       // Soniox diarization adds timestamps [00:01], speaker labels "Teacher (EN):", etc.
       // These artifacts cause false errors like "Inserted: 0001", "Inserted: teacher"
-      const cleanedTranscript = this.cleanTranscriptForAlignment(transcribedText);
+      const language = assessment.language;
+      const cleanedTranscript = this.cleanTranscriptForAlignment(transcribedText, language);
 
       // Step 1: Normalize and tokenize texts
-      const passageWords = this.tokenize(passageText);
-      const transcribedWords = this.tokenize(cleanedTranscript); // Use cleaned version
+      const passageWords = this.tokenize(passageText, language);
+      const transcribedWords = this.tokenize(cleanedTranscript, language); // Use cleaned version
+      // pt-BR compares by a lenient key (case, accents, punctuation folded);
+      // every other language compares the tokens as they are.
+      const wordKey = isPortugueseReading(language) ? readingWordKey : undefined;
 
       logToFile('Text tokenized', {
         passageWords: passageWords.length,
@@ -81,7 +86,7 @@ class FluencyService {
         );
       } else {
         // Standard word alignment for non-letter assessments
-        alignment = this.alignWords(passageWords, transcribedWords);
+        alignment = this.alignWords(passageWords, transcribedWords, wordKey);
       }
 
       logToFile('Word alignment complete', {
@@ -103,7 +108,8 @@ class FluencyService {
       const selfCorrections = this.detectSelfCorrections(
         transcribedWords,
         wordTimestamps,
-        passageWords
+        passageWords,
+        wordKey
       );
 
       logToFile('Self-corrections detected', {
@@ -214,9 +220,21 @@ class FluencyService {
    * @param {string} transcript - Raw transcript with diarization
    * @returns {string} Cleaned transcript without artifacts
    */
-  static cleanTranscriptForAlignment(transcript) {
+  static cleanTranscriptForAlignment(transcript, language) {
     if (!transcript || typeof transcript !== 'string') {
       return '';
+    }
+
+    if (isPortugueseReading(language)) {
+      // Same artifacts, but language codes are removed only in UPPER case:
+      // "ar" (air) is a Portuguese word, and the English rule below would
+      // delete it from every pt-BR transcript as a false omission.
+      return transcript
+        .replace(/\[\d{2}:\d{2}\]/g, '')
+        .replace(/\b(Teacher|Student|Professora?|Alun[oa]|Estudante)\b\s*\([A-Za-z-]{2,5}\)\s*:/gi, '')
+        .replace(/\b(EN|UR|AR|ES|PT)\b/g, '')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
     }
 
     return transcript
@@ -233,9 +251,15 @@ class FluencyService {
    * @param {string} text - Input text
    * @returns {Array<string>} Array of normalized words
    */
-  static tokenize(text) {
+  static tokenize(text, language) {
     if (!text || typeof text !== 'string') {
       return [];
+    }
+
+    // The ASCII \w below would cut accented letters out of Portuguese words
+    // ("não" -> "no"); pt-BR keeps them (reading-language.js).
+    if (isPortugueseReading(language)) {
+      return tokenizePortuguese(text);
     }
 
     return text
@@ -252,9 +276,13 @@ class FluencyService {
    * @param {Array<string>} transcribedWords - Transcribed words
    * @returns {object} Alignment result with errors
    */
-  static alignWords(passageWords, transcribedWords) {
+  static alignWords(passageWords, transcribedWords, wordKey) {
     const n = passageWords.length;
     const m = transcribedWords.length;
+    // Compared by key when one is given (pt-BR: accent/case-insensitive); the
+    // errors still carry the words as written.
+    const passageKeys = wordKey ? passageWords.map(wordKey) : passageWords;
+    const transcribedKeys = wordKey ? transcribedWords.map(wordKey) : transcribedWords;
 
     // Dynamic programming matrix for word alignment
     const dp = Array(n + 1).fill(null).map(() => Array(m + 1).fill(0));
@@ -273,7 +301,7 @@ class FluencyService {
     // Fill DP matrix
     for (let i = 1; i <= n; i++) {
       for (let j = 1; j <= m; j++) {
-        if (passageWords[i - 1] === transcribedWords[j - 1]) {
+        if (passageKeys[i - 1] === transcribedKeys[j - 1]) {
           // Match - no cost
           dp[i][j] = dp[i - 1][j - 1];
           operations[i][j] = 'match';
@@ -388,8 +416,10 @@ class FluencyService {
    * @param {Array<string>} passageWords - Reference passage words
    * @returns {Array} Self-corrections detected
    */
-  static detectSelfCorrections(transcribedWords, wordTimestamps, passageWords) {
+  static detectSelfCorrections(transcribedWords, wordTimestamps, passageWords, wordKey) {
     const selfCorrections = [];
+    const passageKeys = wordKey ? passageWords.map(wordKey) : passageWords;
+    const keyOf = wordKey || ((w) => w);
 
     // Look for patterns: incorrect word followed by correct word
     for (let i = 0; i < transcribedWords.length - 1; i++) {
@@ -397,8 +427,8 @@ class FluencyService {
       const nextWord = transcribedWords[i + 1];
 
       // Check if current word is NOT in passage but next word IS
-      const currentInPassage = passageWords.includes(currentWord);
-      const nextInPassage = passageWords.includes(nextWord);
+      const currentInPassage = passageKeys.includes(keyOf(currentWord));
+      const nextInPassage = passageKeys.includes(keyOf(nextWord));
 
       if (!currentInPassage && nextInPassage) {
         // Potential self-correction
@@ -520,7 +550,11 @@ class FluencyService {
    * @returns {Promise<object>} { matches: boolean[], accuracy: number, matched: number, total: number }
    */
   static async gptLetterMatching(letters, transcript, language) {
-    const langName = language === 'ur' ? 'Urdu' : 'English';
+    const isPortuguese = isPortugueseReading(language);
+    const langName = isPortuguese ? 'Brazilian Portuguese' : (language === 'ur' ? 'Urdu' : 'English');
+    const nameExamples = isPortuguese
+      ? 'Brazilian Portuguese: "bê" for "B", "agá" for "H", "jota" for "J", "xis" for "X"'
+      : 'Urdu: "الف" for "ا", English: "ay" for "A"';
 
     const prompt = `You are analyzing a reading assessment where a child read letters aloud.
 
@@ -531,7 +565,7 @@ TRANSCRIPT (what the child actually said):
 ${transcript}
 
 TASK: For each reference letter, determine if the child correctly identified it.
-- ${langName} children typically say letter NAMES (e.g., Urdu: "الف" for "ا", English: "ay" for "A")
+- ${langName} children typically say letter NAMES (e.g., ${nameExamples})
 - Accept phonetic variations, accents, and partial matches
 - Be lenient with children's pronunciation
 
