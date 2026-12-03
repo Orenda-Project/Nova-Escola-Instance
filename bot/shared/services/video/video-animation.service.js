@@ -1,8 +1,10 @@
 /**
  * Video Animation Service
  *
- * Generates video animations using Kling 2.1 Pro via Kie.ai
- * Animates from START frame to END frame using tail_image_url
+ * Generates video animations with a Kling image-to-video model on Kie.ai
+ * (KIE_VIDEO_MODEL), animating from the START frame to the END frame
+ * (tail_image_url). Kie.ai retires models: kling/v2-1-pro now fails every task
+ * with "The current model is no longer available".
  *
  * CHECKPOINT/RESUME SYSTEM (v1.6):
  * - Phase 2: Slide-level checkpointing - resumes from last completed video
@@ -17,6 +19,11 @@ const path = require('path');
 
 const KIE_API_KEY = process.env.KIE_API_KEY;
 const KIE_API_URL = 'https://api.kie.ai/api/v1/jobs';
+
+// Needs start + end frame support. Its own audio track is dropped at assembly
+// (only the narration is mapped). Read per call so a variable change applies.
+const DEFAULT_VIDEO_MODEL = 'kling/v2-5-turbo-image-to-video-pro';
+const videoModel = () => process.env.KIE_VIDEO_MODEL || DEFAULT_VIDEO_MODEL;
 
 // How long a Kling clip is waited for: polls x 5 s. A 10-second Kling 2.1 Pro
 // clip often takes well over 5 minutes on Kie.ai, so the default is 150 polls
@@ -261,13 +268,12 @@ class VideoAnimationService {
         'Authorization': `Bearer ${KIE_API_KEY}`
       },
       body: JSON.stringify({
-        model: 'kling/v2-1-pro',
+        model: videoModel(),
         input: {
           prompt: enhancedPrompt,
           image_url: publicStartUrl,
           tail_image_url: publicEndUrl,
           duration: String(duration),
-          aspect_ratio: '16:9',
           cfg_scale: 0.7,
           negative_prompt: 'morphing, transformation, distortion, blurry text, text changes, warping'
         }
@@ -302,7 +308,22 @@ class VideoAnimationService {
    */
   static async pollAndCompleteVideo(taskId, videoRequestId, slideId, supabase) {
     const filename = `slide_${slideId}_video`;
-    const ephemeralUrl = await this.pollForCompletion(taskId, animationMaxPolls(), POLL_INTERVAL_MS);
+    let ephemeralUrl;
+    try {
+      ephemeralUrl = await this.pollForCompletion(taskId, animationMaxPolls(), POLL_INTERVAL_MS);
+    } catch (error) {
+      // Left as 'polling', a retry would re-poll this dead task instead of
+      // creating a new one.
+      const { error: markError } = await supabase
+        .from('video_tasks')
+        .update({ status: 'failed' })
+        .eq('video_request_id', videoRequestId)
+        .eq('filename', filename);
+      if (markError) {
+        logToFile('Could not mark video task failed', { videoRequestId, slideId, taskId, error: markError.message });
+      }
+      throw error;
+    }
 
     // Download video locally (needed for FFmpeg assembly)
     const localPath = await this.downloadVideoForAssembly(ephemeralUrl, videoRequestId, slideId);
