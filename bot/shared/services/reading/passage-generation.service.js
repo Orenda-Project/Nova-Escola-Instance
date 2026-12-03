@@ -464,7 +464,7 @@ class PassageGenerationService {
 
       // A pt-BR assessment gets fixed Portuguese instructions: no model call,
       // never in English.
-      if (isPortugueseReading(userLanguage)) {
+      if (isPortugueseReading(language) || isPortugueseReading(userLanguage)) {
         await WhatsAppService.sendMessage(phoneNumber, this.portugueseInstructions(passageConfig.type));
         logToFile('✅ Passage generation complete', { assessmentId, wordCount: passageConfig.wordCount, language });
         return;
@@ -533,7 +533,7 @@ class PassageGenerationService {
         })
         .eq('id', assessmentId);
 
-      if (isPortugueseReading(userLanguage)) {
+      if (isPortugueseReading(language) || isPortugueseReading(userLanguage)) {
         await WhatsAppService.sendMessage(phoneNumber, PT_BR_MESSAGES.passageFailed);
         throw error;
       }

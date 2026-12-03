@@ -368,19 +368,21 @@ class AnalysisService {
         + 'again, or start over with /reading test.';
       if (isPortugueseReading(userLanguage)) {
         errorMessage = PtBrCopy.MESSAGES.analysisFailed;
-      } else try {
-        const errorResponse = await openai.chat.completions.create({
-          model: 'gpt-4o-mini',
-          messages: [{ role: 'user', content: errorPrompt }],
-          temperature: 0.3,
-          max_tokens: 150
-        });
-        errorMessage = errorResponse.choices[0].message.content.trim() || errorMessage;
-      } catch (messageError) {
-        // An error path must not depend on the LLM being reachable.
-        logToFile('⚠️ Could not generate a localised failure message, using the default', {
-          assessmentId, error: messageError.message,
-        });
+      } else {
+        try {
+          const errorResponse = await openai.chat.completions.create({
+            model: 'gpt-4o-mini',
+            messages: [{ role: 'user', content: errorPrompt }],
+            temperature: 0.3,
+            max_tokens: 150
+          });
+          errorMessage = errorResponse.choices[0].message.content.trim() || errorMessage;
+        } catch (messageError) {
+          // An error path must not depend on the LLM being reachable.
+          logToFile('⚠️ Could not generate a localised failure message, using the default', {
+            assessmentId, error: messageError.message,
+          });
+        }
       }
 
       await WhatsAppService.sendMessage(phoneNumber, errorMessage);

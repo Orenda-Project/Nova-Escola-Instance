@@ -66,6 +66,8 @@ describe('pt-BR word alignment', () => {
 
   test('diarization labels are cleaned from a Portuguese transcript', () => {
     expect(FluencyService.cleanTranscriptForAlignment('[00:01] Student (PT): o ar PT é bom', 'pt-BR')).toBe('o ar é bom');
+    // An upper-case word that merely starts with a code letter pair is kept.
+    expect(FluencyService.cleanTranscriptForAlignment('ARÁ ESPERA', 'pt-BR')).toBe('ARÁ ESPERA');
   });
 
   test('English cleaning and tokenizing are unchanged', () => {

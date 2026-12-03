@@ -67,9 +67,11 @@ class VoiceFeedbackService {
 
       // Step 2: Convert script to speech using appropriate TTS
       // MP3 whoever speaks: the caller stores this on R2 as .mp3 and sends the link.
+      // A pt-BR script is spoken in pt-BR whatever the caller passed.
+      const voiceLanguage = isPortugueseReading(assessment.language) ? 'pt-BR' : userLanguage;
       const voice = await tts.synthesize({
-        text: script, language: userLanguage, useCase: 'reading', site: 'feedback', format: 'mp3',
-        legacy: () => AudioService.generateSpeechForLanguage(script, userLanguage),
+        text: script, language: voiceLanguage, useCase: 'reading', site: 'feedback', format: 'mp3',
+        legacy: () => AudioService.generateSpeechForLanguage(script, voiceLanguage),
       });
       const audioBuffer = voice.audio;
 

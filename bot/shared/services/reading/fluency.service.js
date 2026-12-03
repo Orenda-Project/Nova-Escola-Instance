@@ -232,7 +232,7 @@ class FluencyService {
       return transcript
         .replace(/\[\d{2}:\d{2}\]/g, '')
         .replace(/\b(Teacher|Student|Professora?|Alun[oa]|Estudante)\b\s*\([A-Za-z-]{2,5}\)\s*:/gi, '')
-        .replace(/\b(EN|UR|AR|ES|PT)\b/g, '')
+        .replace(/(?<![\p{L}\p{N}])(EN|UR|AR|ES|PT)(?![\p{L}\p{N}])/gu, '')
         .replace(/\s{2,}/g, ' ')
         .trim();
     }
