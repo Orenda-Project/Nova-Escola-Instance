@@ -35,6 +35,10 @@ const { redactUrl } = require('../../utils/redact-url');
 const { displayName } = require('../../utils/display-name');
 const { getClient } = require('../llm-client');
 const { OPENAI_API_KEY } = require('../../utils/constants');
+const { isPortugueseReading, languagePin } = require('./reading-language');
+const { caedProfileFor, CAED_REFERENCE_LABEL } = require('../../config/caed-reader-profiles');
+const PtBrCopy = require('./pt-br-reading-copy');
+const { readingReportFilename } = require('../lesson-plan-filename');
 
 const openai = getClient();
 
@@ -362,7 +366,9 @@ class AnalysisService {
 
       let errorMessage = 'Sorry — I could not analyse that reading. Please send the recording '
         + 'again, or start over with /reading test.';
-      try {
+      if (isPortugueseReading(userLanguage)) {
+        errorMessage = PtBrCopy.MESSAGES.analysisFailed;
+      } else try {
         const errorResponse = await openai.chat.completions.create({
           model: 'gpt-4o-mini',
           messages: [{ role: 'user', content: errorPrompt }],
@@ -687,6 +693,14 @@ class AnalysisService {
    * @returns {Promise<object>} Benchmark comparison
    */
   static async compareToBenchmarks(wcpm, gradeLevel, language, isSecondLanguage, passageType = 'sentences') {
+    // Brazilian Portuguese has no WCPM norms here: its verdict is the CAEd-style
+    // reader profile (config/caed-reader-profiles.js), computed from the
+    // fluency numbers when the summary and report are built. No benchmark
+    // range, percentile or "on track" is stored or shown for pt-BR.
+    if (isPortugueseReading(language)) {
+      return { benchmarkMin: null, benchmarkMax: null, onTrack: null, percentileRank: null };
+    }
+
     // Letters use LCPM (Letters Correct Per Minute) benchmarks; everything else WCPM.
     const metric = passageType === 'letters' ? 'lcpm' : 'wcpm';
 
@@ -781,6 +795,10 @@ class AnalysisService {
     benchmarkResult,
     userLanguage
   ) {
+    if (isPortugueseReading(assessment.language)) {
+      return this._portugueseDiagnosticSummary(assessment, fluencyMetrics, pronunciationResult);
+    }
+
     const prompt = `Generate a diagnostic summary for a grade ${assessment.grade_level} student's reading assessment in language code "${userLanguage}".
 
 Assessment Data:
@@ -808,6 +826,152 @@ Generate a 3-4 sentence summary that:
     });
 
     return response.choices[0].message.content.trim();
+  }
+
+  /**
+   * The CAEd-style reader profile of a pt-BR assessment row.
+   * @param {object} assessment reading_assessments row
+   * @returns {object} caedProfileFor() result
+   */
+  static _caedProfile(assessment) {
+    return caedProfileFor({
+      passageType: assessment.passage_type,
+      wcpm: assessment.wcpm,
+      wordsCorrect: assessment.words_correct,
+      accuracy: assessment.accuracy_percentage,
+    });
+  }
+
+  /**
+   * pt-BR diagnostic summary: Portuguese, pinned, built on the CAEd profile
+   * (labelled as a reference) and the LLM pronunciation notes — never a
+   * benchmark, percentile or "on track".
+   */
+  static async _portugueseDiagnosticSummary(assessment, fluencyMetrics, pronunciationResult) {
+    const profile = caedProfileFor({
+      passageType: assessment.passage_type,
+      wcpm: fluencyMetrics.wcpm,
+      wordsCorrect: fluencyMetrics.wordsCorrect,
+      accuracy: fluencyMetrics.wordAccuracy,
+    });
+    const pron = pronunciationResult?.pronunciationData || {};
+    const metric = assessment.passage_type === 'letters' ? 'letras corretas por minuto' : 'palavras corretas por minuto';
+    const prompt = `Escreva um resumo diagnóstico da avaliação de leitura oral de um estudante brasileiro, para a professora.
+
+Dados:
+- Tipo de texto lido: ${PtBrCopy.PASSAGE_TYPE_LABELS[assessment.passage_type] || assessment.passage_type}
+- Fluência: ${fluencyMetrics.wcpm} ${metric}
+- Precisão: ${fluencyMetrics.wordAccuracy}%
+- ${CAED_REFERENCE_LABEL}: ${profile.displayLabel} — ${profile.description}
+${profile.ceilingNote ? `- Observação: ${profile.ceilingNote}\n` : ''}${(pron.strengths || []).length ? `- Pontos fortes observados: ${pron.strengths.join('; ')}\n` : ''}${(pron.improvements || []).length ? `- Pontos a desenvolver: ${pron.improvements.join('; ')}\n` : ''}
+Escreva 3 a 4 frases que:
+1. Descrevam o momento atual da leitura do estudante
+2. Citem o perfil de leitor como referência (não como nota oficial)
+3. Destaquem 1 ou 2 pontos fortes
+4. Sugiram 1 ou 2 próximos passos práticos para a sala de aula
+5. Usem linguagem acolhedora e encorajadora
+
+Não fale em percentil nem em faixa de pontuação esperada para o ano. Sem markdown.${languagePin('pt-BR')}`;
+
+    const response = await openai.chat.completions.create({
+      model: 'gpt-4o',
+      messages: [{ role: 'user', content: prompt }],
+      temperature: 0.5,
+      max_tokens: 300,
+    });
+    return response.choices[0].message.content.trim();
+  }
+
+  /**
+   * EGRA comprehension label for a score (>= 80 / 60–79 / < 60): Portuguese
+   * on a pt-BR assessment, the original English otherwise.
+   * @param {number} score
+   * @param {string} language assessment language
+   * @returns {{label: string, color: string, description: string}}
+   */
+  static _comprehensionStatus(score, language) {
+    if (isPortugueseReading(language)) return PtBrCopy.comprehensionStatus(score);
+    if (score >= 80) {
+      return {
+        label: 'Excellent Comprehension',
+        color: '#10B981',
+        description: 'Student demonstrates strong understanding of the passage'
+      };
+    }
+    if (score >= 60) {
+      return {
+        label: 'Good Comprehension',
+        color: '#F59E0B',
+        description: 'Student shows adequate understanding with room for improvement'
+      };
+    }
+    return {
+      label: 'Needs Support',
+      color: '#EF4444',
+      description: 'Student requires additional support with reading comprehension'
+    };
+  }
+
+  /** The report's file name (Portuguese convention for pt-BR, unchanged otherwise). */
+  static _reportFileName(assessment) {
+    return readingReportFilename({
+      studentName: assessment.student_identifier,
+      withComprehension: assessment.comprehension_score !== null && assessment.comprehension_score !== undefined,
+      date: new Date(),
+    }, assessment.language);
+  }
+
+  /** pt-BR prompt to fold comprehension into the summary (pinned). */
+  static _portugueseEnhancedSummaryPrompt(summary, score, correctAnswers, totalQuestions, statusLabel) {
+    return `Amplie este resumo diagnóstico de leitura para incluir a compreensão.
+
+Resumo atual (fluência):
+${summary}
+
+Compreensão:
+- Resultado: ${score}% (${correctAnswers}/${totalQuestions} corretas)
+- Situação: ${statusLabel}
+
+Escreva um resumo completo de 4 a 5 frases que mantenha a parte de fluência (incluindo o perfil de leitor de referência, se houver), acrescente 1 ou 2 frases sobre a compreensão e termine com próximos passos práticos. Linguagem acolhedora, sem markdown.${languagePin('pt-BR')}`;
+  }
+
+  /**
+   * Stores a rendered report: on local disk (file:// URL) without object
+   * storage, otherwise on R2. Shared by the fluency-only and the combined
+   * report, so the combined report works without a bucket too.
+   */
+  static async _storeReportPdf(pdfBuffer, fileName, userId, assessmentId) {
+    if (!isR2Configured()) {
+      // In a directory of this report's own (see _cleanupLocalArtifacts).
+      const localPath = privateTempPath(TEMP_DIR, fileName, 'reading-report-').filePath;
+      fs.writeFileSync(localPath, pdfBuffer);
+      logToFile('✅ Report PDF kept on local disk (no object storage configured)', {
+        path: localPath, bytes: pdfBuffer.length,
+      });
+      return `file://${localPath}`;
+    }
+
+    const { S3Client, PutObjectCommand } = require('@aws-sdk/client-s3');
+    const r2Client = new S3Client({
+      region: 'auto',
+      endpoint: process.env.R2_ENDPOINT,
+      credentials: {
+        accessKeyId: process.env.R2_ACCESS_KEY_ID,
+        secretAccessKey: process.env.R2_SECRET_ACCESS_KEY,
+      },
+    });
+    const BUCKET_NAME = process.env.R2_BUCKET_NAME;
+    const key = `reading_reports/${userId}/${fileName}`;
+    await r2Client.send(new PutObjectCommand({
+      Bucket: BUCKET_NAME,
+      Key: key,
+      Body: pdfBuffer,
+      ContentType: 'application/pdf',
+      Metadata: { userId, assessmentId, generatedAt: new Date().toISOString() },
+    }));
+    const publicUrl = `${process.env.R2_ENDPOINT}/${BUCKET_NAME}/${key}`;
+    logToFile('✅ Report PDF uploaded to R2', { key, url: redactUrl(publicUrl) });
+    return publicUrl;
   }
 
   /**
@@ -855,6 +1019,10 @@ Generate a 3-4 sentence summary that:
         } : null,
         diagnosticSummary: assessment.diagnostic_summary || 'Analysis in progress...'
       };
+      if (isPortugueseReading(assessment.language)) {
+        reportData.caedProfile = this._caedProfile(assessment);
+        if (!assessment.diagnostic_summary) reportData.diagnosticSummary = 'Análise em andamento...';
+      }
 
       // Add comprehension data if available
       if (assessment.comprehension_answers && assessment.comprehension_score !== null) {
@@ -863,31 +1031,16 @@ Generate a 3-4 sentence summary that:
         const totalQuestions = answers.length;
         const score = assessment.comprehension_score;
 
-        // Determine benchmark status based on score
-        let benchmarkStatus;
-        if (score >= 80) {
-          benchmarkStatus = {
-            label: 'Excellent Comprehension',
-            color: '#10B981',
-            description: 'Student demonstrates strong understanding of the passage'
-          };
-        } else if (score >= 60) {
-          benchmarkStatus = {
-            label: 'Good Comprehension',
-            color: '#F59E0B',
-            description: 'Student shows adequate understanding with room for improvement'
-          };
-        } else {
-          benchmarkStatus = {
-            label: 'Needs Support',
-            color: '#EF4444',
-            description: 'Student requires additional support with reading comprehension'
-          };
-        }
+        // Benchmark status by score (Portuguese labels on a pt-BR assessment)
+        const benchmarkStatus = this._comprehensionStatus(score, assessment.language);
 
         // ALWAYS translate student answers to English for proper PDF rendering
         // (PDFKit has rendering issues with non-English text, especially Urdu/Arabic)
-        const translatedAnswers = await Promise.all(
+        // pt-BR answers stay in Portuguese: the HTML report renders Latin text
+        // natively, and translating them would put English in the report.
+        const translatedAnswers = isPortugueseReading(assessment.language)
+          ? answers.map((answer) => ({ ...answer, originalAnswer: answer.studentAnswer || '' }))
+          : await Promise.all(
           answers.map(async (answer) => {
             let translatedStudentAnswer = answer.studentAnswer || '';
             const originalAnswer = translatedStudentAnswer;
@@ -970,7 +1123,12 @@ Output the complete enhanced summary (not just the new parts).`;
         try {
           const enhancedResponse = await openai.chat.completions.create({
             model: 'gpt-4o',
-            messages: [{ role: 'user', content: enhancedSummaryPrompt }],
+            messages: [{
+              role: 'user',
+              content: isPortugueseReading(assessment.language)
+                ? this._portugueseEnhancedSummaryPrompt(reportData.diagnosticSummary, score, correctAnswers, totalQuestions, benchmarkStatus.label)
+                : enhancedSummaryPrompt,
+            }],
             temperature: 0.5,
             max_tokens: 400
           });
@@ -996,70 +1154,10 @@ Output the complete enhanced summary (not just the new parts).`;
         sizeKB: Math.round(pdfBuffer.length / 1024)
       });
 
-      // Upload PDF to R2
-      const { S3Client, PutObjectCommand } = require('@aws-sdk/client-s3');
-
-      const r2Client = new S3Client({
-        region: 'auto',
-        endpoint: process.env.R2_ENDPOINT,
-        credentials: {
-          accessKeyId: process.env.R2_ACCESS_KEY_ID,
-          secretAccessKey: process.env.R2_SECRET_ACCESS_KEY,
-        },
-      });
-
-      const BUCKET_NAME = process.env.R2_BUCKET_NAME;
-
-      // Use format "Reading Assessment_Student Name_DDMMYYYY.pdf"
-      const date = new Date();
-      const day = String(date.getDate()).padStart(2, '0');
-      const month = String(date.getMonth() + 1).padStart(2, '0');
-      const year = date.getFullYear();
-      const dateStr = `${day}${month}${year}`;
-      const studentName = assessment.student_identifier || 'Student';
-      // Fixed naming convention: Fluency_Only or Fluency_Comprehension
-      const reportType = assessment.comprehension_score !== null && assessment.comprehension_score !== undefined ?
-        'Fluency_Comprehension' : 'Fluency_Only';
-      const fileName = `${reportType}_${studentName}_${dateStr}.pdf`;
-      // No object storage? Keep the report on local disk and hand back a file://
-      // URL. sendResults() delivers it with sendDocumentFromUrl(), which resolves
-      // local files on the sandbox driver. Without this, a report that had already
-      // been RENDERED failed on upload, which marked the whole assessment 'failed'
-      // and sent the teacher nothing — after a student had read the passage aloud.
-      if (!isR2Configured()) {
-        // In a directory of this report's own: the name carries only the
-        // student's label and the day, so two teachers' reports for a "Student"
-        // on the same day shared the path and one was sent the other's report.
-        // _cleanupLocalArtifacts removes the directory with the file.
-        const localPath = privateTempPath(TEMP_DIR, fileName, 'reading-report-').filePath;
-        fs.writeFileSync(localPath, pdfBuffer);
-        logToFile('✅ Report PDF kept on local disk (no object storage configured)', {
-          path: localPath, bytes: pdfBuffer.length,
-        });
-        return `file://${localPath}`;
-      }
-
-      const key = `reading_reports/${assessment.user_id}/${fileName}`;
-
-      const command = new PutObjectCommand({
-        Bucket: BUCKET_NAME,
-        Key: key,
-        Body: pdfBuffer,
-        ContentType: 'application/pdf',
-        Metadata: {
-          userId: assessment.user_id,
-          assessmentId: assessment.id,
-          generatedAt: new Date().toISOString()
-        }
-      });
-
-      await r2Client.send(command);
-
-      const publicUrl = `${process.env.R2_ENDPOINT}/${BUCKET_NAME}/${key}`;
-
-      logToFile('✅ Report PDF uploaded to R2', { key, url: redactUrl(publicUrl) });
-
-      return publicUrl;
+      // Store the PDF (local disk without object storage, else R2). Name:
+      // "Fluency_Only|Fluency_Comprehension_<student>_<DDMMYYYY>.pdf", or the
+      // Portuguese convention on a pt-BR assessment.
+      return await this._storeReportPdf(pdfBuffer, this._reportFileName(assessment), assessment.user_id, assessment.id);
 
     } catch (error) {
       logToFile('❌ Error generating PDF report', {
@@ -1169,6 +1267,23 @@ Output the complete enhanced summary (not just the new parts).`;
         .eq('id', assessment.user_id)
         .single();
 
+      // pt-BR: fixed Portuguese results message (with the CAEd profile) and a
+      // Portuguese PDF name — no model call, never English.
+      if (isPortugueseReading(assessment.language)) {
+        const profile = this._caedProfile(assessment);
+        await WhatsAppService.sendMessage(phoneNumber, PtBrCopy.completionMessage({
+          teacherName: teacher?.first_name,
+          studentName: assessment.student_identifier,
+          metricLabel: assessment.passage_type === 'letters' ? 'letras corretas por minuto' : 'palavras corretas por minuto',
+          score: assessment.wcpm,
+          accuracy: assessment.accuracy_percentage,
+          profileLabel: profile.displayLabel,
+        }));
+        await WhatsAppService.sendDocumentFromUrl(phoneNumber, reportUrl, this._reportFileName(assessment));
+        logToFile('✅ Results and PDF sent to teacher', { assessmentId: assessment.id, phoneNumber });
+        return;
+      }
+
       const teacherName = teacher?.first_name || 'Teacher';
 
       // Send completion message
@@ -1266,6 +1381,7 @@ Output the complete enhanced summary (not just the new parts).`;
 
       // Send introduction message (adapted for word-level vs standard)
       const isWordLevel = assessment.passage_type === 'words';
+      const isPortuguese = isPortugueseReading(assessment.language);
       const introPrompt = isWordLevel
         ? `Generate a brief message in language code "${userLanguage}" saying:
 1. Great reading! Now let's check vocabulary understanding
@@ -1282,14 +1398,21 @@ Output the complete enhanced summary (not just the new parts).`;
 5. Maximum 3 sentences
 6. NO markdown`;
 
-      const introResponse = await openai.chat.completions.create({
-        model: 'gpt-4o-mini',
-        messages: [{ role: 'user', content: introPrompt }],
-        temperature: 0.5,
-        max_tokens: 100
-      });
-
-      const introMessage = introResponse.choices[0].message.content.trim();
+      let introMessage;
+      if (isPortuguese) {
+        // Fixed Portuguese copy on a pt-BR assessment: no model call.
+        introMessage = isWordLevel
+          ? PtBrCopy.MESSAGES.comprehensionIntroWords
+          : PtBrCopy.MESSAGES.comprehensionIntro(questions.length);
+      } else {
+        const introResponse = await openai.chat.completions.create({
+          model: 'gpt-4o-mini',
+          messages: [{ role: 'user', content: introPrompt }],
+          temperature: 0.5,
+          max_tokens: 100
+        });
+        introMessage = introResponse.choices[0].message.content.trim();
+      }
       await WhatsAppService.sendMessage(phoneNumber, introMessage);
 
       // Set comprehension status BEFORE sending first question
@@ -1314,7 +1437,8 @@ Output the complete enhanced summary (not just the new parts).`;
         phoneNumber,
         firstQuestion,
         1,
-        questions.length
+        questions.length,
+        assessment.language
       );
 
       logToFile('First comprehension question sent (fix - safe for immediate response)', {
@@ -1339,11 +1463,15 @@ Output the complete enhanced summary (not just the new parts).`;
    * @param {object} question - Question object with type, question text, optional imageUrl/buttons
    * @param {number} questionNumber - Current question number (1-indexed)
    * @param {number} totalQuestions - Total number of questions
+   * @param {string} [language] - assessment language (pt-BR gets the Portuguese label)
    * @returns {Promise<void>}
    */
-  static async _sendComprehensionQuestion(phoneNumber, question, questionNumber, totalQuestions) {
+  static async _sendComprehensionQuestion(phoneNumber, question, questionNumber, totalQuestions, language) {
+    // "Pergunta n/N: " on a pt-BR assessment, else the original English label.
+    const questionLabel = isPortugueseReading(language)
+      ? PtBrCopy.MESSAGES.questionLabel(questionNumber, totalQuestions)
+      : `Question ${questionNumber}/${totalQuestions}: `;
     try {
-      const questionLabel = `Question ${questionNumber}/${totalQuestions}: `;
 
       // Check if this is an image question (receptive vocabulary - word-level)
       if (question.imageUrl && question.buttons) {
@@ -1384,7 +1512,7 @@ Output the complete enhanced summary (not just the new parts).`;
         logToFile('⚠️ Falling back to text-only question');
         await WhatsAppService.sendMessage(
           phoneNumber,
-          `Question ${questionNumber}/${totalQuestions}: ${question.question}`
+          questionLabel + question.question
         );
       } else {
         throw error;
@@ -1454,6 +1582,13 @@ Output the complete enhanced summary (not just the new parts).`;
         } : null,
         diagnosticSummary: assessment.diagnostic_summary || assessment.phonetic_guidance || 'Analysis in progress...'
       };
+      if (isPortugueseReading(assessment.language)) {
+        reportData.caedProfile = caedProfileFor({
+          passageType: reportData.passageType, wcpm: reportData.wcpm,
+          wordsCorrect: reportData.wordsCorrect, accuracy: reportData.accuracy,
+        });
+        if (!assessment.diagnostic_summary) reportData.diagnosticSummary = 'Análise em andamento...';
+      }
 
       // Add comprehension data if available
       if (assessment.comprehension_answers && assessment.comprehension_score !== null) {
@@ -1462,30 +1597,15 @@ Output the complete enhanced summary (not just the new parts).`;
         const totalQuestions = answers.length;
         const score = assessment.comprehension_score;
 
-        // Determine benchmark status based on score
-        let benchmarkStatus;
-        if (score >= 80) {
-          benchmarkStatus = {
-            label: 'Excellent Comprehension',
-            color: '#10B981',
-            description: 'Student demonstrates strong understanding of the passage'
-          };
-        } else if (score >= 60) {
-          benchmarkStatus = {
-            label: 'Good Comprehension',
-            color: '#F59E0B',
-            description: 'Student shows adequate understanding with room for improvement'
-          };
-        } else {
-          benchmarkStatus = {
-            label: 'Needs Support',
-            color: '#EF4444',
-            description: 'Student requires additional support with reading comprehension'
-          };
-        }
+        // Benchmark status by score (Portuguese labels on a pt-BR assessment)
+        const benchmarkStatus = this._comprehensionStatus(score, assessment.language);
 
         // ALWAYS translate student answers to English for proper PDF rendering
-        const translatedAnswers = await Promise.all(
+        // pt-BR answers stay in Portuguese: the HTML report renders Latin text
+        // natively, and translating them would put English in the report.
+        const translatedAnswers = isPortugueseReading(assessment.language)
+          ? answers.map((answer) => ({ ...answer, originalAnswer: answer.studentAnswer || '' }))
+          : await Promise.all(
           answers.map(async (answer) => {
             let translatedStudentAnswer = answer.studentAnswer || '';
             const originalAnswer = translatedStudentAnswer;
@@ -1541,48 +1661,10 @@ Output the complete enhanced summary (not just the new parts).`;
       const ReportService = require('./report.service');
       const reportBuffer = await ReportService.generateReadingAssessmentReport(reportData);
 
-      // Upload to R2
-      // Use format "Reading Assessment_Student Name_DDMMYYYY.pdf"
-      const { S3Client, PutObjectCommand } = require('@aws-sdk/client-s3');
-
-      const r2Client = new S3Client({
-        region: 'auto',
-        endpoint: process.env.R2_ENDPOINT,
-        credentials: {
-          accessKeyId: process.env.R2_ACCESS_KEY_ID,
-          secretAccessKey: process.env.R2_SECRET_ACCESS_KEY,
-        },
-      });
-
-      const BUCKET_NAME = process.env.R2_BUCKET_NAME;
-
-      const date = new Date();
-      const day = String(date.getDate()).padStart(2, '0');
-      const month = String(date.getMonth() + 1).padStart(2, '0');
-      const year = date.getFullYear();
-      const dateStr = `${day}${month}${year}`;
-      const studentName = assessment.student_identifier || 'Student';
-      // Fixed naming convention: Fluency_Only or Fluency_Comprehension
-      const reportType = assessment.comprehension_score !== null && assessment.comprehension_score !== undefined ?
-        'Fluency_Comprehension' : 'Fluency_Only';
-      const fileName = `${reportType}_${studentName}_${dateStr}.pdf`;
-      const key = `reading_reports/${userId}/${fileName}`;
-
-      const command = new PutObjectCommand({
-        Bucket: BUCKET_NAME,
-        Key: key,
-        Body: reportBuffer,
-        ContentType: 'application/pdf',
-        Metadata: {
-          userId: userId,
-          assessmentId: assessmentId,
-          generatedAt: new Date().toISOString()
-        }
-      });
-
-      await r2Client.send(command);
-
-      const publicUrl = `${process.env.R2_ENDPOINT}/${process.env.R2_BUCKET_NAME}/${key}`;
+      // Store the PDF (local disk without object storage, else R2) — the
+      // combined report used to require R2 and failed after the teacher had
+      // answered every question when there was no bucket.
+      const publicUrl = await this._storeReportPdf(reportBuffer, this._reportFileName(assessment), userId, assessmentId);
 
       // Update assessment with combined report URL
       await supabase
