@@ -1,36 +1,21 @@
 import { Link } from 'react-router-dom';
-import { Video, Clock, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
+import { Video } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import type { VideoRequest } from '../types/portal';
+import { formatDate } from '../lib/i18n-format';
+import { languageName, videoStatus } from '../lib/labels';
 
 interface VideoCardProps {
   video: VideoRequest;
 }
 
-const statusConfig = {
-  pending: { color: 'bg-yellow-100 text-yellow-800', icon: Clock, label: 'Pending' },
-  processing: { color: 'bg-blue-100 text-blue-800', icon: Loader2, label: 'Processing' },
-  completed: { color: 'bg-green-100 text-green-800', icon: CheckCircle, label: 'Completed' },
-  failed: { color: 'bg-red-100 text-red-800', icon: AlertCircle, label: 'Failed' }
-};
-
-const languageNames: Record<string, string> = {
-  en: 'English',
-  ur: 'Urdu',
-  ar: 'Arabic',
-  es: 'Spanish',
-  'pa-PK': 'Punjabi',
-  'sd-PK': 'Sindhi',
-  'ps-PK': 'Pashto',
-  'bal-PK': 'Balochi',
-  'ta-LK': 'Tamil'
-};
-
 const VideoCard = ({ video }: VideoCardProps) => {
-  const status = statusConfig[video.status] || statusConfig.pending;
+  const { t, i18n } = useTranslation();
+  const status = videoStatus(t, video.status);
   const StatusIcon = status.icon;
-  const formattedDate = new Date(video.created_at).toLocaleDateString('en-US', {
+  const formattedDate = formatDate(video.created_at, i18n.language, {
     month: 'short',
     day: 'numeric',
     year: 'numeric'
@@ -48,14 +33,14 @@ const VideoCard = ({ video }: VideoCardProps) => {
               <h3 className="font-medium text-foreground truncate">{video.topic}</h3>
               <div className="flex items-center gap-2 mt-1">
                 <span className="text-xs text-muted-foreground">
-                  {languageNames[video.language] || video.language}
+                  {languageName(t, video.language)}
                 </span>
                 <span className="text-xs text-muted-foreground">|</span>
                 <span className="text-xs text-muted-foreground">{formattedDate}</span>
               </div>
               {video.generation_time_seconds && (
                 <p className="text-xs text-muted-foreground mt-1">
-                  Generated in {Math.round(video.generation_time_seconds / 60)} min
+                  {t('portal.videos.generatedIn', { minutes: Math.round(video.generation_time_seconds / 60) })}
                 </p>
               )}
             </div>

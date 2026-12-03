@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { CalendarDays, ClipboardList, CheckCircle2, Users, ChevronRight, Loader2, Send } from 'lucide-react';
 import PortalLayout from '../components/PortalLayout';
 import LoadingState from '../components/LoadingState';
@@ -36,6 +37,8 @@ const Empty = ({ children }: { children: ReactNode }) => (
 );
 
 const CoachObservations = () => {
+  const { t, i18n } = useTranslation();
+  const day = (iso: string | null) => formatDay(iso, i18n.language);
   const [data, setData] = useState<CoachObservationsData | null>(null);
   const [teachers, setTeachers] = useState<CoachTeacher[]>([]);
   const [loading, setLoading] = useState(true);
@@ -65,9 +68,9 @@ const CoachObservations = () => {
     <PortalLayout>
       <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 max-w-7xl">
         <header className="mb-8">
-          <h1 className="text-3xl sm:text-4xl font-light mb-2">My observations</h1>
+          <h1 className="text-3xl sm:text-4xl font-light mb-2">{t('portal.observations.title')}</h1>
           <p className="text-muted-foreground">
-            Your visits, what is waiting on you, and your teachers. To record, debrief or send a report, send /observe to Rumi in chat.
+            {t('portal.observations.intro')}
           </p>
         </header>
 
@@ -75,52 +78,52 @@ const CoachObservations = () => {
           <LoadingState type="list" count={3} />
         ) : denied ? (
           <section className="bg-white rounded-lg p-6 shadow-sm border border-border">
-            <p className="text-muted-foreground">This area is for coaches.</p>
+            <p className="text-muted-foreground">{t('portal.observations.coachesOnly')}</p>
           </section>
         ) : !data ? (
           <section className="bg-white rounded-lg p-6 shadow-sm border border-border">
-            <p className="text-muted-foreground">Your observations aren't available right now. Please try again later.</p>
+            <p className="text-muted-foreground">{t('portal.observations.unavailable')}</p>
           </section>
         ) : (
           <div className="space-y-8">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="bg-white rounded-lg p-4 shadow-sm border border-border">
-                <div className="text-sm text-muted-foreground mb-1">Upcoming visits</div>
+                <div className="text-sm text-muted-foreground mb-1">{t('portal.observations.upcoming')}</div>
                 <div className="text-2xl font-semibold">{data.upcoming.length}</div>
               </div>
               <div className="bg-white rounded-lg p-4 shadow-sm border border-border">
-                <div className="text-sm text-muted-foreground mb-1">Waiting on you</div>
+                <div className="text-sm text-muted-foreground mb-1">{t('portal.observations.waiting')}</div>
                 <div className="text-2xl font-semibold">{waiting.length}</div>
               </div>
               <div className="bg-white rounded-lg p-4 shadow-sm border border-border">
-                <div className="text-sm text-muted-foreground mb-1">Completed</div>
+                <div className="text-sm text-muted-foreground mb-1">{t('portal.observations.completed')}</div>
                 <div className="text-2xl font-semibold">{data.completed.length}</div>
               </div>
             </div>
 
-            <Section icon={CalendarDays} title="Upcoming visits" count={data.upcoming.length}>
+            <Section icon={CalendarDays} title={t('portal.observations.upcoming')} count={data.upcoming.length}>
               {data.upcoming.length === 0 ? (
-                <Empty>No visits scheduled. Schedule one with /observe.</Empty>
+                <Empty>{t('portal.observations.noVisits')}</Empty>
               ) : (
                 <ul className="divide-y divide-border">
                   {data.upcoming.map((v) => (
                     <li key={v.id} className="flex items-center justify-between gap-4 px-6 py-4">
                       <div className="min-w-0">
-                        <div className="font-medium truncate">{v.teacherName || 'Teacher'}</div>
+                        <div className="font-medium truncate">{v.teacherName || t('portal.observations.teacher')}</div>
                         <div className="text-sm text-muted-foreground truncate">
-                          {[formatDay(v.scheduledFor), v.scheduledSlot, v.schoolName].filter(Boolean).join(' · ')}
+                          {[day(v.scheduledFor), v.scheduledSlot, v.schoolName].filter(Boolean).join(' · ')}
                         </div>
                       </div>
-                      {v.overdue && <Badge variant="destructive" className="shrink-0">Overdue</Badge>}
+                      {v.overdue && <Badge variant="destructive" className="shrink-0">{t('portal.observations.overdue')}</Badge>}
                     </li>
                   ))}
                 </ul>
               )}
             </Section>
 
-            <Section icon={ClipboardList} title="Waiting on you" count={waiting.length}>
+            <Section icon={ClipboardList} title={t('portal.observations.waiting')} count={waiting.length}>
               {waiting.length === 0 ? (
-                <Empty>Nothing waiting. You're up to date.</Empty>
+                <Empty>{t('portal.observations.nothingWaiting')}</Empty>
               ) : (
                 <ul className="divide-y divide-border">
                   {waiting.map((o) => <ObservationRow key={o.id} observation={o} />)}
@@ -129,7 +132,7 @@ const CoachObservations = () => {
             </Section>
 
             {delivering.length > 0 && (
-              <Section icon={Send} title="On its way to the teacher" count={delivering.length}>
+              <Section icon={Send} title={t('portal.observations.delivering')} count={delivering.length}>
                 <ul className="divide-y divide-border">
                   {delivering.map((o) => <ObservationRow key={o.id} observation={o} />)}
                 </ul>
@@ -137,16 +140,16 @@ const CoachObservations = () => {
             )}
 
             {data.inProgress.length > 0 && (
-              <Section icon={Loader2} title="Being prepared" count={data.inProgress.length}>
+              <Section icon={Loader2} title={t('portal.observations.beingPrepared')} count={data.inProgress.length}>
                 <ul className="divide-y divide-border">
                   {data.inProgress.map((o) => <ObservationRow key={o.id} observation={o} />)}
                 </ul>
               </Section>
             )}
 
-            <Section icon={CheckCircle2} title="Completed" count={data.completed.length}>
+            <Section icon={CheckCircle2} title={t('portal.observations.completed')} count={data.completed.length}>
               {data.completed.length === 0 ? (
-                <Empty>No completed observations yet.</Empty>
+                <Empty>{t('portal.observations.noCompleted')}</Empty>
               ) : (
                 <ul className="divide-y divide-border">
                   {data.completed.map((o) => <ObservationRow key={o.id} observation={o} />)}
@@ -154,24 +157,24 @@ const CoachObservations = () => {
               )}
             </Section>
 
-            <Section icon={Users} title="My teachers" count={teachers.length}>
+            <Section icon={Users} title={t('portal.observations.myTeachers')} count={teachers.length}>
               {teachers.length === 0 ? (
-                <Empty>No teachers yet. Ask your administrator to assign you a school.</Empty>
+                <Empty>{t('portal.observations.noTeachers')}</Empty>
               ) : (
                 <ul className="divide-y divide-border">
-                  {teachers.map((t) => (
-                    <li key={t.id}>
+                  {teachers.map((teacher) => (
+                    <li key={teacher.id}>
                       <Link
-                        to={`/portal/observe/teacher/${encodeURIComponent(t.id)}`}
+                        to={`/portal/observe/teacher/${encodeURIComponent(teacher.id)}`}
                         className="flex items-center justify-between gap-4 px-6 py-4 hover:bg-muted/50 transition-colors"
                       >
                         <div className="min-w-0">
-                          <div className="font-medium truncate">{t.name}</div>
+                          <div className="font-medium truncate">{teacher.name}</div>
                           <div className="text-sm text-muted-foreground truncate">
                             {[
-                              t.schoolName,
-                              `${t.observationCount} observation${t.observationCount === 1 ? '' : 's'}`,
-                              t.lastObservedAt ? `last ${formatDay(t.lastObservedAt)}` : null,
+                              teacher.schoolName,
+                              t('portal.observations.count', { count: teacher.observationCount }),
+                              teacher.lastObservedAt ? t('portal.observations.lastObserved', { date: day(teacher.lastObservedAt) }) : null,
                             ].filter(Boolean).join(' · ')}
                           </div>
                         </div>

@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { Play, Pause, Download, Volume2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 
 interface AudioPlayerProps {
@@ -12,11 +13,13 @@ interface AudioPlayerProps {
 
 const AudioPlayer = ({ 
   audioUrl, 
-  title = "Recording",
+  title,
   duration,
   showDownload = true,
   enhanced = false
 }: AudioPlayerProps) => {
+  const { t } = useTranslation();
+  const label = title ?? t('portal.audio.defaultTitle');
   const audioRef = useRef<HTMLAudioElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -91,7 +94,7 @@ const AudioPlayer = ({
           <button
             onClick={togglePlay}
             className="flex-shrink-0 w-12 h-12 bg-primary hover:bg-primary/90 text-primary-foreground rounded-full flex items-center justify-center transition-colors"
-            aria-label={isPlaying ? 'Pause' : 'Play'}
+            aria-label={isPlaying ? t('portal.audio.pause') : t('portal.audio.play')}
           >
             {isPlaying ? <Pause size={20} /> : <Play size={20} className="ml-0.5" />}
           </button>
@@ -99,7 +102,7 @@ const AudioPlayer = ({
           <div className="flex-1">
             <div className="flex items-center gap-2 mb-2">
               <Volume2 size={16} className="text-muted-foreground" />
-              <span className="text-sm font-medium text-foreground">{title}</span>
+              <span className="text-sm font-medium text-foreground">{label}</span>
             </div>
 
             <div className="flex items-center gap-2">
@@ -124,7 +127,7 @@ const AudioPlayer = ({
             <button
               onClick={handleDownload}
               className="flex-shrink-0 p-2 hover:bg-secondary rounded-lg transition-colors"
-              aria-label="Download audio"
+              aria-label={t('portal.audio.downloadAudio')}
             >
               <Download size={20} className="text-muted-foreground" />
             </button>
@@ -138,14 +141,14 @@ const AudioPlayer = ({
   return (
     <div className="bg-white rounded-lg p-4 shadow-sm border border-border">
       <div className="mb-3">
-        <p className="text-sm font-medium text-foreground mb-2">🎧 {title}</p>
+        <p className="text-sm font-medium text-foreground mb-2">🎧 {label}</p>
         <audio 
           controls 
           className="w-full"
           style={{ height: '54px' }}
         >
           <source src={audioUrl} type="audio/mpeg" />
-          Your browser does not support the audio element.
+          {t('portal.audio.unsupported')}
         </audio>
       </div>
       
@@ -162,7 +165,7 @@ const AudioPlayer = ({
             className="flex items-center justify-center gap-2"
           >
             <Download className="w-4 h-4" />
-            <span>Download Recording</span>
+            <span>{t('portal.audio.downloadRecording')}</span>
           </a>
         </Button>
       )}

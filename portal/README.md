@@ -30,6 +30,15 @@ Deploy the `dist/` folder to any static hosting service, or copy it to `dashboar
 so the dashboard serves the portal next to its API. How teachers get a password (on WhatsApp or Rumi
 Messenger) and the variables it needs: [docs/features/teacher-portal.md](../docs/features/teacher-portal.md).
 
+### Build-time options
+
+Set these in the environment of `npm run build` (Vite bakes them into the bundle):
+
+| Variable | Effect |
+|---|---|
+| `VITE_FORCED_LANGUAGE` | Lock the portal to one language: `en`, `es`, `ur`, `ar` or `pt-BR`. No browser detection, a stale saved choice is ignored, the language switcher is hidden, and `index.html` ships with that `lang`, title and description. Unset: follows the browser, English by default. |
+| `VITE_PORTAL_ONLY` | `true`: serve only the portal. `/` opens the teacher's login (or dashboard) on any hostname, and the marketing pages redirect to `/portal/login`. Unset: the marketing site is at `/` unless the host is a `portal.` subdomain. |
+
 ## Tech Stack
 
 - React + TypeScript

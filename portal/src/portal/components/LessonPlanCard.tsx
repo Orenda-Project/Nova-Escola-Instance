@@ -1,5 +1,7 @@
 import { Download, FileText, Presentation } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
+import { formatDate as formatLocalDate } from '../lib/i18n-format';
 import { LessonPlan } from '../types/portal';
 
 interface LessonPlanCardProps {
@@ -7,14 +9,9 @@ interface LessonPlanCardProps {
 }
 
 const LessonPlanCard = ({ lessonPlan }: LessonPlanCardProps) => {
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', { 
-      year: 'numeric', 
-      month: 'short', 
-      day: 'numeric' 
-    });
-  };
+  const { t, i18n } = useTranslation();
+  const formatDate = (dateString: string) =>
+    formatLocalDate(dateString, i18n.language, { year: 'numeric', month: 'short', day: 'numeric' });
 
   const isPresentationType = lessonPlan.content_type === 'presentation';
 
@@ -66,7 +63,7 @@ const LessonPlanCard = ({ lessonPlan }: LessonPlanCardProps) => {
             className="flex items-center justify-center gap-2"
           >
             <Download className="w-4 h-4" />
-            <span>Download PDF</span>
+            <span>{t('portal.common.downloadPdf')}</span>
           </a>
         </Button>
       )}

@@ -1,0 +1,604 @@
+{
+  "nav": {
+    "features": "Recursos",
+    "meetRumi": "Conheça o Rumi"
+  },
+  "channel": {
+    "chatWithRumi": "Conversar com o Rumi"
+  },
+  "hero": {
+    "title": "Ensinar não precisa",
+    "titleContinued": "ser solitário",
+    "subtitle": "Seu parceiro de ensino 24 horas por dia. Tire dúvidas, compartilhe desafios e receba apoio a qualquer hora, pelo WhatsApp.",
+    "subtitleNeutral": "Seu parceiro de ensino 24 horas por dia. Tire dúvidas, compartilhe desafios e receba apoio a qualquer hora, na sua conversa com o Rumi.",
+    "meetRumi": "Conheça o Rumi",
+    "seeHowItWorks": "Veja como funciona"
+  },
+  "lonelyTruth": {
+    "title": "Ensinar é um dos trabalhos mais importantes do mundo.",
+    "titleContinued": "E um dos mais solitários.",
+    "description": "Você planeja aulas à meia-noite. Enfrenta os desafios da sala de aula sem companhia. Toma decisões em segundos, sem apoio. Você dá tudo de si aos estudantes — mas quem está ao seu lado?",
+    "conclusion": "Foi por isso que criamos o Rumi. Não como mais uma ferramenta. Como alguém que está presente."
+  },
+  "alwaysThere": {
+    "title": "Seu parceiro, aonde quer que o ensino leve você",
+    "moments": [
+      {
+        "title": "Na hora",
+        "description": "Um estudante fez uma pergunta e bateu a dúvida? Mande uma mensagem ao Rumi ali mesmo, na sala de aula. Receba orientação em segundos, não em dias."
+      },
+      {
+        "title": "Tarde da noite",
+        "description": "Planejando a aula de amanhã às 23h? Mande um áudio ao Rumi. Pense em voz alta e receba retorno na hora. Como conversar com um mentor que nunca dorme."
+      },
+      {
+        "title": "Quando bate o bloqueio",
+        "description": "A gestão da turma saiu do controle? Bateu o cansaço? Compartilhe. Sem julgamentos. Só compreensão e ajuda prática."
+      }
+    ]
+  },
+  "realSupport": {
+    "title": "Mais do que respostas. Apoio de verdade.",
+    "features": [
+      {
+        "title": "Converse a qualquer hora, do seu jeito",
+        "subtitle": "Texto ou áudio — você escolhe, sempre",
+        "description": "Perguntas rápidas por texto durante a aula ou áudios enquanto você se desloca. A resposta vem no mesmo formato que você enviou.",
+        "bullets": [
+          "Texto para perguntas rápidas",
+          "Áudio quando as mãos estão ocupadas",
+          "Respostas no mesmo formato"
+        ],
+        "chat": [
+          { "from": "teacher", "message": "Mensagem de voz", "type": "voice", "duration": "0:10" },
+          { "from": "rumi", "message": "Resposta em áudio", "type": "voice", "duration": "0:13" },
+          { "from": "teacher", "message": "Valeu!" }
+        ]
+      },
+      {
+        "title": "Fale no seu idioma",
+        "subtitle": "Português, inglês, espanhol, urdu ou árabe",
+        "description": "O Rumi identifica o seu idioma e responde com naturalidade. Troque quando quiser. Compreensão de verdade, não tradução.",
+        "bullets": [
+          "Detecção automática de idioma",
+          "Troque de idioma quando quiser",
+          "Compreensão educacional de verdade"
+        ],
+        "chat": [
+          { "from": "teacher", "message": "Você pode me ajudar com um plano de aula?" },
+          { "from": "rumi", "message": "Claro! Qual componente curricular e qual ano?" },
+          { "from": "teacher", "message": "Na verdade, fale em espanhol, por favor" },
+          { "from": "rumi", "message": "¡Por supuesto! ¿Qué materia y grado?" }
+        ]
+      },
+      {
+        "title": "Apoio para a sua sala de aula",
+        "subtitle": "Ajuda pedagógica em tempo real",
+        "description": "Estratégias de comportamento, dicas de diferenciação, ideias de atividades e incentivo quando você mais precisa.",
+        "bullets": [
+          "Ajuda com a gestão da turma",
+          "Estratégias de diferenciação",
+          "Ideias de atividades na hora",
+          "Incentivo sempre"
+        ],
+        "chat": [
+          { "from": "teacher", "message": "Meus estudantes mais avançados terminam antes e ficam entediados" },
+          { "from": "rumi", "message": "Experimente tarefas de aprofundamento: minipesquisas, ensino entre pares ou problemas desafiadores. Quer ideias específicas para o seu componente?" },
+          { "from": "teacher", "message": "Sim, por favor. Dou aula de matemática para o 5º ano" },
+          { "from": "rumi", "message": "Perfeito! Aqui vão 3 estratégias..." }
+        ]
+      },
+      {
+        "title": "Planeje aulas melhores, mais rápido",
+        "subtitle": "Planos de aula e apresentações gerados por IA",
+        "description": "Planos de aula completos, com objetivos, atividades e materiais, em 60 a 90 segundos. Não minutos: segundos.",
+        "bullets": [
+          "Planos completos em minutos",
+          "Objetivos e materiais incluídos",
+          "Prontos para usar ou adaptar",
+          "Horas de planejamento economizadas"
+        ],
+        "chat": [
+          { "from": "teacher", "message": "Gere um plano de aula: frações para o 3º ano" },
+          { "from": "rumi", "message": "Criando seu plano de aula agora... 📄" },
+          { "from": "rumi", "message": "", "type": "file", "fileName": "plano_de_aula_3ano_fracoes.pdf", "fileSize": "1,4 MB", "fileType": "pdf" }
+        ]
+      },
+      {
+        "title": "Reflita sobre a sua prática",
+        "subtitle": "Sessões de mentoria para crescer de verdade",
+        "description": "Grave o áudio da aula. Receba uma análise personalizada com devolutiva em áudio. Acompanhe sua evolução ao longo do tempo.",
+        "bullets": [
+          "Análise do áudio da aula",
+          "Feedback personalizado",
+          "Devolutiva em áudio para ouvir",
+          "Acompanhe sua evolução"
+        ],
+        "chat": [
+          { "from": "teacher", "message": "Gravei a aula de hoje, você pode analisar?" },
+          { "from": "rumi", "message": "Vou ouvir e te dar um retorno. Isso leva cerca de 5 minutos..." },
+          { "from": "rumi", "message": "Análise pronta! 🎙️ Suas perguntas foram muito bem formuladas. Vamos trabalhar o tempo de espera. Aqui vai uma devolutiva de 3 minutos em áudio:" },
+          { "from": "rumi", "message": "Devolutiva em áudio", "type": "voice", "duration": "3:00" }
+        ]
+      },
+      {
+        "title": "O Rumi lembra das suas conversas",
+        "subtitle": "Contexto entre as sessões",
+        "description": "Continue de onde parou. O Rumi retoma conversas anteriores e aprende o seu estilo. Sem precisar explicar tudo de novo.",
+        "bullets": [
+          "Lembra do seu contexto",
+          "Retoma conversas anteriores",
+          "Aprende o seu estilo de ensinar",
+          "Continuidade sem esforço"
+        ],
+        "chat": [
+          { "from": "rumi", "message": "Aquela ideia de aproximação + redirecionamento que conversamos semana passada: como está indo com aquele estudante?" },
+          { "from": "teacher", "message": "Bem melhor! Podemos avançar a partir disso?" },
+          { "from": "rumi", "message": "Ótimo! Vamos acrescentar reforço positivo..." }
+        ]
+      }
+    ]
+  },
+  "theDifference": {
+    "title": "O que torna o Rumi diferente?",
+    "para1": "Outras ferramentas oferecem modelos e materiais. O Rumi oferece companhia.",
+    "para2": "Ele lembra da sua conversa. Entende o seu contexto. Responde ao que realmente está difícil para você — não ao que um banco de dados acha que você precisa.",
+    "para3": "Pense nele como o colega que você gostaria de ter na sala ao lado. A mentoria que você gostaria de ter tido. Alguém que ensina e entende.",
+    "conclusion": "Disponível 24 horas por dia. Nunca se cansa. Nunca julga. Sempre ajuda."
+  },
+  "globalTeachers": {
+    "title": "Feito para quem ensina, por pessoas que se importam com a educação",
+    "para1": "Seja em uma escola rural ou em um grande centro. Em uma escola com uma única sala ou com 2.000 estudantes. Com tecnologia de ponta ou só com giz e dedicação.",
+    "para2": "O Rumi fala o seu idioma. Entende o seu contexto. Se adapta à sua realidade.",
+    "conclusion": "Porque toda pessoa que ensina merece apoio. Sem exceções."
+  },
+  "finalCta": {
+    "title": "Que tal parar de ensinar em solidão?",
+    "subtitle": "Milhares de docentes já contam com o Rumi.",
+    "subtitleContinued": "Conheça o seu hoje.",
+    "cta": "Conheça o Rumi",
+    "note": "Sem cartão de crédito. Sem configuração. Só você e seu parceiro de ensino."
+  },
+  "footer": {
+    "copyright": "© 2025 Rumi. Apoiando quem ensina, em todo lugar."
+  },
+  "meta": {
+    "title": "Rumi - Ensinar não precisa ser solitário",
+    "description": "Seu parceiro de ensino 24 horas por dia. Apoio, orientação e acolhimento a qualquer hora, em qualquer lugar. Porque ensinar não precisa ser solitário."
+  },
+  "notFound": {
+    "message": "Ops! Página não encontrada",
+    "home": "Voltar ao início"
+  },
+  "portal": {
+    "common": {
+      "loading": "Carregando...",
+      "notification": "Notificação",
+      "notificationsRegion": "Notificações ({hotkey})",
+      "notifications": "Notificações",
+      "logout": "Sair",
+      "back": "Voltar",
+      "previous": "Anterior",
+      "next": "Próxima",
+      "pageOf": "Página {{page}} de {{total}}",
+      "error": "Erro",
+      "tryAgain": "Tentar novamente",
+      "errorLoadingData": "Erro ao carregar os dados",
+      "openWhatsApp": "Abrir o WhatsApp",
+      "chatWithRumi": "Conversar com o Rumi",
+      "score": "Pontuação",
+      "minutes_one": "{{count}} minuto",
+      "minutes_other": "{{count}} minutos",
+      "downloadPdf": "Baixar PDF",
+      "downloadPdfReport": "Baixar relatório em PDF",
+      "details": "Detalhes",
+      "transcript": "Transcrição",
+      "logoAlt": "Logotipo do Rumi",
+      "logoAltTitle": "Logotipo do Rumi",
+      "notAvailable": "—",
+      "totalSessions": "Total de sessões",
+      "averageScore": "Pontuação média",
+      "latestScore": "Última pontuação",
+      "backToSessions": "Voltar para as sessões",
+      "phoneLabel": "Número de telefone",
+      "phonePlaceholder": "5511900000000",
+      "passwordLabel": "Senha",
+      "confirmPasswordLabel": "Confirme a senha",
+      "passwordTooShort": "A senha precisa ter pelo menos 8 caracteres"
+    },
+    "nav": {
+      "dashboard": "Início",
+      "lessonPlans": "Planos de aula",
+      "coaching": "Mentoria",
+      "reading": "Leitura",
+      "videos": "Vídeos",
+      "analytics": "Análises",
+      "observations": "Observações"
+    },
+    "login": {
+      "title": "Portal Docente Rumi",
+      "subtitle": "Entre para acessar seus recursos de ensino",
+      "phoneHint": "Digite sem + e sem espaços. No Rumi Messenger, é o número que aparece no seu nome de usuário.",
+      "passwordPlaceholder": "Digite sua senha",
+      "submit": "Entrar",
+      "submitting": "Entrando...",
+      "forgot": "Esqueceu a senha?",
+      "missingTitle": "Campos obrigatórios",
+      "missingDescription": "Informe o número de telefone e a senha.",
+      "welcomeTitle": "Que bom ter você de volta!",
+      "welcomeDescription": "Abrindo o seu painel...",
+      "failedTitle": "Não foi possível entrar",
+      "unexpected": "Ocorreu um erro inesperado."
+    },
+    "auth": {
+      "sessionNotKept": "Sua senha foi aceita, mas o acesso não foi mantido neste aparelho. Tente novamente ou peça à administração para liberar o acesso pelo aplicativo.",
+      "loginFailed": "Não foi possível entrar",
+      "loginFailedRetry": "Não foi possível entrar. Tente novamente.",
+      "setupFailed": "Falha na configuração",
+      "setupFailedRetry": "Falha na configuração. Tente novamente."
+    },
+    "setup": {
+      "invalidLinkTitle": "Link inválido",
+      "invalidLinkDescription": "O link de configuração é inválido.",
+      "linkInvalidTitle": "Link de configuração inválido",
+      "linkExpired": "Este link expirou ou já foi usado.",
+      "passwordNeedsNumber": "A senha precisa ter pelo menos um número",
+      "passwordsDoNotMatch": "As senhas não coincidem",
+      "invalidPasswordTitle": "Senha inválida",
+      "successTitle": "Tudo certo!",
+      "successDescription": "Portal configurado. Redirecionando...",
+      "failedTitle": "Falha na configuração",
+      "failedDescription": "Tente novamente.",
+      "validating": "Validando o link de configuração...",
+      "title": "Boas-vindas ao Rumi",
+      "subtitle": "Crie sua senha para acessar o portal",
+      "name": "Nome:",
+      "phone": "Telefone:",
+      "passwordPlaceholder": "Crie uma senha",
+      "confirmPlaceholder": "Repita a senha",
+      "requirements": "Requisitos:",
+      "requirementLength": "Pelo menos 8 caracteres",
+      "requirementNumber": "Pelo menos um número",
+      "submit": "Criar conta no portal",
+      "submitting": "Criando a conta..."
+    },
+    "reset": {
+      "phoneRequiredTitle": "Informe o telefone",
+      "phoneRequiredDescription": "Digite seu número de telefone",
+      "codeSentTitle": "Código enviado",
+      "codeSentDescription": "Enviamos um código de 6 dígitos para a sua conversa com o Rumi",
+      "sendFailed": "Não foi possível enviar o código",
+      "title": "Redefinir senha",
+      "subtitle": "Digite seu número de telefone para receber um código de redefinição na sua conversa com o Rumi",
+      "countryHint": "Inclua o código do país (ex.: 55 para o Brasil)",
+      "send": "Enviar código",
+      "sending": "Enviando...",
+      "backToLogin": "Voltar para o login"
+    },
+    "verify": {
+      "allRequiredTitle": "Preencha todos os campos",
+      "allRequiredDescription": "Todos os campos são obrigatórios",
+      "invalidCodeTitle": "Código inválido",
+      "invalidCodeDescription": "O código precisa ter 6 dígitos",
+      "mismatchTitle": "As senhas não coincidem",
+      "mismatchDescription": "Digite a mesma senha nos dois campos",
+      "tooShortTitle": "Senha muito curta",
+      "successTitle": "Senha redefinida",
+      "successDescription": "Agora você já pode entrar com a nova senha",
+      "resetFailed": "Não foi possível redefinir a senha",
+      "title": "Verificar e redefinir",
+      "subtitle": "Digite o código de 6 dígitos enviado para a sua conversa com o Rumi",
+      "codeLabel": "Código de 6 dígitos",
+      "newPasswordLabel": "Nova senha",
+      "newPasswordPlaceholder": "Digite a nova senha",
+      "confirmPlaceholder": "Repita a nova senha",
+      "submit": "Redefinir senha",
+      "submitting": "Redefinindo..."
+    },
+    "dashboard": {
+      "welcomeName": "Que bom ter você de volta, {{name}}!",
+      "welcome": "Que bom ter você de volta!",
+      "overview": "Veja um resumo da sua trajetória em sala de aula",
+      "lessonPlans": "Planos de aula",
+      "coachingSessions": "Sessões de mentoria",
+      "recentLessonPlans": "Planos de aula recentes",
+      "viewAll": "Ver todos",
+      "noLessonPlans": "Nenhum plano de aula ainda",
+      "firstPlanWhatsApp": "Crie seu primeiro plano de aula com o Rumi no WhatsApp",
+      "firstPlanChat": "Crie seu primeiro plano de aula na sua conversa com o Rumi",
+      "scoreTrend": "Evolução da pontuação",
+      "latestSession": "Última sessão",
+      "viewFullReport": "Ver relatório completo",
+      "ctaTitle": "Quer aprimorar suas aulas?",
+      "ctaWhatsApp": "Receba mentoria personalizada e planos de aula pelo WhatsApp",
+      "ctaChat": "Receba mentoria personalizada e planos de aula na sua conversa com o Rumi",
+      "loadError": "Não foi possível carregar os dados do painel. Tente novamente."
+    },
+    "lessonPlans": {
+      "title": "Biblioteca de planos de aula",
+      "subtitle": "Acesse todos os planos de aula e apresentações que você gerou",
+      "filterAll": "Todos ({{count}})",
+      "filterLessonPlans": "Planos de aula ({{count}})",
+      "filterPresentations": "Apresentações ({{count}})",
+      "noneFound": "Nenhum plano de aula encontrado",
+      "noPresentationsFound": "Nenhuma apresentação encontrada",
+      "loadError": "Não foi possível carregar os planos de aula. Tente novamente."
+    },
+    "coaching": {
+      "title": "Sessões de mentoria",
+      "subtitle": "Reveja suas sessões de mentoria e acompanhe seu progresso",
+      "analytics": "Análises",
+      "none": "Nenhuma sessão de mentoria ainda",
+      "firstWhatsApp": "Faça sua primeira sessão de mentoria com o Rumi no WhatsApp",
+      "firstChat": "Faça sua primeira sessão de mentoria na sua conversa com o Rumi",
+      "loadError": "Não foi possível carregar as sessões de mentoria. Tente novamente.",
+      "cardTitle": "Sessão de mentoria",
+      "overallScore": "Pontuação geral",
+      "points": "{{score}} / {{max}} pontos ({{percentage}}%)",
+      "viewDetail": "Ver detalhes",
+      "audio": "Áudio"
+    },
+    "score": {
+      "strong": "Ponto forte",
+      "good": "Bom",
+      "focus": "Área de foco"
+    },
+    "analytics": {
+      "backToCoaching": "Voltar para a mentoria",
+      "noData": "Ainda não há dados de análise. Tente novamente mais tarde.",
+      "title": "Sua trajetória docente",
+      "subtitle": "Acompanhe seu progresso e descubra onde você pode crescer",
+      "improvement": "Evolução",
+      "sinceFirst": "Desde a primeira sessão",
+      "strongestArea": "Área mais forte",
+      "scoreProgress": "Evolução da pontuação ao longo do tempo",
+      "byGoalArea": "Desempenho por área de objetivo",
+      "goalBreakdown": "Detalhamento por objetivo",
+      "goalScore": "Pontuação: {{score}}/{{max}}",
+      "focusTitle": "Área de foco recomendada",
+      "focusBody": "Com base nas suas sessões recentes, recomendamos focar em <strong>{{area}}</strong>. É a área com mais espaço para melhoria e pode ter um impacto significativo na eficácia geral das suas aulas.",
+      "getCoaching": "Receber mentoria sobre esta área",
+      "loadError": "Não foi possível carregar os dados de análise. Tente novamente."
+    },
+    "session": {
+      "loadError": "Não foi possível carregar os detalhes da sessão. Tente novamente.",
+      "notFound": "Sessão não encontrada. Tente novamente mais tarde.",
+      "title": "Relatório da sessão de mentoria",
+      "viewAllAnalytics": "Ver todas as análises",
+      "recording": "Gravação da sessão",
+      "tabAnalysis": "Análise e pontuação",
+      "overallPerformance": "Desempenho geral",
+      "pointsEarned": "Pontos obtidos",
+      "maxPoints": "Pontuação máxima",
+      "successRate": "Taxa de acerto",
+      "goalBreakdown": "Detalhamento por área de objetivo",
+      "criteria": "Critérios detalhados",
+      "criterionPoints": "{{points}}/{{max}} pontos",
+      "strengths": "Pontos fortes",
+      "growth": "Oportunidades de crescimento",
+      "recommendations": "Recomendações",
+      "sessionTranscript": "Transcrição da sessão"
+    },
+    "audio": {
+      "defaultTitle": "Gravação",
+      "play": "Reproduzir",
+      "pause": "Pausar",
+      "downloadAudio": "Baixar áudio",
+      "unsupported": "Seu navegador não consegue reproduzir este áudio.",
+      "downloadRecording": "Baixar gravação"
+    },
+    "reading": {
+      "title": "Avaliações de leitura",
+      "subtitle": "Acompanhe o progresso e a fluência de leitura dos estudantes",
+      "totalAssessments": "Total de avaliações",
+      "avgWcpm": "PCPM médio (palavras corretas por minuto)",
+      "avgAccuracy": "Precisão média",
+      "studentsAssessed": "Estudantes avaliados",
+      "filters": "Filtros",
+      "allLanguages": "Todos os idiomas",
+      "allGrades": "Todos os anos",
+      "allTypes": "Todos os tipos",
+      "grade": "{{grade}}º ano",
+      "gradeZero": "Educação Infantil",
+      "noneTitle": "Nenhuma avaliação encontrada",
+      "noneDescription": "Nenhuma avaliação de leitura corresponde aos filtros atuais. Ajuste os filtros ou volte mais tarde.",
+      "wcpm": "PCPM",
+      "accuracy": "Precisão",
+      "comprehension": "Compreensão",
+      "pdf": "PDF",
+      "loadListFailed": "Não foi possível carregar as avaliações",
+      "loadFailed": "Não foi possível carregar a avaliação",
+      "backToAssessments": "Voltar para as avaliações",
+      "wordsPerMinute": "PCPM (palavras corretas por minuto)",
+      "percentile": "Percentil {{rank}}",
+      "wordsCorrect": "{{correct}}/{{read}} palavras",
+      "benchmarkStatus": "Situação em relação à referência",
+      "comprehensionQuestions": "Perguntas de compreensão",
+      "comprehensionScore": "Pontuação: {{score}}% ({{correct}}/{{asked}})",
+      "studentAnswer": "Resposta do estudante:",
+      "expectedAnswer": "Resposta esperada:",
+      "passage": "Texto de leitura",
+      "passageAlt": "Texto de leitura",
+      "passageWords_one": "{{count}} palavra",
+      "passageWords_other": "{{count}} palavras",
+      "studentRecording": "Gravação do estudante",
+      "studentRecordingDuration": "Gravação do estudante ({{seconds}} s)",
+      "voiceFeedback": "Feedback em áudio",
+      "teacherFeedback": "Feedback em áudio para você",
+      "readingErrors": "Erros de leitura",
+      "pronunciationGuidance": "Orientações de pronúncia",
+      "word": "Palavra: {{word}}",
+      "diagnosticSummary": "Resumo diagnóstico e recomendações",
+      "benchmark": {
+        "unknown": "Sem referência",
+        "on_track": "No caminho esperado",
+        "below_benchmark": "Abaixo da referência",
+        "at_benchmark": "Na referência",
+        "above_benchmark": "Acima da referência",
+        "excellent_comprehension": "Compreensão excelente",
+        "good_comprehension": "Boa compreensão",
+        "needs_support": "Precisa de apoio"
+      },
+      "errorType": {
+        "omission": "Omissão",
+        "substitution": "Substituição",
+        "insertion": "Inserção",
+        "mispronunciation": "Pronúncia incorreta",
+        "hesitation": "Hesitação",
+        "repetition": "Repetição",
+        "self_correction": "Autocorreção",
+        "reversal": "Inversão"
+      }
+    },
+    "passageType": {
+      "letters": "Letras",
+      "words": "Palavras",
+      "sentences": "Frases",
+      "paragraph": "Parágrafo",
+      "story": "História"
+    },
+    "languages": {
+      "en": "Inglês",
+      "ur": "Urdu",
+      "ar": "Árabe",
+      "es": "Espanhol",
+      "pa-PK": "Panjabi",
+      "sd-PK": "Sindi",
+      "ps-PK": "Pachto",
+      "bal-PK": "Balúchi",
+      "ta-LK": "Tâmil",
+      "pt": "Português",
+      "pt-BR": "Português"
+    },
+    "videoStatus": {
+      "pending": "Pendente",
+      "processing": "Em processamento",
+      "completed": "Concluído",
+      "failed": "Falhou"
+    },
+    "videos": {
+      "loadFailed": "Não foi possível carregar os vídeos",
+      "loading": "Carregando vídeos...",
+      "title": "Meus vídeos",
+      "subtitle": "Vídeos educativos criados com o Rumi",
+      "count_one": "{{count}} vídeo",
+      "count_other": "{{count}} vídeos",
+      "searchPlaceholder": "Buscar por tema...",
+      "time": "Período",
+      "allTime": "Todo o período",
+      "thisWeek": "Esta semana",
+      "thisMonth": "Este mês",
+      "language": "Idioma",
+      "allLanguages": "Todos os idiomas",
+      "noneTitle": "Nenhum vídeo encontrado",
+      "emptyWhatsApp": "Os vídeos que você gerar aparecerão aqui. Comece pedindo um vídeo ao Rumi no WhatsApp!",
+      "emptyChat": "Os vídeos que você gerar aparecerão aqui. Comece pedindo um vídeo na sua conversa com o Rumi!",
+      "noMatch": "Nenhum vídeo corresponde à sua busca. Ajuste os filtros.",
+      "generatedIn": "Gerado em {{minutes}} min"
+    },
+    "video": {
+      "loadFailed": "Não foi possível carregar os detalhes do vídeo",
+      "loading": "Carregando os detalhes do vídeo...",
+      "notFound": "Vídeo não encontrado",
+      "backToVideos": "Voltar para os vídeos",
+      "unsupported": "Seu navegador não consegue reproduzir este vídeo.",
+      "generating": "O vídeo está sendo gerado",
+      "step": "Etapa {{step}} de 4 – isso costuma levar de 10 a 12 minutos",
+      "failed": "Não foi possível gerar o vídeo",
+      "details": "Detalhes do vídeo",
+      "language": "Idioma",
+      "generationTime": "Tempo de geração",
+      "slides": "Slides",
+      "downloads": "Downloads",
+      "downloadVideo": "Baixar vídeo",
+      "viewPdfSlides": "Ver slides em PDF",
+      "slideImages": "Imagens dos slides",
+      "slideAlt": "Slide {{number}}",
+      "fullSizeAlt": "Slide em tamanho real"
+    },
+    "observations": {
+      "title": "Minhas observações",
+      "intro": "Suas visitas, o que depende de você e sua equipe docente. Para gravar, fazer a devolutiva ou enviar um relatório, envie /observe ao Rumi no chat.",
+      "coachesOnly": "Esta área é exclusiva para quem faz acompanhamento pedagógico.",
+      "unavailable": "Suas observações não estão disponíveis agora. Tente novamente mais tarde.",
+      "upcoming": "Próximas visitas",
+      "waiting": "Dependem de você",
+      "completed": "Concluídas",
+      "noVisits": "Nenhuma visita agendada. Agende uma com /observe.",
+      "teacher": "Docente",
+      "overdue": "Atrasada",
+      "nothingWaiting": "Nada pendente. Está tudo em dia.",
+      "delivering": "Relatórios a caminho",
+      "beingPrepared": "Em preparação",
+      "noCompleted": "Nenhuma observação concluída ainda.",
+      "myTeachers": "Minha equipe docente",
+      "noTeachers": "Ainda não há docentes. Peça à administração para vincular uma escola a você.",
+      "count_one": "{{count}} observação",
+      "count_other": "{{count}} observações",
+      "lastObserved": "última em {{date}}",
+      "observed": "Observada em {{date}}",
+      "reportSent": "relatório enviado em {{date}}",
+      "observationOn": "Observação de {{date}}",
+      "teacherUnnamed": "Docente ainda sem nome",
+      "notOnList": "Essa pessoa não está na sua lista de docentes.",
+      "teacherUnavailable": "As observações de quem leciona aqui não estão disponíveis agora. Tente novamente mais tarde.",
+      "past": "Observações anteriores",
+      "noneYet": "Nenhuma observação ainda",
+      "noneYetDescription": "Quando você fizer uma observação com /observe, a visita aparecerá aqui."
+    },
+    "stage": {
+      "form": "Revisar o formulário",
+      "debrief": "Fazer a devolutiva",
+      "report": "Enviar o relatório",
+      "awaitingTeacher": "Convite enviado, aguardando resposta",
+      "withReview": "Com a equipe de revisão",
+      "inProgress": "Em preparação",
+      "completed": "Concluída"
+    },
+    "sectionB": {
+      "toggle": "Plano de aula (Seção B)",
+      "notAssessedShort": "· não avaliada",
+      "mismatchLabel": "plano não corresponde",
+      "notAssessed": "Não avaliada — {{message}}",
+      "mismatch": "A gravação não parece ser da aula deste plano. Confira se o plano certo foi vinculado.",
+      "changedTitle": "Você alterou esta avaliação no chat",
+      "changedByYou": "alterado por você",
+      "verdict": {
+        "executed": "Como planejado",
+        "substituted_equivalent": "Troca equivalente",
+        "substituted_better": "Troca melhor",
+        "partial": "Em parte",
+        "not_done": "Não feito",
+        "not_adjudicable": "Não dá para saber"
+      },
+      "phase": {
+        "warm_up": "Aquecimento",
+        "warmup": "Aquecimento",
+        "hook": "Engajamento inicial",
+        "recall": "Retomada",
+        "announce": "Objetivo",
+        "explain": "Explicação",
+        "guided": "Prática guiada",
+        "guided_practice": "Prática guiada",
+        "independent": "Atividade individual",
+        "independent_practice": "Atividade individual",
+        "peer_review": "Revisão entre pares",
+        "exit": "Verificação final",
+        "exit_ticket": "Verificação final",
+        "homework": "Tarefa de casa"
+      },
+      "reason": {
+        "no_plan": "Nenhum plano de aula foi vinculado a esta observação, então não havia com o que comparar a aula.",
+        "no_plan_teacher_has_no_plans": "Ainda não há plano de aula feito com o Rumi para {{name}}, então não havia com o que comparar a aula.",
+        "no_plan_coach_said_no_plan": "Você informou que esta aula não tinha plano, então não havia com o que compará-la.",
+        "no_plan_no_answer": "Nenhum plano foi escolhido para esta aula, então não havia com o que compará-la.",
+        "no_plan_teacher_unknown": "Quando a gravação chegou, não se sabia de quem era a aula, então não foi possível oferecer os planos.",
+        "no_timings": "O plano foi vinculado, mas a transcrição desta gravação não tem marcações de tempo, então os passos não puderam ser conferidos um a um.",
+        "recording_unusable": "O plano foi vinculado, mas a gravação não permitiu identificar quais passos planejados aconteceram.",
+        "plan_unreadable": "O plano foi vinculado, mas não foi possível ler o plano em si (ele não tem texto utilizável).",
+        "grader_failed": "O plano foi vinculado, mas a conferência passo a passo não pôde ser feita desta vez.",
+        "unnamedTeacher": "quem deu a aula"
+      }
+    }
+  }
+}

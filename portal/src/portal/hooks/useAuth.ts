@@ -2,9 +2,11 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { auth, portal } from '../services/api';
 import type { User } from '../types/portal';
+import i18n from '@/i18n/config';
+import { requestErrorText } from '../lib/i18n-format';
 
-const SESSION_NOT_KEPT =
-  "Your password was accepted, but the sign-in didn't stick on this device. Please try again, or ask your administrator to allow sign-in from the app.";
+// The password was right but the session cookie was not kept (portal.auth.sessionNotKept).
+const sessionNotKept = () => i18n.t('portal.auth.sessionNotKept');
 
 export const useAuth = () => {
   const [user, setUser] = useState<User | null>(null);
@@ -36,14 +38,14 @@ export const useAuth = () => {
       if (response.success) {
         // The password can be right while the session cookie is not kept (an
         // app on a server without PORTAL_APP_ENABLED, or a blocked cookie).
-        if (!(await checkAuth())) return { success: false, error: SESSION_NOT_KEPT };
+        if (!(await checkAuth())) return { success: false, error: sessionNotKept() };
         return { success: true };
       }
-      return { success: false, error: response.error || 'Login failed' };
+      return { success: false, error: requestErrorText(i18n, 'portal.auth.loginFailed', response.error) };
     } catch (error: any) {
       return { 
         success: false, 
-        error: error.response?.data?.error || 'Login failed. Please try again.' 
+        error: requestErrorText(i18n, 'portal.auth.loginFailedRetry', error.response?.data?.error)
       };
     }
   };
@@ -64,14 +66,14 @@ export const useAuth = () => {
       if (response.success) {
         // The password can be right while the session cookie is not kept (an
         // app on a server without PORTAL_APP_ENABLED, or a blocked cookie).
-        if (!(await checkAuth())) return { success: false, error: SESSION_NOT_KEPT };
+        if (!(await checkAuth())) return { success: false, error: sessionNotKept() };
         return { success: true };
       }
-      return { success: false, error: response.error || 'Setup failed' };
+      return { success: false, error: requestErrorText(i18n, 'portal.auth.setupFailed', response.error) };
     } catch (error: any) {
       return { 
         success: false, 
-        error: error.response?.data?.error || 'Setup failed. Please try again.' 
+        error: requestErrorText(i18n, 'portal.auth.setupFailedRetry', error.response?.data?.error)
       };
     }
   };

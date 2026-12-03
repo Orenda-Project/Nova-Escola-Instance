@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '../hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,6 +11,7 @@ const PortalLogin = () => {
   const navigate = useNavigate();
   const { login, user, loading: sessionLoading } = useAuth();
   const { toast } = useToast();
+  const { t } = useTranslation();
   
   const [phoneNumber, setPhoneNumber] = useState('');
   const [password, setPassword] = useState('');
@@ -27,7 +29,7 @@ const PortalLogin = () => {
     e.preventDefault();
     
     if (!phoneNumber || !password) {
-      toast({ title: "Missing Fields", description: "Please enter both phone number and password.", variant: "destructive" });
+      toast({ title: t('portal.login.missingTitle'), description: t('portal.login.missingDescription'), variant: "destructive" });
       return;
     }
 
@@ -36,12 +38,12 @@ const PortalLogin = () => {
       const result = await login(phoneNumber, password);
       if (result.success) {
         // login() sets `user`, and the effect above does the redirect (once).
-        toast({ title: "Welcome back!", description: "Redirecting to dashboard..." });
+        toast({ title: t('portal.login.welcomeTitle'), description: t('portal.login.welcomeDescription') });
       } else {
-        toast({ title: "Login Failed", description: result.error, variant: "destructive" });
+        toast({ title: t('portal.login.failedTitle'), description: result.error, variant: "destructive" });
       }
     } catch (error) {
-      toast({ title: "Error", description: "An unexpected error occurred.", variant: "destructive" });
+      toast({ title: t('portal.common.error'), description: t('portal.login.unexpected'), variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -56,40 +58,40 @@ const PortalLogin = () => {
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <div className="flex items-center justify-center gap-3 mb-4">
-            <img src={rumiLogo} alt="Rumi logo" className="w-10 h-10 object-contain" />
-            <h1 className="text-3xl sm:text-4xl font-light text-primary-foreground">Rumi Teacher Portal</h1>
+            <img src={rumiLogo} alt={t('portal.common.logoAlt')} className="w-10 h-10 object-contain" />
+            <h1 className="text-3xl sm:text-4xl font-light text-primary-foreground">{t('portal.login.title')}</h1>
           </div>
-          <p className="text-primary-foreground/80">Sign in to access your teaching resources</p>
+          <p className="text-primary-foreground/80">{t('portal.login.subtitle')}</p>
         </div>
 
         <form onSubmit={handleSubmit} className="bg-white rounded-lg p-8 shadow-[var(--shadow-medium)]">
           <div className="space-y-6">
             <div>
               <label htmlFor="phoneNumber" className="block text-sm font-medium text-foreground mb-2">
-                Phone Number
+                {t('portal.common.phoneLabel')}
               </label>
               <Input
                 id="phoneNumber"
                 type="tel"
                 value={phoneNumber}
                 onChange={(e) => setPhoneNumber(e.target.value)}
-                placeholder="15551234567"
+                placeholder={t('portal.common.phonePlaceholder')}
                 className="w-full"
                 required
               />
-              <p className="text-xs text-muted-foreground mt-1">Enter without + or spaces. On Rumi Messenger, it is the number in your username.</p>
+              <p className="text-xs text-muted-foreground mt-1">{t('portal.login.phoneHint')}</p>
             </div>
 
             <div>
               <label htmlFor="password" className="block text-sm font-medium text-foreground mb-2">
-                Password
+                {t('portal.common.passwordLabel')}
               </label>
               <Input
                 id="password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter password"
+                placeholder={t('portal.login.passwordPlaceholder')}
                 className="w-full"
                 required
               />
@@ -101,7 +103,7 @@ const PortalLogin = () => {
               size="lg"
               disabled={loading}
             >
-              {loading ? 'Logging in...' : 'Log In'}
+              {loading ? t('portal.login.submitting') : t('portal.login.submit')}
             </Button>
 
             <div className="text-center mt-6">
@@ -110,7 +112,7 @@ const PortalLogin = () => {
                 className="text-sm text-accent hover:text-accent/80 transition-colors"
                 onClick={() => navigate('/portal/reset-password')}
               >
-                Forgot password?
+                {t('portal.login.forgot')}
               </button>
             </div>
           </div>

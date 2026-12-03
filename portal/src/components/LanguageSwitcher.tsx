@@ -7,12 +7,14 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Globe } from 'lucide-react';
+import { FORCED_LANGUAGE } from '@/i18n/config';
 
 const languages = [
   { code: 'en', name: 'English', nativeName: 'English' },
   { code: 'es', name: 'Spanish', nativeName: 'Español' },
   { code: 'ur', name: 'Urdu', nativeName: 'اردو' },
   { code: 'ar', name: 'Arabic', nativeName: 'العربية' },
+  { code: 'pt-BR', name: 'Portuguese (Brazil)', nativeName: 'Português (Brasil)' },
 ];
 
 const LanguageSwitcher = () => {
@@ -21,6 +23,9 @@ const LanguageSwitcher = () => {
   const changeLanguage = (lng: string) => {
     i18n.changeLanguage(lng);
   };
+
+  // A deployment locked to one language (VITE_FORCED_LANGUAGE) offers no choice.
+  if (FORCED_LANGUAGE) return null;
 
   const currentLanguage = languages.find(lang => lang.code === i18n.language) || languages[0];
 

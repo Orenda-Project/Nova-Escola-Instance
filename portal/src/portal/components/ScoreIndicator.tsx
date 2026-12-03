@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 
 interface ScoreIndicatorProps {
@@ -7,6 +8,7 @@ interface ScoreIndicatorProps {
 }
 
 const ScoreIndicator = ({ percentage, size = 'medium', showLabel = true }: ScoreIndicatorProps) => {
+  const { t } = useTranslation();
   const getScoreColor = (score: number) => {
     if (score >= 80) return 'success';
     if (score >= 60) return 'warning';
@@ -14,9 +16,9 @@ const ScoreIndicator = ({ percentage, size = 'medium', showLabel = true }: Score
   };
 
   const getScoreLabel = (score: number) => {
-    if (score >= 80) return 'Strong';
-    if (score >= 60) return 'Good';
-    return 'Focus Area';
+    if (score >= 80) return t('portal.score.strong');
+    if (score >= 60) return t('portal.score.good');
+    return t('portal.score.focus');
   };
 
   const scoreColor = getScoreColor(percentage);

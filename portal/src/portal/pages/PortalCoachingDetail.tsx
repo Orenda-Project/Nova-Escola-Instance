@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Download, TrendingUp, CheckCircle2, Target, Lightbulb, FileText } from 'lucide-react';
 import PortalLayout from '../components/PortalLayout';
 import AudioPlayer from '../components/AudioPlayer';
@@ -10,11 +11,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { portal } from '../services/api';
 import { useToast } from '@/hooks/use-toast';
 import type { SessionDetail } from '../types/portal';
+import { formatDate as formatLocalDate, formatDecimal } from '../lib/i18n-format';
 
 const PortalCoachingDetail = () => {
   const { sessionId } = useParams<{ sessionId: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
   const [loading, setLoading] = useState(true);
   const [session, setSession] = useState<SessionDetail | null>(null);
 
@@ -32,8 +36,8 @@ const PortalCoachingDetail = () => {
       } catch (error: any) {
         console.error('Session detail fetch error:', error);
         toast({
-          title: "Error Loading Data",
-          description: "Could not load session details. Please try again.",
+          title: t('portal.common.errorLoadingData'),
+          description: t('portal.session.loadError'),
           variant: "destructive"
         });
         navigate('/portal/coaching');
@@ -45,21 +49,16 @@ const PortalCoachingDetail = () => {
     fetchSession();
   }, [sessionId, navigate, toast]);
 
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', { 
-      year: 'numeric', 
-      month: 'long', 
+  const formatDate = (dateString: string) =>
+    formatLocalDate(dateString, lang, {
+      year: 'numeric',
+      month: 'long',
       day: 'numeric',
       hour: '2-digit',
       minute: '2-digit'
     });
-  };
 
-  const formatDuration = (seconds: number) => {
-    const minutes = Math.floor(seconds / 60);
-    return `${minutes} minutes`;
-  };
+  const formatDuration = (seconds: number) => t('portal.common.minutes', { count: Math.floor(seconds / 60) });
 
   if (loading) {
     return (
@@ -80,10 +79,10 @@ const PortalCoachingDetail = () => {
             className="mb-4"
           >
             <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Sessions
+            {t('portal.common.backToSessions')}
           </Button>
           <div className="text-center py-12">
-            <p className="text-lg text-muted-foreground">Session not found. Please try again later.</p>
+            <p className="text-lg text-muted-foreground">{t('portal.session.notFound')}</p>
           </div>
         </div>
       </PortalLayout>
@@ -102,12 +101,12 @@ const PortalCoachingDetail = () => {
             className="mb-4 -ml-2"
           >
             <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Sessions
+            {t('portal.common.backToSessions')}
           </Button>
 
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-4">
             <div>
-              <h1 className="text-3xl sm:text-4xl font-light mb-2">Coaching Session Report</h1>
+              <h1 className="text-3xl sm:text-4xl font-light mb-2">{t('portal.session.title')}</h1>
               <p className="text-muted-foreground">
                 {formatDate(session.date)} • {formatDuration(session.duration)}
               </p>
@@ -124,13 +123,13 @@ const PortalCoachingDetail = () => {
                 className="flex items-center gap-2"
               >
                 <Download className="w-4 h-4" />
-                Download PDF Report
+                {t('portal.common.downloadPdfReport')}
               </a>
             </Button>
             <Button asChild variant="outline" size="sm">
               <Link to="/portal/coaching/analytics" className="flex items-center gap-2">
                 <TrendingUp className="w-4 h-4" />
-                View All Analytics
+                {t('portal.session.viewAllAnalytics')}
               </Link>
             </Button>
           </div>
@@ -140,15 +139,15 @@ const PortalCoachingDetail = () => {
         <div className="mb-8">
           <AudioPlayer 
             audioUrl={session.audioUrl} 
-            title="Session Recording"
+            title={t('portal.session.recording')}
           />
         </div>
 
         {/* Main Content Tabs */}
         <Tabs defaultValue="analysis" className="space-y-6">
           <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="analysis">Analysis & Scores</TabsTrigger>
-            <TabsTrigger value="transcript">Transcript</TabsTrigger>
+            <TabsTrigger value="analysis">{t('portal.session.tabAnalysis')}</TabsTrigger>
+            <TabsTrigger value="transcript">{t('portal.common.transcript')}</TabsTrigger>
           </TabsList>
 
           {/* Analysis Tab */}
@@ -157,26 +156,26 @@ const PortalCoachingDetail = () => {
             <div className="bg-white rounded-lg p-6 shadow-sm border border-border">
               <div className="flex items-center gap-2 mb-4">
                 <TrendingUp className="w-5 h-5 text-accent" />
-                <h2 className="text-xl font-semibold">Overall Performance</h2>
+                <h2 className="text-xl font-semibold">{t('portal.session.overallPerformance')}</h2>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="text-center p-4 bg-secondary rounded-lg">
                   <div className="text-3xl font-bold text-foreground">
                     {session.analysisData.overall_score.points}
                   </div>
-                  <div className="text-sm text-muted-foreground mt-1">Points Earned</div>
+                  <div className="text-sm text-muted-foreground mt-1">{t('portal.session.pointsEarned')}</div>
                 </div>
                 <div className="text-center p-4 bg-secondary rounded-lg">
                   <div className="text-3xl font-bold text-foreground">
                     {session.analysisData.overall_score.max_points}
                   </div>
-                  <div className="text-sm text-muted-foreground mt-1">Maximum Points</div>
+                  <div className="text-sm text-muted-foreground mt-1">{t('portal.session.maxPoints')}</div>
                 </div>
                 <div className="text-center p-4 bg-secondary rounded-lg">
                   <div className="text-3xl font-bold text-accent">
-                    {session.analysisData.overall_score.percentage.toFixed(1)}%
+                    {formatDecimal(session.analysisData.overall_score.percentage, lang, 1)}%
                   </div>
-                  <div className="text-sm text-muted-foreground mt-1">Success Rate</div>
+                  <div className="text-sm text-muted-foreground mt-1">{t('portal.session.successRate')}</div>
                 </div>
               </div>
             </div>
@@ -185,7 +184,7 @@ const PortalCoachingDetail = () => {
             <div className="bg-white rounded-lg p-6 shadow-sm border border-border">
               <div className="flex items-center gap-2 mb-4">
                 <Target className="w-5 h-5 text-accent" />
-                <h2 className="text-xl font-semibold">Goal Area Breakdown</h2>
+                <h2 className="text-xl font-semibold">{t('portal.session.goalBreakdown')}</h2>
               </div>
               <div className="space-y-4">
                 {session.analysisData.goal_scores.map((goal, index) => (
@@ -193,7 +192,7 @@ const PortalCoachingDetail = () => {
                     <div className="flex items-center justify-between">
                       <span className="font-medium text-foreground">{goal.goal}</span>
                       <span className="text-sm text-muted-foreground">
-                        {goal.points}/{goal.max_points} ({goal.percentage.toFixed(1)}%)
+                        {goal.points}/{goal.max_points} ({formatDecimal(goal.percentage, lang, 1)}%)
                       </span>
                     </div>
                     <div className="w-full bg-secondary rounded-full h-2.5">
@@ -211,7 +210,7 @@ const PortalCoachingDetail = () => {
             <div className="bg-white rounded-lg p-6 shadow-sm border border-border">
               <div className="flex items-center gap-2 mb-4">
                 <CheckCircle2 className="w-5 h-5 text-accent" />
-                <h2 className="text-xl font-semibold">Detailed Criteria</h2>
+                <h2 className="text-xl font-semibold">{t('portal.session.criteria')}</h2>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {session.analysisData.criterion_scores.map((criterion, index) => (
@@ -219,7 +218,7 @@ const PortalCoachingDetail = () => {
                     <div className="font-medium text-foreground mb-2">{criterion.criterion}</div>
                     <div className="flex items-center justify-between">
                       <span className="text-sm text-muted-foreground">
-                        {criterion.points}/{criterion.max_points} points
+                        {t('portal.session.criterionPoints', { points: criterion.points, max: criterion.max_points })}
                       </span>
                       <span className="text-sm font-semibold text-accent">
                         {criterion.percentage.toFixed(0)}%
@@ -234,7 +233,7 @@ const PortalCoachingDetail = () => {
             <div className="bg-white rounded-lg p-6 shadow-sm border border-border">
               <div className="flex items-center gap-2 mb-4">
                 <CheckCircle2 className="w-5 h-5 text-green-600" />
-                <h2 className="text-xl font-semibold">Strengths</h2>
+                <h2 className="text-xl font-semibold">{t('portal.session.strengths')}</h2>
               </div>
               <ul className="space-y-3">
                 {session.analysisData.strengths.map((strength, index) => (
@@ -250,7 +249,7 @@ const PortalCoachingDetail = () => {
             <div className="bg-white rounded-lg p-6 shadow-sm border border-border">
               <div className="flex items-center gap-2 mb-4">
                 <Target className="w-5 h-5 text-orange-600" />
-                <h2 className="text-xl font-semibold">Growth Opportunities</h2>
+                <h2 className="text-xl font-semibold">{t('portal.session.growth')}</h2>
               </div>
               <ul className="space-y-3">
                 {session.analysisData.growth_opportunities.map((opportunity, index) => (
@@ -266,7 +265,7 @@ const PortalCoachingDetail = () => {
             <div className="bg-white rounded-lg p-6 shadow-sm border border-border">
               <div className="flex items-center gap-2 mb-4">
                 <Lightbulb className="w-5 h-5 text-yellow-600" />
-                <h2 className="text-xl font-semibold">Recommendations</h2>
+                <h2 className="text-xl font-semibold">{t('portal.session.recommendations')}</h2>
               </div>
               <ul className="space-y-3">
                 {session.analysisData.recommendations.map((recommendation, index) => (
@@ -284,7 +283,7 @@ const PortalCoachingDetail = () => {
             <div className="bg-white rounded-lg p-6 shadow-sm border border-border">
               <div className="flex items-center gap-2 mb-4">
                 <FileText className="w-5 h-5 text-accent" />
-                <h2 className="text-xl font-semibold">Session Transcript</h2>
+                <h2 className="text-xl font-semibold">{t('portal.session.sessionTranscript')}</h2>
               </div>
               <div className="prose max-w-none">
                 <p className="text-foreground whitespace-pre-wrap leading-relaxed">

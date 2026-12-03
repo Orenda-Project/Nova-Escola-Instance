@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { ArrowLeft, Video, Download, FileText, Clock, CheckCircle, AlertCircle, Loader2, X } from 'lucide-react';
+import { ArrowLeft, Video, Download, FileText, AlertCircle, Loader2, X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { portal } from '../services/api';
 import PortalLayout from '../components/PortalLayout';
 import LoadingState from '../components/LoadingState';
@@ -8,28 +9,12 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import type { VideoDetail } from '../types/portal';
-
-const statusConfig = {
-  pending: { color: 'bg-yellow-100 text-yellow-800', icon: Clock, label: 'Pending' },
-  processing: { color: 'bg-blue-100 text-blue-800', icon: Loader2, label: 'Processing' },
-  completed: { color: 'bg-green-100 text-green-800', icon: CheckCircle, label: 'Completed' },
-  failed: { color: 'bg-red-100 text-red-800', icon: AlertCircle, label: 'Failed' }
-};
-
-const languageNames: Record<string, string> = {
-  en: 'English',
-  ur: 'Urdu',
-  ar: 'Arabic',
-  es: 'Spanish',
-  'pa-PK': 'Punjabi',
-  'sd-PK': 'Sindhi',
-  'ps-PK': 'Pashto',
-  'bal-PK': 'Balochi',
-  'ta-LK': 'Tamil'
-};
+import { formatDate } from '../lib/i18n-format';
+import { languageName, videoStatus } from '../lib/labels';
 
 const PortalVideoDetail = () => {
   const { id } = useParams<{ id: string }>();
+  const { t, i18n } = useTranslation();
   const [video, setVideo] = useState<VideoDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +29,7 @@ const PortalVideoDetail = () => {
         setVideo(response.video);
         setError(null);
       } catch (err) {
-        setError('Failed to load video details');
+        setError(t('portal.video.loadFailed'));
         console.error('Error fetching video:', err);
       } finally {
         setLoading(false);
@@ -57,7 +42,7 @@ const PortalVideoDetail = () => {
   if (loading) {
     return (
       <PortalLayout>
-        <LoadingState message="Loading video details..." />
+        <LoadingState message={t('portal.video.loading')} />
       </PortalLayout>
     );
   }
@@ -66,18 +51,18 @@ const PortalVideoDetail = () => {
     return (
       <PortalLayout>
         <div className="text-center py-12">
-          <p className="text-destructive">{error || 'Video not found'}</p>
+          <p className="text-destructive">{error || t('portal.video.notFound')}</p>
           <Link to="/portal/videos">
-            <Button className="mt-4">Back to Videos</Button>
+            <Button className="mt-4">{t('portal.video.backToVideos')}</Button>
           </Link>
         </div>
       </PortalLayout>
     );
   }
 
-  const status = statusConfig[video.status] || statusConfig.pending;
+  const status = videoStatus(t, video.status);
   const StatusIcon = status.icon;
-  const formattedDate = new Date(video.created_at).toLocaleDateString('en-US', {
+  const formattedDate = formatDate(video.created_at, i18n.language, {
     weekday: 'long',
     month: 'long',
     day: 'numeric',
@@ -114,7 +99,7 @@ const PortalVideoDetail = () => {
                 src={video.video_url}
                 poster={video.slide_urls?.[0]}
               >
-                Your browser does not support the video tag.
+                {t('portal.video.unsupported')}
               </video>
             </CardContent>
           </Card>
@@ -125,9 +110,9 @@ const PortalVideoDetail = () => {
           <Card className="border-blue-200 bg-blue-50">
             <CardContent className="p-6 text-center">
               <Loader2 className="w-12 h-12 text-blue-500 animate-spin mx-auto mb-4" />
-              <h3 className="text-lg font-medium text-blue-800">Video is being generated</h3>
+              <h3 className="text-lg font-medium text-blue-800">{t('portal.video.generating')}</h3>
               <p className="text-blue-600 mt-2">
-                Step {video.current_step || 1} of 4 - This usually takes 10-12 minutes
+                {t('portal.video.step', { step: video.current_step || 1 })}
               </p>
             </CardContent>
           </Card>
@@ -138,7 +123,7 @@ const PortalVideoDetail = () => {
           <Card className="border-red-200 bg-red-50">
             <CardContent className="p-6 text-center">
               <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
-              <h3 className="text-lg font-medium text-red-800">Video generation failed</h3>
+              <h3 className="text-lg font-medium text-red-800">{t('portal.video.failed')}</h3>
               {video.error_message && (
                 <p className="text-red-600 mt-2">{video.error_message}</p>
               )}
@@ -152,23 +137,23 @@ const PortalVideoDetail = () => {
             <CardHeader>
               <CardTitle className="text-lg flex items-center gap-2">
                 <Video className="w-5 h-5" />
-                Video Details
+                {t('portal.video.details')}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Language</span>
-                <span className="font-medium">{languageNames[video.language] || video.language}</span>
+                <span className="text-muted-foreground">{t('portal.video.language')}</span>
+                <span className="font-medium">{languageName(t, video.language)}</span>
               </div>
               {video.generation_time_seconds && (
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Generation Time</span>
-                  <span className="font-medium">{Math.round(video.generation_time_seconds / 60)} minutes</span>
+                  <span className="text-muted-foreground">{t('portal.video.generationTime')}</span>
+                  <span className="font-medium">{t('portal.common.minutes', { count: Math.round(video.generation_time_seconds / 60) })}</span>
                 </div>
               )}
               {video.script_data?.slides && (
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Slides</span>
+                  <span className="text-muted-foreground">{t('portal.video.slides')}</span>
                   <span className="font-medium">{video.script_data.slides.length}</span>
                 </div>
               )}
@@ -181,7 +166,7 @@ const PortalVideoDetail = () => {
               <CardHeader>
                 <CardTitle className="text-lg flex items-center gap-2">
                   <Download className="w-5 h-5" />
-                  Downloads
+                  {t('portal.video.downloads')}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
@@ -194,7 +179,7 @@ const PortalVideoDetail = () => {
                   >
                     <Button variant="outline" className="w-full justify-start gap-2">
                       <Video className="w-4 h-4" />
-                      Download Video
+                      {t('portal.video.downloadVideo')}
                     </Button>
                   </a>
                 )}
@@ -206,7 +191,7 @@ const PortalVideoDetail = () => {
                   >
                     <Button variant="outline" className="w-full justify-start gap-2 mt-2">
                       <FileText className="w-4 h-4" />
-                      View PDF Slides
+                      {t('portal.video.viewPdfSlides')}
                     </Button>
                   </a>
                 )}
@@ -219,7 +204,7 @@ const PortalVideoDetail = () => {
         {video.slide_urls && video.slide_urls.length > 0 && (
           <Card>
             <CardHeader>
-              <CardTitle className="text-lg">Slide Images</CardTitle>
+              <CardTitle className="text-lg">{t('portal.video.slideImages')}</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
@@ -232,7 +217,7 @@ const PortalVideoDetail = () => {
                     >
                       <img
                         src={url}
-                        alt={`Slide ${index + 1}`}
+                        alt={t('portal.video.slideAlt', { number: index + 1 })}
                         className="w-full h-full object-cover"
                       />
                     </button>
@@ -257,7 +242,7 @@ const PortalVideoDetail = () => {
             </button>
             <img
               src={lightboxImage}
-              alt="Full size slide"
+              alt={t('portal.video.fullSizeAlt')}
               className="max-w-full max-h-full object-contain rounded-lg"
               onClick={(e) => e.stopPropagation()}
             />

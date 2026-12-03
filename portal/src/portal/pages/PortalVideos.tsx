@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Video, Clock, CheckCircle, AlertCircle, Loader2, Search, Filter } from 'lucide-react';
+import { Video, Search } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { portal } from '../services/api';
 import PortalLayout from '../components/PortalLayout';
 import LoadingState from '../components/LoadingState';
@@ -11,28 +12,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Badge } from '@/components/ui/badge';
 import { useChatChannel } from '@/hooks/useChatChannel';
 import type { VideoRequest, Pagination } from '../types/portal';
+import { formatDate } from '../lib/i18n-format';
+import { languageName, videoStatus } from '../lib/labels';
 
-const statusConfig = {
-  pending: { color: 'bg-yellow-100 text-yellow-800', icon: Clock, label: 'Pending' },
-  processing: { color: 'bg-blue-100 text-blue-800', icon: Loader2, label: 'Processing' },
-  completed: { color: 'bg-green-100 text-green-800', icon: CheckCircle, label: 'Completed' },
-  failed: { color: 'bg-red-100 text-red-800', icon: AlertCircle, label: 'Failed' }
-};
-
-const languageNames: Record<string, string> = {
-  en: 'English',
-  ur: 'Urdu',
-  ar: 'Arabic',
-  es: 'Spanish',
-  'pa-PK': 'Punjabi',
-  'sd-PK': 'Sindhi',
-  'ps-PK': 'Pashto',
-  'bal-PK': 'Balochi',
-  'ta-LK': 'Tamil'
-};
+const FILTER_LANGUAGES = ['en', 'ur', 'ar', 'es'] as const;
 
 const PortalVideos = () => {
   const channel = useChatChannel();
+  const { t, i18n } = useTranslation();
   const [videos, setVideos] = useState<VideoRequest[]>([]);
   const [pagination, setPagination] = useState<Pagination | null>(null);
   const [loading, setLoading] = useState(true);
@@ -51,7 +38,7 @@ const PortalVideos = () => {
         setPagination(response.pagination);
         setError(null);
       } catch (err) {
-        setError('Failed to load videos');
+        setError(t('portal.videos.loadFailed'));
         console.error('Error fetching videos:', err);
       } finally {
         setLoading(false);
@@ -101,7 +88,7 @@ const PortalVideos = () => {
   if (loading) {
     return (
       <PortalLayout>
-        <LoadingState message="Loading videos..." />
+        <LoadingState message={t('portal.videos.loading')} />
       </PortalLayout>
     );
   }
@@ -112,7 +99,7 @@ const PortalVideos = () => {
         <div className="text-center py-12">
           <p className="text-destructive">{error}</p>
           <Button onClick={() => window.location.reload()} className="mt-4">
-            Try Again
+            {t('portal.common.tryAgain')}
           </Button>
         </div>
       </PortalLayout>
@@ -125,14 +112,14 @@ const PortalVideos = () => {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-foreground">My Videos</h1>
+            <h1 className="text-2xl font-bold text-foreground">{t('portal.videos.title')}</h1>
             <p className="text-muted-foreground">
-              Educational videos generated with Rumi
+              {t('portal.videos.subtitle')}
             </p>
           </div>
           {pagination && (
             <p className="text-sm text-muted-foreground">
-              {pagination.total} video{pagination.total !== 1 ? 's' : ''}
+              {t('portal.videos.count', { count: pagination.total })}
             </p>
           )}
         </div>
@@ -142,7 +129,7 @@ const PortalVideos = () => {
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
-              placeholder="Search by topic..."
+              placeholder={t('portal.videos.searchPlaceholder')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="pl-10"
@@ -151,24 +138,21 @@ const PortalVideos = () => {
           <div className="flex gap-2">
             <Select value={timeFilter} onValueChange={setTimeFilter}>
               <SelectTrigger className="w-[140px]">
-                <SelectValue placeholder="Time" />
+                <SelectValue placeholder={t('portal.videos.time')} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Time</SelectItem>
-                <SelectItem value="week">This Week</SelectItem>
-                <SelectItem value="month">This Month</SelectItem>
+                <SelectItem value="all">{t('portal.videos.allTime')}</SelectItem>
+                <SelectItem value="week">{t('portal.videos.thisWeek')}</SelectItem>
+                <SelectItem value="month">{t('portal.videos.thisMonth')}</SelectItem>
               </SelectContent>
             </Select>
             <Select value={languageFilter} onValueChange={setLanguageFilter}>
               <SelectTrigger className="w-[140px]">
-                <SelectValue placeholder="Language" />
+                <SelectValue placeholder={t('portal.videos.language')} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Languages</SelectItem>
-                <SelectItem value="en">English</SelectItem>
-                <SelectItem value="ur">Urdu</SelectItem>
-                <SelectItem value="ar">Arabic</SelectItem>
-                <SelectItem value="es">Spanish</SelectItem>
+                <SelectItem value="all">{t('portal.videos.allLanguages')}</SelectItem>
+                {FILTER_LANGUAGES.map((code) => <SelectItem key={code} value={code}>{languageName(t, code)}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
@@ -178,10 +162,10 @@ const PortalVideos = () => {
         {filteredVideos.length === 0 ? (
           <EmptyState
             icon={Video}
-            title="No videos found"
+            title={t('portal.videos.noneTitle')}
             description={videos.length === 0
-              ? `Your generated videos will appear here. Start by requesting a video ${channel.whatsapp ? "through Rumi on WhatsApp" : "in your chat with Rumi"}!`
-              : "No videos match your search criteria. Try adjusting your filters."
+              ? (channel.whatsapp ? t('portal.videos.emptyWhatsApp') : t('portal.videos.emptyChat'))
+              : t('portal.videos.noMatch')
             }
           />
         ) : (
@@ -189,10 +173,10 @@ const PortalVideos = () => {
             {/* Thumbnail Grid Layout (per spec 7.1) - Issue #23: Improved spacing */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
               {filteredVideos.map((video) => {
-                const status = statusConfig[video.status] || statusConfig.pending;
+                const status = videoStatus(t, video.status);
                 const StatusIcon = status.icon;
                 const thumbnail = getThumbnail(video);
-                const formattedDate = new Date(video.created_at).toLocaleDateString('en-US', {
+                const formattedDate = formatDate(video.created_at, i18n.language, {
                   month: 'short',
                   day: 'numeric'
                 });
@@ -229,7 +213,7 @@ const PortalVideos = () => {
                       <div className="p-3">
                         <h3 className="font-medium text-foreground truncate">{video.topic}</h3>
                         <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
-                          <span>{languageNames[video.language] || video.language}</span>
+                          <span>{languageName(t, video.language)}</span>
                           <span>|</span>
                           <span>{formattedDate}</span>
                         </div>
@@ -248,17 +232,17 @@ const PortalVideos = () => {
                   onClick={() => setPage(p => Math.max(1, p - 1))}
                   disabled={page === 1}
                 >
-                  Previous
+                  {t('portal.common.previous')}
                 </Button>
                 <span className="text-sm text-muted-foreground">
-                  Page {page} of {pagination.totalPages}
+                  {t('portal.common.pageOf', { page, total: pagination.totalPages })}
                 </span>
                 <Button
                   variant="outline"
                   onClick={() => setPage(p => Math.min(pagination.totalPages, p + 1))}
                   disabled={page === pagination.totalPages}
                 >
-                  Next
+                  {t('portal.common.next')}
                 </Button>
               </div>
             )}

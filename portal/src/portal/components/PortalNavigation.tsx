@@ -1,4 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Home, BookOpen, MessageSquare, TrendingUp, LogOut, FileText, Video, ClipboardList } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { cn } from '@/lib/utils';
@@ -8,16 +9,17 @@ const PortalNavigation = () => {
   const location = useLocation();
   const { logout, user } = useAuth();
   const currentPath = location.pathname;
+  const { t } = useTranslation();
 
   const navItems = [
-    { title: 'Dashboard', path: '/portal/dashboard', icon: Home },
-    { title: 'Lesson Plans', path: '/portal/lesson-plans', icon: BookOpen },
-    { title: 'Coaching', path: '/portal/coaching', icon: MessageSquare },
-    { title: 'Reading', path: '/portal/reading-assessments', icon: FileText },
-    { title: 'Videos', path: '/portal/videos', icon: Video },
-    { title: 'Analytics', path: '/portal/coaching/analytics', icon: TrendingUp },
+    { title: t('portal.nav.dashboard'), path: '/portal/dashboard', icon: Home },
+    { title: t('portal.nav.lessonPlans'), path: '/portal/lesson-plans', icon: BookOpen },
+    { title: t('portal.nav.coaching'), path: '/portal/coaching', icon: MessageSquare },
+    { title: t('portal.nav.reading'), path: '/portal/reading-assessments', icon: FileText },
+    { title: t('portal.nav.videos'), path: '/portal/videos', icon: Video },
+    { title: t('portal.nav.analytics'), path: '/portal/coaching/analytics', icon: TrendingUp },
     // Coaches only; the API enforces it, this just keeps the nav honest.
-    ...(user?.isCoach ? [{ title: 'Observations', path: '/portal/observe', icon: ClipboardList }] : []),
+    ...(user?.isCoach ? [{ title: t('portal.nav.observations'), path: '/portal/observe', icon: ClipboardList }] : []),
   ];
 
   const isActive = (path: string) =>
@@ -32,7 +34,7 @@ const PortalNavigation = () => {
             <div className="flex items-center gap-3">
               <img 
                 src={rumiLogo} 
-                alt="Rumi logo" 
+                alt={t('portal.common.logoAlt')} 
                 className="w-8 h-8 object-contain" 
               />
               <span className="font-semibold text-lg">Rumi</span>
@@ -63,7 +65,7 @@ const PortalNavigation = () => {
                 className="flex items-center gap-2 px-4 py-2 text-white/70 hover:text-white hover:bg-white/10 rounded-md transition-colors"
               >
                 <LogOut className="w-4 h-4" />
-                <span>Logout</span>
+                <span>{t('portal.common.logout')}</span>
               </button>
             </div>
           </div>
@@ -93,7 +95,7 @@ const PortalNavigation = () => {
             className="flex flex-col items-center justify-center gap-1 px-3 py-2 flex-1 text-muted-foreground transition-colors"
           >
             <LogOut className="w-5 h-5" />
-            <span className="text-xs">Logout</span>
+            <span className="text-xs">{t('portal.common.logout')}</span>
           </button>
         </div>
       </nav>
