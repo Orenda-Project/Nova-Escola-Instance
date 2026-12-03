@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { FileText, Eye, Filter, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { portal } from '../services/api';
@@ -9,10 +10,16 @@ import PortalLayout from '../components/PortalLayout';
 import LoadingState from '../components/LoadingState';
 import EmptyState from '../components/EmptyState';
 import { getApiBaseUrl, isNativeApp } from '@/lib/runtime';
+import { formatDate as formatLocalDate, requestErrorText } from '../lib/i18n-format';
+import { gradeLabel, languageName, passageTypeLabel } from '../lib/labels';
+
+const READING_LANGUAGES = ['en', 'ur', 'ar', 'es'] as const;
+const PASSAGE_TYPES = ['letters', 'words', 'sentences', 'paragraph', 'story'] as const;
 
 const PortalReadingAssessments = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { t, i18n } = useTranslation();
   const [assessments, setAssessments] = useState<ReadingAssessment[]>([]);
   const [stats, setStats] = useState<ReadingStats | null>(null);
   const [pagination, setPagination] = useState<Pagination>({ page: 1, totalPages: 1, total: 0, limit: 20 });
@@ -38,8 +45,8 @@ const PortalReadingAssessments = () => {
       setPagination(data.pagination);
     } catch (error: any) {
       toast({
-        title: "Error",
-        description: error.response?.data?.error || "Failed to load assessments",
+        title: t('portal.common.error'),
+        description: requestErrorText(i18n, 'portal.reading.loadListFailed', error.response?.data?.error),
         variant: "destructive"
       });
     } finally {
@@ -47,20 +54,8 @@ const PortalReadingAssessments = () => {
     }
   };
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', { 
-      year: 'numeric', month: 'short', day: 'numeric' 
-    });
-  };
-
-  const getLanguageName = (code: string) => {
-    const names: Record<string, string> = { en: 'English', ur: 'Urdu', ar: 'Arabic', es: 'Spanish' };
-    return names[code] || code;
-  };
-
-  const getPassageTypeDisplay = (type: string) => {
-    return type.charAt(0).toUpperCase() + type.slice(1);
-  };
+  const formatDate = (dateString: string) =>
+    formatLocalDate(dateString, i18n.language, { year: 'numeric', month: 'short', day: 'numeric' });
 
   const handleDownloadPdf = (id: string) => {
     // Same base as every API call (src/lib/runtime.ts): relative on the web,
@@ -76,26 +71,26 @@ const PortalReadingAssessments = () => {
     <PortalLayout>
       <div className="container mx-auto px-4 py-8 max-w-7xl">
         <div className="mb-8">
-          <h1 className="text-2xl font-semibold text-foreground mb-1">Reading Assessments</h1>
-          <p className="text-sm text-muted-foreground">Track student reading progress and fluency</p>
+          <h1 className="text-2xl font-semibold text-foreground mb-1">{t('portal.reading.title')}</h1>
+          <p className="text-sm text-muted-foreground">{t('portal.reading.subtitle')}</p>
         </div>
 
         {stats && (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
             <div className="bg-card rounded-lg p-5 border border-border">
-              <p className="text-xs font-medium text-muted-foreground mb-2">Total Assessments</p>
+              <p className="text-xs font-medium text-muted-foreground mb-2">{t('portal.reading.totalAssessments')}</p>
               <p className="text-2xl font-semibold text-foreground">{stats.totalAssessments}</p>
             </div>
             <div className="bg-card rounded-lg p-5 border border-border">
-              <p className="text-xs font-medium text-muted-foreground mb-2">Avg WCPM</p>
+              <p className="text-xs font-medium text-muted-foreground mb-2">{t('portal.reading.avgWcpm')}</p>
               <p className="text-2xl font-semibold text-foreground">{stats.averageWcpm}</p>
             </div>
             <div className="bg-card rounded-lg p-5 border border-border">
-              <p className="text-xs font-medium text-muted-foreground mb-2">Avg Accuracy</p>
+              <p className="text-xs font-medium text-muted-foreground mb-2">{t('portal.reading.avgAccuracy')}</p>
               <p className="text-2xl font-semibold text-foreground">{stats.averageAccuracy}%</p>
             </div>
             <div className="bg-card rounded-lg p-5 border border-border">
-              <p className="text-xs font-medium text-muted-foreground mb-2">Students Assessed</p>
+              <p className="text-xs font-medium text-muted-foreground mb-2">{t('portal.reading.studentsAssessed')}</p>
               <p className="text-2xl font-semibold text-foreground">{stats.studentsAssessed}</p>
             </div>
           </div>
@@ -104,27 +99,20 @@ const PortalReadingAssessments = () => {
         <div className="bg-card rounded-lg p-5 border border-border mb-8">
           <div className="flex items-center gap-2 mb-4">
             <Filter className="w-4 h-4 text-muted-foreground" />
-            <h2 className="text-sm font-medium text-muted-foreground">Filters</h2>
+            <h2 className="text-sm font-medium text-muted-foreground">{t('portal.reading.filters')}</h2>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <select value={filters.language} onChange={(e) => setFilters({...filters, language: e.target.value})} className="px-3 py-2 text-sm border border-border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-ring">
-              <option value="">All Languages</option>
-              <option value="en">English</option>
-              <option value="ur">Urdu</option>
-              <option value="ar">Arabic</option>
-              <option value="es">Spanish</option>
+              <option value="">{t('portal.reading.allLanguages')}</option>
+              {READING_LANGUAGES.map((code) => <option key={code} value={code}>{languageName(t, code)}</option>)}
             </select>
             <select value={filters.gradeLevel} onChange={(e) => setFilters({...filters, gradeLevel: e.target.value})} className="px-3 py-2 text-sm border border-border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-ring">
-              <option value="">All Grades</option>
-              {[0, 1, 2, 3, 4, 5].map(g => <option key={g} value={g}>Grade {g}</option>)}
+              <option value="">{t('portal.reading.allGrades')}</option>
+              {[0, 1, 2, 3, 4, 5].map(g => <option key={g} value={g}>{gradeLabel(t, g)}</option>)}
             </select>
             <select value={filters.passageType} onChange={(e) => setFilters({...filters, passageType: e.target.value})} className="px-3 py-2 text-sm border border-border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-ring">
-              <option value="">All Types</option>
-              <option value="letters">Letters</option>
-              <option value="words">Words</option>
-              <option value="sentences">Sentences</option>
-              <option value="paragraph">Paragraph</option>
-              <option value="story">Story</option>
+              <option value="">{t('portal.reading.allTypes')}</option>
+              {PASSAGE_TYPES.map((type) => <option key={type} value={type}>{passageTypeLabel(t, type)}</option>)}
             </select>
           </div>
         </div>
@@ -132,8 +120,8 @@ const PortalReadingAssessments = () => {
         {assessments.length === 0 ? (
           <EmptyState 
             icon={FileText}
-            title="No Assessments Found"
-            description="No reading assessments match your current filters. Try adjusting the filters or check back later."
+            title={t('portal.reading.noneTitle')}
+            description={t('portal.reading.noneDescription')}
           />
         ) : (
           <>
@@ -144,9 +132,9 @@ const PortalReadingAssessments = () => {
                     <div className="flex-1">
                       <h3 className="text-base font-semibold text-foreground mb-2">{assessment.studentName}</h3>
                       <div className="flex flex-wrap items-center gap-2 mb-2">
-                        <span className="text-xs bg-secondary text-secondary-foreground px-2.5 py-1 rounded-md font-medium">Grade {assessment.gradeLevel}</span>
-                        <span className="text-xs bg-blue-50 text-blue-700 px-2.5 py-1 rounded-md font-medium">{getLanguageName(assessment.language)}</span>
-                        <span className="text-xs bg-purple-50 text-purple-700 px-2.5 py-1 rounded-md font-medium">{getPassageTypeDisplay(assessment.passageType)}</span>
+                        <span className="text-xs bg-secondary text-secondary-foreground px-2.5 py-1 rounded-md font-medium">{gradeLabel(t, assessment.gradeLevel)}</span>
+                        <span className="text-xs bg-blue-50 text-blue-700 px-2.5 py-1 rounded-md font-medium">{languageName(t, assessment.language)}</span>
+                        <span className="text-xs bg-purple-50 text-purple-700 px-2.5 py-1 rounded-md font-medium">{passageTypeLabel(t, assessment.passageType)}</span>
                       </div>
                       <p className="text-xs text-muted-foreground">{formatDate(assessment.assessmentDate)}</p>
                     </div>
@@ -154,16 +142,16 @@ const PortalReadingAssessments = () => {
                     <div className="flex gap-8 lg:gap-10">
                       <div className="text-center">
                         <p className="text-xl font-semibold text-foreground mb-0.5">{assessment.fluency.wcpm}</p>
-                        <p className="text-xs text-muted-foreground font-medium">WCPM</p>
+                        <p className="text-xs text-muted-foreground font-medium">{t('portal.reading.wcpm')}</p>
                       </div>
                       <div className="text-center">
                         <p className="text-xl font-semibold text-foreground mb-0.5">{assessment.fluency.accuracy}%</p>
-                        <p className="text-xs text-muted-foreground font-medium">Accuracy</p>
+                        <p className="text-xs text-muted-foreground font-medium">{t('portal.reading.accuracy')}</p>
                       </div>
                       {assessment.fluency.hasComprehension && (
                         <div className="text-center">
                           <p className="text-xl font-semibold text-foreground mb-0.5">{assessment.fluency.comprehensionScore}%</p>
-                          <p className="text-xs text-muted-foreground font-medium">Comprehension</p>
+                          <p className="text-xs text-muted-foreground font-medium">{t('portal.reading.comprehension')}</p>
                         </div>
                       )}
                     </div>
@@ -175,12 +163,12 @@ const PortalReadingAssessments = () => {
                           className="flex items-center gap-2 px-3 py-2 text-sm border border-border rounded-md hover:bg-secondary transition-colors"
                         >
                           <FileText size={16} />
-                          <span>PDF</span>
+                          <span>{t('portal.reading.pdf')}</span>
                         </button>
                       )}
                       <button onClick={() => navigate(`/portal/reading-assessment/${assessment.id}`)} className="flex items-center gap-2 px-4 py-2 text-sm bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors font-medium">
                         <Eye size={16} />
-                        <span>Details</span>
+                        <span>{t('portal.common.details')}</span>
                       </button>
                     </div>
                   </div>
@@ -196,17 +184,17 @@ const PortalReadingAssessments = () => {
                   className="flex items-center gap-2 px-4 py-2 text-sm border border-border rounded-md hover:bg-secondary disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                 >
                   <ChevronLeft size={16} />
-                  Previous
+                  {t('portal.common.previous')}
                 </button>
                 <span className="text-sm text-muted-foreground font-medium">
-                  Page {pagination.page} of {pagination.totalPages}
+                  {t('portal.common.pageOf', { page: pagination.page, total: pagination.totalPages })}
                 </span>
                 <button 
                   onClick={() => fetchAssessments(pagination.page + 1)} 
                   disabled={pagination.page === pagination.totalPages} 
                   className="flex items-center gap-2 px-4 py-2 text-sm border border-border rounded-md hover:bg-secondary disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                 >
-                  Next
+                  {t('portal.common.next')}
                   <ChevronRight size={16} />
                 </button>
               </div>

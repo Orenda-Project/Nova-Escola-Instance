@@ -1,5 +1,6 @@
 import { ReactNode, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '../hooks/useAuth';
 import PortalNavigation from './PortalNavigation';
 
@@ -10,6 +11,7 @@ interface PortalLayoutProps {
 const PortalLayout = ({ children }: PortalLayoutProps) => {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   useEffect(() => {
     if (!loading && !user) {
@@ -22,7 +24,7 @@ const PortalLayout = ({ children }: PortalLayoutProps) => {
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-          <p className="text-muted-foreground">Loading...</p>
+          <p className="text-muted-foreground">{t('portal.common.loading')}</p>
         </div>
       </div>
     );

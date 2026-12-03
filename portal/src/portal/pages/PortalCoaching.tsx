@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { MessageSquare, TrendingUp } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import PortalLayout from '../components/PortalLayout';
 import CoachingSessionCard from '../components/CoachingSessionCard';
 import LoadingState from '../components/LoadingState';
@@ -11,10 +12,12 @@ import { portal } from '../services/api';
 import { useToast } from '@/hooks/use-toast';
 import { useChatChannel } from '@/hooks/useChatChannel';
 import type { CoachingSession } from '../types/portal';
+import { formatDecimal } from '../lib/i18n-format';
 
 const PortalCoaching = () => {
   const { toast } = useToast();
   const channel = useChatChannel();
+  const { t, i18n } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [sessions, setSessions] = useState<CoachingSession[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
@@ -30,8 +33,8 @@ const PortalCoaching = () => {
       } catch (error: any) {
         console.error('Coaching sessions fetch error:', error);
         toast({
-          title: "Error Loading Data",
-          description: "Could not load coaching sessions. Please try again.",
+          title: t('portal.common.errorLoadingData'),
+          description: t('portal.coaching.loadError'),
           variant: "destructive"
         });
         setSessions([]);
@@ -51,7 +54,7 @@ const PortalCoaching = () => {
   // Calculate stats
   const totalSessions = sessions.length;
   const averageScore = sessions.length > 0
-    ? (sessions.reduce((sum, s) => sum + s.percentage, 0) / sessions.length).toFixed(1)
+    ? formatDecimal(sessions.reduce((sum, s) => sum + s.percentage, 0) / sessions.length, i18n.language, 1)
     : 0;
   const latestScore = sessions.length > 0 ? sessions[0].percentage.toFixed(0) : 0;
 
@@ -69,15 +72,15 @@ const PortalCoaching = () => {
         {/* Header */}
         <div className="flex items-center justify-between mb-8">
           <div>
-            <h1 className="text-3xl sm:text-4xl font-light mb-2">Coaching Sessions</h1>
+            <h1 className="text-3xl sm:text-4xl font-light mb-2">{t('portal.coaching.title')}</h1>
             <p className="text-muted-foreground">
-              Review your coaching sessions and track your progress
+              {t('portal.coaching.subtitle')}
             </p>
           </div>
           <Button asChild variant="outline" size="sm">
             <Link to="/portal/coaching/analytics" className="flex items-center gap-2">
               <TrendingUp className="w-4 h-4" />
-              Analytics
+              {t('portal.coaching.analytics')}
             </Link>
           </Button>
         </div>
@@ -86,15 +89,15 @@ const PortalCoaching = () => {
         {sessions.length > 0 && (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
             <div className="bg-white rounded-lg p-4 shadow-sm border border-border">
-              <div className="text-sm text-muted-foreground mb-1">Total Sessions</div>
+              <div className="text-sm text-muted-foreground mb-1">{t('portal.common.totalSessions')}</div>
               <div className="text-2xl font-semibold">{totalSessions}</div>
             </div>
             <div className="bg-white rounded-lg p-4 shadow-sm border border-border">
-              <div className="text-sm text-muted-foreground mb-1">Average Score</div>
+              <div className="text-sm text-muted-foreground mb-1">{t('portal.common.averageScore')}</div>
               <div className="text-2xl font-semibold">{averageScore}%</div>
             </div>
             <div className="bg-white rounded-lg p-4 shadow-sm border border-border">
-              <div className="text-sm text-muted-foreground mb-1">Latest Score</div>
+              <div className="text-sm text-muted-foreground mb-1">{t('portal.common.latestScore')}</div>
               <div className="text-2xl font-semibold">{latestScore}%</div>
             </div>
           </div>
@@ -118,7 +121,7 @@ const PortalCoaching = () => {
                   onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                   disabled={currentPage === 1}
                 >
-                  Previous
+                  {t('portal.common.previous')}
                 </Button>
                 <div className="flex items-center gap-1">
                   {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
@@ -142,7 +145,7 @@ const PortalCoaching = () => {
                   onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
                   disabled={currentPage === totalPages}
                 >
-                  Next
+                  {t('portal.common.next')}
                 </Button>
               </div>
             )}
@@ -150,11 +153,11 @@ const PortalCoaching = () => {
         ) : (
           <EmptyState
             icon={MessageSquare}
-            title="No coaching sessions yet"
+            title={t('portal.coaching.none')}
             description={channel.whatsapp
-              ? "Complete your first coaching session using the WhatsApp bot"
-              : "Complete your first coaching session in your chat with Rumi"}
-            actionLabel={channel.whatsapp ? "Open WhatsApp" : "Chat with Rumi"}
+              ? t('portal.coaching.firstWhatsApp')
+              : t('portal.coaching.firstChat')}
+            actionLabel={channel.whatsapp ? t('portal.common.openWhatsApp') : t('portal.common.chatWithRumi')}
             actionHref={channel.chatUrl ?? undefined}
           />
         )}

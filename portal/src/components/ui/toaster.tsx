@@ -1,11 +1,14 @@
+import { useTranslation } from "react-i18next";
 import { useToast } from "@/hooks/use-toast";
 import { Toast, ToastClose, ToastDescription, ToastProvider, ToastTitle, ToastViewport } from "@/components/ui/toast";
 
 export function Toaster() {
   const { toasts } = useToast();
+  const { t } = useTranslation();
 
   return (
-    <ToastProvider>
+    // Screen-reader labels in the active language (Radix's defaults are English).
+    <ToastProvider label={t("portal.common.notification")}>
       {toasts.map(function ({ id, title, description, action, ...props }) {
         return (
           <Toast key={id} {...props}>
@@ -18,7 +21,7 @@ export function Toaster() {
           </Toast>
         );
       })}
-      <ToastViewport />
+      <ToastViewport label={t("portal.common.notificationsRegion")} />
     </ToastProvider>
   );
 }

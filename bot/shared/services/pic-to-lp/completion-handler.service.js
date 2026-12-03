@@ -144,10 +144,11 @@ async function extractAndPromptForm({ session, from, language: requestedLanguage
 
 /**
  * When the confirmation form can't be shown (no Flow ID; Matrix and other text
- * channels have no WhatsApp Flows), the teacher is not left at a dead end: a
- * topic read off the pages becomes a lesson plan straight away (what the
- * pages say goes along as the request), and with no topic the teacher is asked
- * for one, exactly as the menu's "Lesson plans" choice does.
+ * channels have no WhatsApp Flows), the teacher is not left at a dead end:
+ * with grade and topic read off the pages, the photo-plan pipeline runs as the
+ * form would have run it; with only a topic, a text lesson plan is made from
+ * what the pages say; with no topic the teacher is asked for one, exactly as
+ * the menu's "Lesson plans" choice does.
  */
 async function sendFallbackTextConfirmation({ session, from, language, detected }) {
   /* eslint-disable global-require -- lazy: both pull in the lesson-plan stack */
@@ -159,6 +160,28 @@ async function sendFallbackTextConfirmation({ session, from, language, detected 
   if (!detected || !detected.topic) {
     logToFile('⚠️ Pic-LP: no form and no topic read — asking the teacher for the topic', { sessionId: session.id });
     await MenuService._handleLessonPlanningChoice(session.user_id, null, from, language);
+    return;
+  }
+
+  // Grade and topic read off the pages: the real photo-plan pipeline, as the
+  // form's submission would run it (LpHandoff picks Kie.ai's illustrated plan
+  // when it is configured, Gamma otherwise) — with the pages themselves.
+  const grade = Number(detected.grade);
+  if (Number.isInteger(grade) && grade >= 1 && grade <= 12) {
+    // eslint-disable-next-line global-require -- lazy, like the requires above
+    const LpHandoff = require('./lp-handoff.service');
+    logToFile('📚 Pic-LP: no form — handing the pages to the photo-plan pipeline', { sessionId: session.id });
+    await LpHandoff.generateAndDeliver({
+      session,
+      from,
+      formData: {
+        grade,
+        subject: detected.subject || detected.topic,
+        topic: detected.topic,
+        language,
+        lesson_plan_format: DEFAULT_LP_FORMAT,
+      },
+    });
     return;
   }
 

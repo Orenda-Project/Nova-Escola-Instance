@@ -27,12 +27,14 @@ const MENU_COPY = Object.freeze({
     unknown: "I didn't recognize that option. Type /menu to try again.",
     failed: 'Something went wrong. Please type /menu to try again.',
     invalidChoice: 'Please choose a valid option (1-4).',
+    picLpPrompt: (n) => `📸 Send me photos of the textbook pages you want to teach (up to ${n}). I'll read them and prepare the lesson plan.`,
   },
   'pt-BR': {
     expired: 'Esse menu expirou. Envie /menu para ver as opções de novo.',
     unknown: 'Não reconheci essa opção. Envie /menu para tentar de novo.',
     failed: 'Algo deu errado. Envie /menu para tentar de novo.',
     invalidChoice: 'Escolha uma opção válida (de 1 a 4).',
+    picLpPrompt: (n) => `📸 Me envie fotos das páginas do livro que você quer trabalhar (até ${n}). Eu leio as páginas e preparo o plano de aula.`,
   },
 });
 const menuCopy = (language) => MENU_COPY[getForcedLanguage() || language] || MENU_COPY.en;
@@ -186,6 +188,27 @@ class MenuService {
           // Trigger video generation flow
           await this._handleMediaLibraryChoice(user.id, state.sessionId, from, language);
           break;
+
+        case 'menu_pic_lp':
+          // The photo collector's own page limit, so the two never disagree.
+          await WhatsAppService.sendMessage(from, menuCopy(language).picLpPrompt(
+            require('./pic-to-lp/pic-lp-limits').MAX_PIC_LP_PAGES
+          ));
+          break;
+
+        case 'menu_exam': {
+          // Exactly what typing the command does, so every exam-checker check still applies.
+          const ExamCheckerHandler = require('../handlers/exam-checker.handler');
+          await ExamCheckerHandler.handleExamText({ id: null, text: { body: '/checkexam' } }, from, user);
+          break;
+        }
+
+        case 'menu_portal': {
+          const { handlePortalCommand } = require('../handlers/portal-command.handler');
+          const reply = await handlePortalCommand(user, from);
+          if (reply && reply.trim()) await WhatsAppService.sendMessage(from, reply);
+          break;
+        }
 
         case 'menu_other':
           await this._handleOtherChoice(user.id, state.sessionId, from, language);

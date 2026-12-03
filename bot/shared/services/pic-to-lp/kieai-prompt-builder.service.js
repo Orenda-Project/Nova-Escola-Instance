@@ -126,11 +126,20 @@ function sectionLabel(labelKey, language) {
   return structuralLabelsFor(language)[labelKey];
 }
 
+// Text drawn on the page that names the grade / page, per language (labels only;
+// the layout prose the model reads stays English for every language).
+function gradeLabel(grade, language) {
+  return language === 'pt-BR' ? `${grade}º ano` : `Grade ${grade}`;
+}
+function pageTwoLabel(language) {
+  return language === 'pt-BR' ? 'Página 2' : 'Page 2';
+}
+
 function isLatinScript(language) {
   // 'sw' (Kiswahili) uses Latin script too — treat as English-like for layout
   // purposes. Arabic ('ar') is RTL like Urdu but uses NASKH natively (not
   // Nastaliq), so it gets its own branch below.
-  return language === 'en' || language === 'sw';
+  return language === 'en' || language === 'sw' || language === 'pt-BR';
 }
 
 function isArabicScript(language) {
@@ -154,6 +163,10 @@ function contentLanguageInstruction(language) {
       // Render EVERYTHING in MSA Arabic, including the structural section
       // labels/headings (RTL Naskh) — not just the body.
       return 'CONTENT LANGUAGE: EVERYTHING on this page — all teacher-facing content (warm-up body, hook speech bubbles, Big Idea paragraphs, board work, exit ticket question + answers, coaching corner) AND every structural section label/heading (e.g. هدف اليوم, الفكرة الكبرى, التهيئة, المعلّم يؤدّي, نعمل معًا, دورك أنت, ركن التدريب) — MUST be written in NATURAL Modern Standard Arabic (MSA / فصحى), right-to-left. The ONLY non-Arabic text allowed is Hindu-Arabic numerals (0-9) for math and the brand name "Rumi". Do NOT render any English headings or labels. The teacher reading this is in the MENA region and expects native Arabic educational vocabulary.';
+    case 'pt-BR':
+      // Render EVERYTHING in Brazilian Portuguese, labels included (substituted
+      // via structuralLabelsFor('pt-BR')); this directive reinforces it.
+      return 'CONTENT LANGUAGE: EVERYTHING on this page — all teacher-facing content (warm-up body, hook speech bubbles, Big Idea paragraphs, board work, exit ticket question + answers, coaching corner) AND every structural section label/heading (e.g. Objetivo da aula, A grande ideia, Aquecimento, Eu faço, Fazemos juntos, Você faz, Cantinho da coordenação) — MUST be written in NATURAL Brazilian Portuguese (português do Brasil, never European Portuguese or Spanish), with correct accents (ã, ç, é, ô). The ONLY non-Portuguese text allowed is Hindu-Arabic numerals (0-9) for math and the brand name "Rumi". Do NOT render any English headings or labels. The teacher reading this works in a Brazilian public school and expects BNCC-aligned Brazilian school vocabulary (turma, ano, atividade).';
     case 'sd':
       return 'CONTENT LANGUAGE: All teacher-facing content (warm-up body, hook speech bubbles, Big Idea paragraphs, board work, exit ticket question + answers, coaching corner) MUST be written in NATURAL Pakistani Sindhi using the Perso-Arabic Sindhi script (Naskh Sindhi / Lateef tradition, with Sindhi-specific letters ڄ ڃ ڳ ڱ ڙ ڪ). Use English ONLY for structural section labels (Today\'s Goal, Big Idea, I Do, We Do, You Do, etc.) and Hindu-Arabic numerals for math. The teacher is in Sindh (Pakistan) and expects native Sindhi educational vocabulary, NOT translated Urdu and NOT Urdu Nastaliq style.';
     case 'pa':
@@ -223,6 +236,31 @@ function structuralLabelsFor(language) {
   };
 
   switch (language) {
+    case 'pt-BR':
+      return {
+        todaysGoal: 'Objetivo da aula',
+        bigIdea: 'A grande ideia',
+        warmUp: 'AQUECIMENTO',
+        hook: 'GANCHO',
+        keyWords: 'Palavras-chave',
+        iDo: 'Eu faço',
+        weDo: 'Fazemos juntos',
+        youDo: 'Você faz',
+        writeOnBoard: 'Escreva no quadro',
+        exitTicket: 'Bilhete de saída',
+        coachingCorner: 'Cantinho da coordenação',
+        cfu: 'Verificação',
+        howItWorks: 'Como funciona',
+        minutes: 'min',
+        basic: 'Básico',
+        guided: 'Com apoio',
+        challenge: 'Desafio',
+        practiceTogether: 'Vamos praticar juntos',
+        yourTurn: 'Sua vez',
+        beforeYouGo: 'Antes de sair',
+        needHelp: 'Precisa de ajuda?',
+        challengeBang: 'Desafio!',
+      };
     case 'sw':
       return {
         todaysGoal: 'Lengo la Leo',
@@ -377,7 +415,7 @@ function buildPage1Prompt({ grade, subject, topic, language, ocrText, region, co
   // the previously-hardcoded English strings.
   const L = structuralLabelsFor(language);
 
-  const titleEn = `Grade ${grade} ${subject} — ${topic}`;
+  const titleEn = `${gradeLabel(grade, language)} ${subject} — ${topic}`;
   const ocrSnippet = (ocrText || '').slice(0, 1500); // cap for prompt budget
 
   // Universal grade calibration block — drives age-appropriate vocab, sentence
@@ -397,7 +435,7 @@ Hook, Today's Goal, Big Idea, I-Do (How It Works), and Board Work card. Portrait
 HEADER BAR (dark navy #1e293b, full width):
   Left edge: render IMAGE 1 (the white smile brand mark) small, vertically centered, 3% from left.
   Center: "${titleEn}" in white bold.
-  Right: small ${color} pill containing "Grade ${grade} · 35 min" in white.
+  Right: small ${color} pill containing "${gradeLabel(grade, language)} · 35 min" in white.
 
 WARM-UP REVIEW (light gray #f3f4f6 background, full width strip):
   Label "${L.warmUp} · 4 min" in dark navy bold.
@@ -521,8 +559,8 @@ We-Do, You-Do, Differentiation, Exit Ticket, Coaching Corner card. Portrait 3:4.
 
 HEADER BAR (dark navy #1e293b, full width):
   Left edge: render IMAGE 1 (the white smile brand mark) small, vertically centered, 3% from left.
-  Center: "Grade ${grade} ${subject} — ${topic} · Page 2" in white bold.
-  Right: small amber pill containing "Grade ${grade} · 35 min".
+  Center: "${gradeLabel(grade, language)} ${subject} — ${topic} · ${pageTwoLabel(language)}" in white bold.
+  Right: small amber pill containing "${gradeLabel(grade, language)} · 35 min".
 
 WE DO · GUIDED PRACTICE (top section, light tinted ${color} card with ${color} header bar):
   Heading "${L.weDo} · ${L.practiceTogether} · 10 min" in white on ${color}.

@@ -14,6 +14,7 @@ const { logToFile } = require('../utils/logger');
 const { redactUrl } = require('../utils/redact-url');
 const { runWithCorrelation, generateCorrelationId } = require('../utils/structured-logger');
 const { driverForIdentifier } = require('../services/messaging/channel-registry');
+const { localized } = require('../services/exam-checker/exam-checker.copy');
 
 /**
  * Sends the exam-confirm student-confirmation screen on Slack/Discord's
@@ -44,7 +45,7 @@ async function trySendExamConfirmModalTrigger(from, flowResponse) {
   return true;
 }
 
-// Trigger keywords for exam checking (English + Urdu + Arabic)
+// Trigger keywords for exam checking (English + Urdu + Arabic + Portuguese)
 const EXAM_CHECK_KEYWORDS = [
   // English
   'check exam', 'check exams', 'grade exam', 'grade exams',
@@ -56,7 +57,10 @@ const EXAM_CHECK_KEYWORDS = [
   'امتحان چیک', 'پرچے چیک', 'پیپر چیک', 'امتحان دیکھو',
   'پیپر گریڈ', 'نمبر لگاؤ',
   // Arabic
-  'تصحيح امتحان', 'تصحيح الامتحان', 'تقييم امتحان'
+  'تصحيح امتحان', 'تصحيح الامتحان', 'تقييم امتحان',
+  // Portuguese (accents optional: "correcao de provas" matches too)
+  'corrigir provas', 'corrigir prova', 'corrigir as provas', 'correção de provas',
+  'correção de prova', 'corrigir avaliações', 'corrigir atividades'
 ];
 
 // Button prefixes for exam checker
@@ -66,9 +70,24 @@ const EXAM_BUTTON_PREFIX = 'ech_';
 // same words the bot already uses to leave attendance entry ('cancel',
 // 'منسوخ') and a quiz ('stop', 'روکیں'), plus the Urdu imperative and Arabic.
 // While Rumi is collecting the answer key, any of these could be the answer
-// itself, so there only EXAM_ANSWER_CANCEL_COMMAND ends the session.
-const EXAM_CANCEL_WORDS = ['cancel', '/cancel', 'stop', 'منسوخ', 'منسوخ کریں', 'روکیں', 'إلغاء', 'الغاء'];
+// itself, so there only EXAM_ANSWER_CANCEL_PHRASES end the session: "/cancel",
+// and "cancelar correção" for Matrix, where Element eats anything with a "/".
 const EXAM_ANSWER_CANCEL_COMMAND = '/cancel';
+const EXAM_ANSWER_CANCEL_PHRASES = [EXAM_ANSWER_CANCEL_COMMAND, 'cancelar correção'];
+const EXAM_CANCEL_WORDS = [
+  'cancel', '/cancel', 'stop', 'منسوخ', 'منسوخ کریں', 'روکیں', 'إلغاء', 'الغاء',
+  'cancelar', 'cancela', 'parar', 'cancelar correção',
+];
+
+/**
+ * Is Rumi the one working in this step (reading, grading or sending the
+ * results), rather than waiting on the teacher?
+ * @param {string} state
+ * @returns {boolean}
+ */
+function isBackgroundState(state) {
+  return [SESSION_STATES.PROCESSING_OCR, SESSION_STATES.GRADING, SESSION_STATES.DELIVERING_RESULTS].includes(state);
+}
 
 // A trigger phrase (not a command) opens a session only in a short request
 // like "check exams for class 5". A longer message, or a question ("How do I
@@ -88,7 +107,9 @@ const QUESTION_WORDS = [
   // Urdu
   'کیسے', 'کیا', 'کیوں', 'کب', 'کہاں', 'کون', 'طریقہ',
   // Arabic
-  'كيف', 'ما', 'ماذا', 'لماذا', 'متى', 'أين', 'هل'
+  'كيف', 'ما', 'ماذا', 'لماذا', 'متى', 'أين', 'هل',
+  // Portuguese
+  'como', 'qual', 'quais', 'por que', 'porque', 'quando', 'onde', 'quem', 'o que'
 ];
 // Urdu کیا is also the verb "do": right after چیک or گریڈ ("امتحان چیک کیا
 // جائے", "پرچے چیک کیا کریں") it is part of a request, not "what".
@@ -109,24 +130,29 @@ const EXAM_COMMANDS = EXAM_CHECK_KEYWORDS.filter((keyword) => keyword.startsWith
 const PHRASE_PATTERNS = EXAM_CHECK_KEYWORDS
   .filter((keyword) => !EXAM_COMMANDS.includes(keyword))
   .map((keyword) => new RegExp(
-    `(?<!${WORD_CHAR})${escapeRegExp(keyword.toLowerCase()).replace(/ /g, '\\s+')}(?!${WORD_CHAR})`,
+    `(?<!${WORD_CHAR})${escapeRegExp(normalizeForMatch(keyword)).replace(/ /g, '\\s+')}(?!${WORD_CHAR})`,
     'u'
   ));
 const QUESTION_WORD_PATTERN = new RegExp(
   `(?<!${WORD_CHAR})(?:${QUESTION_WORDS
-    .map((word) => (word === 'کیا' ? URDU_VERB_KIYA : '') + escapeRegExp(normalizeForMatch(word)))
+    .map((word) => (word === 'کیا' ? URDU_VERB_KIYA : '') + escapeRegExp(normalizeForMatch(word)).replace(/ /g, '\\s+'))
     .join('|')})(?!${WORD_CHAR})`,
   'u'
 );
 
 /**
- * Lower-case, drop direction marks, and write the Arabic alef with hamza or
- * madda (أ إ آ) as a plain alef, so "ألغاء" and "إلغاء" compare equal to "الغاء".
+ * Lower-case, drop direction marks, drop accents from Latin letters ("correção"
+ * = "correcao", as teachers often type without them), and write the Arabic
+ * alef with hamza or madda (أ إ آ) as a plain alef, so "ألغاء" and "إلغاء"
+ * compare equal to "الغاء". Only Latin accents go: Urdu and Arabic marks stay.
  * @param {string} text
  * @returns {string}
  */
 function normalizeForMatch(text) {
-  return text.toLowerCase().replace(DIRECTION_MARKS, '').replace(/[أإآ]/g, 'ا');
+  return text.toLowerCase()
+    .replace(DIRECTION_MARKS, '')
+    .normalize('NFD').replace(/([a-z])[\u0300-\u036f]+/g, '$1').normalize('NFC')
+    .replace(/[أإآ]/g, 'ا');
 }
 
 /**
@@ -174,10 +200,10 @@ function shouldTriggerExamChecker(text, { caption = false } = {}) {
 }
 
 /**
- * Is this message one of the cancel words on its own? Case and surrounding
- * punctuation are ignored ("Cancel!" counts); "do not cancel" does not. While
- * the answer key is being collected only "/cancel" counts: a bare "Stop" there
- * is the answer.
+ * Is this message one of the cancel words on its own? Case, accents and
+ * surrounding punctuation are ignored ("Cancel!" counts); "do not cancel" does
+ * not. While the answer key is being collected only "/cancel" and "cancelar
+ * correção" count: a bare "Stop" there is the answer.
  * @param {string} text - Message text
  * @param {string} [state] - The open session's state, if known
  * @returns {boolean}
@@ -189,7 +215,7 @@ function isExamCancelCommand(text, state) {
     .trim()
     .replace(/\s+/g, ' ');
   if (state && state === SESSION_STATES.COLLECTING_ANSWERS) {
-    return normalizedText === EXAM_ANSWER_CANCEL_COMMAND;
+    return EXAM_ANSWER_CANCEL_PHRASES.some((phrase) => normalizeForMatch(phrase) === normalizedText);
   }
   return EXAM_CANCEL_WORDS.some((word) => normalizeForMatch(word) === normalizedText);
 }
@@ -231,6 +257,30 @@ async function isCollectingAnswerKey(userId) {
 }
 
 /**
+ * Is this message a command? The text handler has already turned a bare
+ * command word ("menu") into its slash form.
+ * @param {string} text
+ * @returns {boolean}
+ */
+function isCommandMessage(text) {
+  return String(text || '').trim().startsWith('/');
+}
+
+/**
+ * A command arrived while the teacher was in the middle of an exam: close the
+ * session and say so (a session with no photos yet closes quietly, as ordinary
+ * chat does), then let the command run.
+ */
+async function leaveSessionForCommand(session, from, user) {
+  const response = await ExamCheckerOrchestrator.cancelSession(session.sessionId);
+  logToFile('📝 Exam session closed by another command', { userId: user.id, sessionId: session.sessionId, state: session.state });
+  const isEmpty = session.state === SESSION_STATES.COLLECTING_IMAGES && !session.imageCount;
+  if (!isEmpty && response?.text) {
+    await WhatsAppService.sendMessage(from, response.text);
+  }
+}
+
+/**
  * Handle text message for exam checker
  * @param {Object} message - WhatsApp message
  * @param {string} from - Phone number
@@ -263,12 +313,31 @@ async function handleExamText(message, from, user) {
       return null; // Not for exam checker
     }
 
+    // Another command ("/menu" — on Matrix the bare word "menu", turned into
+    // it upstream) is never exam input: it passes through to the rest of the
+    // bot. It also leaves a step where the teacher was answering, or the
+    // teacher's next message (a lesson-plan topic) would be read as exam input.
+    if (!triggered && isCommandMessage(text)) {
+      if (!isBackgroundState(session.state)) {
+        await leaveSessionForCommand(session, from, user);
+      }
+      return null;
+    }
+
     // A session with no images yet holds nothing to lose. Ordinary chat ends it
     // quietly and goes on as ordinary chat instead of a "0 images" prompt.
     if (!triggered && session.state === SESSION_STATES.COLLECTING_IMAGES && !session.imageCount) {
       await ExamCheckerOrchestrator.cancelSession(session.sessionId);
       logToFile('📝 Empty exam session closed by ordinary chat', { userId: user.id, sessionId: session.sessionId });
       return null;
+    }
+
+    // A new request ("/checkexam", the menu's "Correção de provas") in the
+    // middle of a session starts over cleanly, never filed as an answer.
+    // Photos still being collected are kept: the request just re-prompts.
+    if (triggered && hasSession && session.state !== SESSION_STATES.COLLECTING_IMAGES) {
+      await ExamCheckerOrchestrator.cancelSession(session.sessionId);
+      logToFile('📝 Exam session restarted by a new request', { userId: user.id, sessionId: session.sessionId, state: session.state });
     }
 
     logToFile('📝 Exam checker text received', {
@@ -321,7 +390,7 @@ async function handleExamText(message, from, user) {
 
       await WhatsAppService.sendMessage(
         from,
-        '❌ Sorry, something went wrong. Please try again by saying "check exams".'
+        localized('handlerError', '❌ Sorry, something went wrong. Please try again by saying "check exams".')
       );
 
       return { handled: true, error: error.message };
@@ -403,7 +472,7 @@ async function handleExamImage(message, from, user) {
 
       await WhatsAppService.sendMessage(
         from,
-        '❌ Sorry, I had trouble processing that image. Please try again.'
+        localized('imageError', '❌ Sorry, I had trouble processing that image. Please try again.')
       );
 
       return { handled: true, error: error.message };
@@ -471,7 +540,7 @@ async function handleExamButton(buttonId, from, user) {
 
       await WhatsAppService.sendMessage(
         from,
-        '❌ Sorry, something went wrong. Please try again.'
+        localized('buttonError', '❌ Sorry, something went wrong. Please try again.')
       );
 
       return { handled: true, error: error.message };
@@ -550,7 +619,7 @@ async function handleExamFlow(flowId, flowResponse, from, user) {
 
       await WhatsAppService.sendMessage(
         from,
-        '❌ Sorry, something went wrong. Please start over by saying "check exams".'
+        localized('handlerError', '❌ Sorry, something went wrong. Please start over by saying "check exams".')
       );
 
       return { handled: true, error: error.message };
@@ -599,6 +668,7 @@ module.exports = {
   EXAM_CHECK_KEYWORDS,
   EXAM_CANCEL_WORDS,
   EXAM_ANSWER_CANCEL_COMMAND,
+  EXAM_ANSWER_CANCEL_PHRASES,
   PHRASE_TRIGGER_MAX_WORDS,
   EXAM_BUTTON_PREFIX
 };

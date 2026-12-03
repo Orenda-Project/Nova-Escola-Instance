@@ -41,7 +41,7 @@ function pickBackend(language) {
   // Latin-script languages → 1K (cheaper + faster; sufficient glyph fidelity
   // for Latin). RTL non-Latin → 2K (Nastaliq + Naskh glyphs need the extra
   // pixels per character).
-  const LATIN_SCRIPT = ['en', 'sw']; // English, Kiswahili
+  const LATIN_SCRIPT = ['en', 'sw', 'pt-BR']; // English, Kiswahili, Brazilian Portuguese
   if (LATIN_SCRIPT.includes(language)) {
     return {
       model: 'gpt-image-2-image-to-image',

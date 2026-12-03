@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { BookOpen, MessageSquare, TrendingUp, ExternalLink } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import Chart from 'react-apexcharts';
 import { ApexOptions } from 'apexcharts';
 import { useAuth } from '../hooks/useAuth';
@@ -15,12 +16,14 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { useChatChannel } from '@/hooks/useChatChannel';
 import { welcomeBack } from '@/lib/greeting';
+import { formatDate } from '../lib/i18n-format';
 import type { DashboardStats, LessonPlan, CoachingSession } from '../types/portal';
 
 const PortalDashboard = () => {
   const { user } = useAuth();
   const { toast } = useToast();
   const channel = useChatChannel();
+  const { t, i18n } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<DashboardStats>({ totalLessonPlans: 0, totalCoachingSessions: 0 });
   const [recentLessonPlans, setRecentLessonPlans] = useState<LessonPlan[]>([]);
@@ -46,8 +49,8 @@ const PortalDashboard = () => {
       } catch (error: any) {
         console.error('Dashboard fetch error:', error);
         toast({
-          title: "Error Loading Data",
-          description: "Could not load dashboard data. Please try again.",
+          title: t('portal.common.errorLoadingData'),
+          description: t('portal.dashboard.loadError'),
           variant: "destructive"
         });
       } finally {
@@ -77,8 +80,7 @@ const PortalDashboard = () => {
     },
     xaxis: {
       categories: scoreTrend.map(item => {
-        const date = new Date(item.date);
-        return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        return formatDate(item.date, i18n.language, { month: 'short', day: 'numeric' });
       }),
       labels: {
         style: {
@@ -109,7 +111,7 @@ const PortalDashboard = () => {
   };
 
   const chartSeries = [{
-    name: 'Score',
+    name: t('portal.common.score'),
     data: scoreTrend.map(item => item.percentage)
   }];
 
@@ -127,28 +129,28 @@ const PortalDashboard = () => {
         {/* Welcome Header */}
         <div className="mb-8">
           <h1 className="text-3xl sm:text-4xl font-light mb-2">
-            {welcomeBack(user?.firstName)} 👋
+            {welcomeBack(user?.firstName, t)} 👋
           </h1>
           <p className="text-muted-foreground">
-            Here's an overview of your teaching journey
+            {t('portal.dashboard.overview')}
           </p>
         </div>
 
         {/* Stats Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 mb-8">
           <StatCard
-            title="Lesson Plans"
+            title={t('portal.dashboard.lessonPlans')}
             value={stats.totalLessonPlans}
             icon={BookOpen}
           />
           <StatCard
-            title="Coaching Sessions"
+            title={t('portal.dashboard.coachingSessions')}
             value={stats.totalCoachingSessions}
             icon={MessageSquare}
           />
           <StatCard
-            title="Latest Score"
-            value={recentSession ? `${recentSession.percentage.toFixed(0)}%` : 'N/A'}
+            title={t('portal.common.latestScore')}
+            value={recentSession ? `${recentSession.percentage.toFixed(0)}%` : t('portal.common.notAvailable')}
             icon={TrendingUp}
           />
         </div>
@@ -157,10 +159,10 @@ const PortalDashboard = () => {
           {/* Recent Lesson Plans */}
           <div className="lg:col-span-2 space-y-6">
             <div className="flex items-center justify-between">
-              <h2 className="text-2xl font-light">Recent Lesson Plans</h2>
+              <h2 className="text-2xl font-light">{t('portal.dashboard.recentLessonPlans')}</h2>
               <Button asChild variant="ghost" size="sm">
                 <Link to="/portal/lesson-plans" className="flex items-center gap-2">
-                  View All
+                  {t('portal.dashboard.viewAll')}
                   <ExternalLink className="w-4 h-4" />
                 </Link>
               </Button>
@@ -175,11 +177,11 @@ const PortalDashboard = () => {
             ) : (
               <EmptyState
                 icon={BookOpen}
-                title="No lesson plans yet"
+                title={t('portal.dashboard.noLessonPlans')}
                 description={channel.whatsapp
-                  ? "Generate your first lesson plan using the WhatsApp bot"
-                  : "Generate your first lesson plan in your chat with Rumi"}
-                actionLabel={channel.whatsapp ? "Open WhatsApp" : "Chat with Rumi"}
+                  ? t('portal.dashboard.firstPlanWhatsApp')
+                  : t('portal.dashboard.firstPlanChat')}
+                actionLabel={channel.whatsapp ? t('portal.common.openWhatsApp') : t('portal.common.chatWithRumi')}
                 actionHref={channel.chatUrl ?? undefined}
               />
             )}
@@ -188,10 +190,10 @@ const PortalDashboard = () => {
           {/* Coaching Score Trend */}
           <div className="space-y-6">
             <div className="flex items-center justify-between">
-              <h2 className="text-2xl font-light">Score Trend</h2>
+              <h2 className="text-2xl font-light">{t('portal.dashboard.scoreTrend')}</h2>
               <Button asChild variant="ghost" size="sm">
                 <Link to="/portal/coaching/analytics" className="flex items-center gap-2">
-                  Details
+                  {t('portal.common.details')}
                   <ExternalLink className="w-4 h-4" />
                 </Link>
               </Button>
@@ -209,18 +211,18 @@ const PortalDashboard = () => {
             {/* Recent Coaching Session */}
             {recentSession && (
               <div className="bg-white rounded-lg p-6 shadow-sm border border-border">
-                <h3 className="text-lg font-semibold mb-4">Latest Session</h3>
+                <h3 className="text-lg font-semibold mb-4">{t('portal.dashboard.latestSession')}</h3>
                 <div className="flex items-start justify-between mb-4">
                   <div>
                     <p className="text-sm text-muted-foreground mb-1">
-                      {new Date(recentSession.date).toLocaleDateString('en-US', {
+                      {formatDate(recentSession.date, i18n.language, {
                         month: 'short',
                         day: 'numeric',
                         year: 'numeric'
                       })}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {Math.floor(recentSession.duration / 60)} minutes
+                      {t('portal.common.minutes', { count: Math.floor(recentSession.duration / 60) })}
                     </p>
                   </div>
                   <ScoreIndicator 
@@ -230,7 +232,7 @@ const PortalDashboard = () => {
                 </div>
                 <Button asChild variant="outline" size="sm" className="w-full">
                   <Link to={`/portal/coaching/session/${recentSession.id}`}>
-                    View Full Report
+                    {t('portal.dashboard.viewFullReport')}
                   </Link>
                 </Button>
               </div>
@@ -240,11 +242,11 @@ const PortalDashboard = () => {
 
         {/* Quick Actions */}
         <div className="mt-8 bg-gradient-to-r from-accent/10 to-primary/10 rounded-lg p-6 border border-accent/20">
-          <h3 className="text-xl font-semibold mb-2">Ready to improve your teaching?</h3>
+          <h3 className="text-xl font-semibold mb-2">{t('portal.dashboard.ctaTitle')}</h3>
           <p className="text-muted-foreground mb-4">
             {channel.whatsapp
-              ? "Get personalized coaching and lesson plans through WhatsApp"
-              : "Get personalized coaching and lesson plans in your chat with Rumi"}
+              ? t('portal.dashboard.ctaWhatsApp')
+              : t('portal.dashboard.ctaChat')}
           </p>
           {channel.chatUrl && (
             <Button asChild className="bg-accent hover:bg-accent/90">
@@ -253,7 +255,7 @@ const PortalDashboard = () => {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                {channel.whatsapp ? "Open WhatsApp" : "Chat with Rumi"}
+                {channel.whatsapp ? t('portal.common.openWhatsApp') : t('portal.common.chatWithRumi')}
               </a>
             </Button>
           )}

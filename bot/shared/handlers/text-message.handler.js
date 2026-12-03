@@ -1053,11 +1053,8 @@ async function handleTextMessage(message, from, messageBody, user = null) {
         // Clear the awaiting state
         await VideoOrchestrator.clearAwaitingCustomization(user.id);
 
-        // Check if user wants to skip
-        const skipKeywords = ['skip', 'no', 'نہیں', 'لا', 'تخطي', 'saltar'];
-        const isSkip = skipKeywords.some(kw =>
-          messageBody.toLowerCase().trim() === kw.toLowerCase()
-        );
+        // Check if user wants to skip ("pular", "não", "skip", ...)
+        const isSkip = VideoOrchestrator.isSkipReply(messageBody);
 
         const customization = isSkip ? null : messageBody.trim();
 

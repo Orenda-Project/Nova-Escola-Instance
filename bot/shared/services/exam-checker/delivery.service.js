@@ -8,7 +8,7 @@
 
 const whatsappService = require('../whatsapp.service');
 const { logToFile } = require('../../utils/logger');
-const { localized } = require('./exam-checker.copy');
+const { localized, isPtBr } = require('./exam-checker.copy');
 
 class DeliveryService {
   /**
@@ -69,8 +69,9 @@ class DeliveryService {
       message += localized('highest', `• Highest: ${summary.highestScore}%\n`, summary.highestScore);
       message += localized('lowest', `• Lowest: ${summary.lowestScore}%\n\n`, summary.lowestScore);
 
-      // Grade distribution
-      if (summary.gradeDistribution) {
+      // Grade distribution (letter grades: not on a pt-BR deployment, which
+      // grades 0-10 — the average, highest and lowest above already say it)
+      if (summary.gradeDistribution && !isPtBr()) {
         message += localized('distribution', `📈 *Grade Distribution:*\n`);
         for (const [grade, count] of Object.entries(summary.gradeDistribution)) {
           message += localized('distributionLine', `${grade}: ${count} student${count !== 1 ? 's' : ''}\n`, grade, count);
@@ -134,7 +135,7 @@ class DeliveryService {
       card += `\n\n`;
 
       card += localized('score', `🎯 Score: ${marksAwarded}/${totalMarks} (${percentage}%)\n`, marksAwarded, totalMarks, percentage);
-      card += localized('grade', `📊 Grade: ${grade}\n\n`, grade);
+      card += localized('grade', `📊 Grade: ${grade}\n\n`, grade, percentage);
 
       // Question breakdown (brief)
       if (questionResults && questionResults.length <= 10) {
@@ -164,7 +165,9 @@ class DeliveryService {
       });
       return;
     }
-    const examUrl = `${portalBase}/portal/exams/${session.id}`;
+    // The portal has no per-exam page (/portal/exams/:id is a 404); results
+    // are on its dashboard.
+    const examUrl = `${portalBase}/portal/dashboard`;
 
     const message = localized('portalMessage', `🔗 *View & Edit Results*\n\n` +
       `See detailed grades, edit marks, and download reports:\n${examUrl}\n\n` +

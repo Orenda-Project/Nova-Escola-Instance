@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { FileText, Presentation, BookOpen } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import PortalLayout from '../components/PortalLayout';
 import LessonPlanCard from '../components/LessonPlanCard';
 import LoadingState from '../components/LoadingState';
@@ -14,6 +15,7 @@ import type { LessonPlan } from '../types/portal';
 const PortalLessonPlans = () => {
   const { toast } = useToast();
   const channel = useChatChannel();
+  const { t } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [lessonPlans, setLessonPlans] = useState<LessonPlan[]>([]);
   const [filter, setFilter] = useState<'all' | 'lesson_plan' | 'presentation'>('all');
@@ -31,8 +33,8 @@ const PortalLessonPlans = () => {
       } catch (error: any) {
         console.error('Lesson plans fetch error:', error);
         toast({
-          title: "Error Loading Data",
-          description: "Could not load lesson plans. Please try again.",
+          title: t('portal.common.errorLoadingData'),
+          description: t('portal.lessonPlans.loadError'),
           variant: "destructive"
         });
         setLessonPlans([]);
@@ -72,9 +74,9 @@ const PortalLessonPlans = () => {
       <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 max-w-7xl">
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-3xl sm:text-4xl font-light mb-2">Lesson Plans Library</h1>
+          <h1 className="text-3xl sm:text-4xl font-light mb-2">{t('portal.lessonPlans.title')}</h1>
           <p className="text-muted-foreground">
-            Access all your generated lesson plans and presentations
+            {t('portal.lessonPlans.subtitle')}
           </p>
         </div>
 
@@ -87,7 +89,7 @@ const PortalLessonPlans = () => {
             className="flex items-center gap-2"
           >
             <BookOpen className="w-4 h-4" />
-            All ({lessonPlans.length})
+            {t('portal.lessonPlans.filterAll', { count: lessonPlans.length })}
           </Button>
           <Button
             variant={filter === 'lesson_plan' ? 'default' : 'outline'}
@@ -96,7 +98,7 @@ const PortalLessonPlans = () => {
             className="flex items-center gap-2"
           >
             <FileText className="w-4 h-4" />
-            Lesson Plans ({lessonPlans.filter(p => p.content_type === 'lesson_plan').length})
+            {t('portal.lessonPlans.filterLessonPlans', { count: lessonPlans.filter(p => p.content_type === 'lesson_plan').length })}
           </Button>
           <Button
             variant={filter === 'presentation' ? 'default' : 'outline'}
@@ -105,7 +107,7 @@ const PortalLessonPlans = () => {
             className="flex items-center gap-2"
           >
             <Presentation className="w-4 h-4" />
-            Presentations ({lessonPlans.filter(p => p.content_type === 'presentation').length})
+            {t('portal.lessonPlans.filterPresentations', { count: lessonPlans.filter(p => p.content_type === 'presentation').length })}
           </Button>
         </div>
 
@@ -127,7 +129,7 @@ const PortalLessonPlans = () => {
                   onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                   disabled={currentPage === 1}
                 >
-                  Previous
+                  {t('portal.common.previous')}
                 </Button>
                 <div className="flex items-center gap-1">
                   {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
@@ -151,7 +153,7 @@ const PortalLessonPlans = () => {
                   onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
                   disabled={currentPage === totalPages}
                 >
-                  Next
+                  {t('portal.common.next')}
                 </Button>
               </div>
             )}
@@ -159,14 +161,14 @@ const PortalLessonPlans = () => {
         ) : (
           <EmptyState
             icon={BookOpen}
-            title="No lesson plans found"
+            title={t('portal.lessonPlans.noneFound')}
             description={filter === 'all'
               ? (channel.whatsapp
-                ? "Generate your first lesson plan using the WhatsApp bot"
-                : "Generate your first lesson plan in your chat with Rumi")
-              : `No ${filter === 'lesson_plan' ? 'lesson plans' : 'presentations'} found`
+                ? t('portal.dashboard.firstPlanWhatsApp')
+                : t('portal.dashboard.firstPlanChat'))
+              : (filter === 'lesson_plan' ? t('portal.lessonPlans.noneFound') : t('portal.lessonPlans.noPresentationsFound'))
             }
-            actionLabel={channel.whatsapp ? "Open WhatsApp" : "Chat with Rumi"}
+            actionLabel={channel.whatsapp ? t('portal.common.openWhatsApp') : t('portal.common.chatWithRumi')}
             actionHref={channel.chatUrl ?? undefined}
           />
         )}

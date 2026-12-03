@@ -37,8 +37,10 @@ beforeEach(() => { process.env.FORCED_LANGUAGE = 'pt-BR'; });
 afterAll(() => { if (saved === undefined) delete process.env.FORCED_LANGUAGE; else process.env.FORCED_LANGUAGE = saved; });
 
 describe('photo -> lesson plan without the confirmation form (pt-BR)', () => {
-  test('a topic read off the pages becomes the plan, announced in Portuguese', async () => {
-    const t = load({ detected: { grade: 4, subject: 'Matemática', topic: 'Frações', ocr_text: 'Frações equivalentes...' } });
+  // With a grade too, the pages go to the photo-plan pipeline instead
+  // (tests/language/pic-lp-illustrated-pt-br.test.js).
+  test('a topic read off the pages (no grade) becomes a text plan, announced in Portuguese', async () => {
+    const t = load({ detected: { grade: null, subject: 'Matemática', topic: 'Frações', ocr_text: 'Frações equivalentes...' } });
     await t.handler.extractAndPromptForm({ session: SESSION, from: 'mtx:1', language: 'en', trigger: 'done_clicked' });
     expect(t.Queue.createAndQueue).toHaveBeenCalledWith(expect.objectContaining({
       userId: 'u1', phoneNumber: 'mtx:1', language: 'pt-BR', contentType: 'lesson_plan', topic: expect.stringContaining('Frações'),

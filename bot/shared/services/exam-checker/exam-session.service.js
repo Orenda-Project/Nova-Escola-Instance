@@ -14,6 +14,27 @@ const { logToFile } = require('../../utils/logger');
 const REDIS_PREFIX = 'exam_session:';
 const REDIS_TTL = 60 * 60 * 24; // 24 hours
 
+// A session untouched this long is abandoned: it is no longer the teacher's
+// active session, so their later messages ("menu", chat, a new exam) are not
+// read as exam input. A new exam then starts a fresh session.
+const SESSION_MAX_IDLE_MS = 24 * 60 * 60 * 1000;
+
+// addImage is a read-modify-write of original_images; photos sent together
+// arrive as concurrent handlers, so each session's appends run one at a time.
+const imageAppendQueues = new Map();
+
+/**
+ * Was this session touched within SESSION_MAX_IDLE_MS? A row with no
+ * timestamp counts as fresh (nothing to judge it by).
+ * @param {object} session
+ * @returns {boolean}
+ */
+function isFresh(session) {
+  const stamp = Date.parse(session?.updated_at || session?.created_at || '');
+  if (Number.isNaN(stamp)) return true;
+  return Date.now() - stamp <= SESSION_MAX_IDLE_MS;
+}
+
 class ExamSessionService {
   /**
    * Get or create an exam session for a user
@@ -26,7 +47,7 @@ class ExamSessionService {
    */
   static async getOrCreate(userId, from) {
     // Check Redis first for active session
-    const cachedSession = await this._getFromRedis(userId);
+    const cachedSession = await this._getFreshFromRedis(userId);
     if (cachedSession) {
       return cachedSession;
     }
@@ -41,7 +62,7 @@ class ExamSessionService {
       .limit(1)
       .single();
 
-    if (existingSession && !error) {
+    if (existingSession && !error && isFresh(existingSession)) {
       await this._saveToRedis(userId, existingSession);
       return existingSession;
     }
@@ -57,7 +78,7 @@ class ExamSessionService {
    */
   static async getActive(userId) {
     // Check Redis first
-    const cachedSession = await this._getFromRedis(userId);
+    const cachedSession = await this._getFreshFromRedis(userId);
     if (cachedSession) {
       return cachedSession;
     }
@@ -72,7 +93,7 @@ class ExamSessionService {
       .limit(1)
       .single();
 
-    if (data && !error) {
+    if (data && !error && isFresh(data)) {
       await this._saveToRedis(userId, data);
       return data;
     }
@@ -132,11 +153,24 @@ class ExamSessionService {
   }
 
   /**
-   * Add an image to the session
+   * Add an image to the session. Appends for one session run one at a time,
+   * so photos sent together are all kept.
    * @param {string} sessionId - Session UUID
    * @param {string} imageUrl - R2 URL of the image
+   * @returns {Promise<number>} how many images the session now has
    */
   static async addImage(sessionId, imageUrl) {
+    const previous = imageAppendQueues.get(sessionId) || Promise.resolve();
+    const append = previous.catch(() => {}).then(() => this._appendImage(sessionId, imageUrl));
+    imageAppendQueues.set(sessionId, append);
+    try {
+      return await append;
+    } finally {
+      if (imageAppendQueues.get(sessionId) === append) imageAppendQueues.delete(sessionId);
+    }
+  }
+
+  static async _appendImage(sessionId, imageUrl) {
     // Get current session
     const session = await this.getById(sessionId);
     if (!session) {
@@ -149,12 +183,13 @@ class ExamSessionService {
       uploadedAt: new Date().toISOString(),
       pageNumber: images.length + 1
     };
+    const updatedAt = new Date().toISOString();
 
     const { error } = await supabase
       .from('exam_check_sessions')
       .update({
         original_images: [...images, newImage],
-        updated_at: new Date().toISOString()
+        updated_at: updatedAt
       })
       .eq('id', sessionId);
 
@@ -164,10 +199,11 @@ class ExamSessionService {
     }
 
     // Update Redis cache
-    const updatedSession = { ...session, original_images: [...images, newImage] };
+    const updatedSession = { ...session, original_images: [...images, newImage], updated_at: updatedAt };
     await this._saveToRedis(session.user_id, updatedSession);
 
     logToFile('📷 Image added to session', { sessionId, imageCount: images.length + 1 });
+    return images.length + 1;
   }
 
   /**
@@ -183,8 +219,10 @@ class ExamSessionService {
       ...additionalUpdates
     };
 
-    // Set processing timestamps
-    if (status === 'processing_ocr') {
+    // Set processing timestamps. Grading is stamped too: the stale sweep
+    // (exam-grading.worker.js) reads processing_started_at, and the OCR stamp
+    // is as old as the time the teacher spent typing the answer key.
+    if (status === 'processing_ocr' || status === 'grading') {
       updates.processing_started_at = new Date().toISOString();
     }
     if (['completed', 'error', 'cancelled'].includes(status)) {
@@ -292,6 +330,15 @@ class ExamSessionService {
   // cache never once worked; each call did a wasted round trip to nothing before
   // falling back to the database.
 
+  /** The cached session, unless it has been idle past SESSION_MAX_IDLE_MS. */
+  static async _getFreshFromRedis(userId) {
+    const cached = await this._getFromRedis(userId);
+    if (!cached) return null;
+    if (isFresh(cached)) return cached;
+    await this._clearFromRedis(userId);
+    return null;
+  }
+
   static async _getFromRedis(userId) {
     try {
       const data = await redisService.get(`${REDIS_PREFIX}${userId}`);
@@ -319,5 +366,7 @@ class ExamSessionService {
     }
   }
 }
+
+ExamSessionService.SESSION_MAX_IDLE_MS = SESSION_MAX_IDLE_MS;
 
 module.exports = ExamSessionService;

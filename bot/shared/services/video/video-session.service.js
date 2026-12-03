@@ -148,7 +148,7 @@ class VideoSessionService {
         logToFile('Redis check failed, sending message anyway', { error: redisErr.message });
       }
 
-      // Get video request to find user phone number
+      // Get the video request to find where its teacher is
       const { data: videoRequest, error } = await supabase
         .from('video_requests')
         .select('*, users!video_requests_user_id_fkey(phone_number)')
@@ -160,7 +160,10 @@ class VideoSessionService {
         return;
       }
 
-      const from = videoRequest.users?.phone_number;
+      // recipient_identifier is the exact channel the request came in on
+      // (Matrix/Slack/Discord or a WhatsApp number), stored at start; the
+      // phone number is only a fallback for an older request without one.
+      const from = videoRequest.recipient_identifier || videoRequest.users?.phone_number;
       if (!from) return;
 
       const messages = PROGRESS_MESSAGES[language] || PROGRESS_MESSAGES.en;

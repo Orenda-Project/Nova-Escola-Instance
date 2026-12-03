@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { ArrowLeft, FileText, Volume2, CheckCircle, XCircle, AlertCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { portal } from '../services/api';
@@ -8,11 +9,14 @@ import PortalLayout from '../components/PortalLayout';
 import LoadingState from '../components/LoadingState';
 import AudioPlayer from '../components/AudioPlayer';
 import { Button } from '@/components/ui/button';
+import { formatDate as formatLocalDate, requestErrorText } from '../lib/i18n-format';
+import { gradeLabel, languageName, passageTypeLabel, serverLabel } from '../lib/labels';
 
 const PortalReadingAssessmentDetail = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { t, i18n } = useTranslation();
   const [assessment, setAssessment] = useState<ReadingAssessmentDetail | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -29,8 +33,8 @@ const PortalReadingAssessmentDetail = () => {
       setAssessment(data.assessment);
     } catch (error: any) {
       toast({
-        title: "Error",
-        description: error.response?.data?.error || "Failed to load assessment",
+        title: t('portal.common.error'),
+        description: requestErrorText(i18n, 'portal.reading.loadFailed', error.response?.data?.error),
         variant: "destructive"
       });
       navigate('/portal/reading-assessments');
@@ -39,20 +43,8 @@ const PortalReadingAssessmentDetail = () => {
     }
   };
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', { 
-      year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' 
-    });
-  };
-
-  const getLanguageName = (code: string) => {
-    const names: Record<string, string> = { en: 'English', ur: 'Urdu', ar: 'Arabic', es: 'Spanish' };
-    return names[code] || code;
-  };
-
-  const getPassageTypeDisplay = (type: string) => {
-    return type.charAt(0).toUpperCase() + type.slice(1);
-  };
+  const formatDate = (dateString: string) =>
+    formatLocalDate(dateString, i18n.language, { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
   const getBenchmarkColor = (status: string) => {
     if (status.includes('Above')) return 'text-green-600 bg-green-50';
@@ -78,7 +70,7 @@ const PortalReadingAssessmentDetail = () => {
           className="mb-4"
         >
           <ArrowLeft className="w-4 h-4 mr-2" />
-          Back to Assessments
+          {t('portal.reading.backToAssessments')}
         </Button>
 
         <div className="bg-white rounded-lg p-6 border border-border mb-6">
@@ -86,16 +78,16 @@ const PortalReadingAssessmentDetail = () => {
             <div>
               <h1 className="text-3xl font-bold text-foreground mb-2">{assessment.studentName}</h1>
               <div className="flex flex-wrap items-center gap-2 text-sm mb-2">
-                <span className="bg-secondary px-2 py-1 rounded">Grade {assessment.gradeLevel}</span>
-                <span className="bg-blue-100 text-blue-700 px-2 py-1 rounded">{getLanguageName(assessment.language)}</span>
-                <span className="bg-purple-100 text-purple-700 px-2 py-1 rounded">{getPassageTypeDisplay(assessment.passageType)}</span>
+                <span className="bg-secondary px-2 py-1 rounded">{gradeLabel(t, assessment.gradeLevel)}</span>
+                <span className="bg-blue-100 text-blue-700 px-2 py-1 rounded">{languageName(t, assessment.language)}</span>
+                <span className="bg-purple-100 text-purple-700 px-2 py-1 rounded">{passageTypeLabel(t, assessment.passageType)}</span>
               </div>
               <p className="text-sm text-muted-foreground">{formatDate(assessment.assessmentDate)}</p>
             </div>
             {assessment.outputs.reportPdfUrl && (
               <Button onClick={handleDownloadPdf} className="flex items-center gap-2">
                 <FileText className="w-4 h-4" />
-                Download PDF Report
+                {t('portal.common.downloadPdfReport')}
               </Button>
             )}
           </div>
@@ -103,31 +95,31 @@ const PortalReadingAssessmentDetail = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
           <div className="bg-white rounded-lg p-4 border border-border">
-            <p className="text-sm text-muted-foreground mb-1">Words Per Minute</p>
+            <p className="text-sm text-muted-foreground mb-1">{t('portal.reading.wordsPerMinute')}</p>
             <p className="text-3xl font-bold text-foreground">{assessment.fluency.wcpm}</p>
             {assessment.fluency.percentileRank && (
-              <p className="text-xs text-muted-foreground mt-1">{assessment.fluency.percentileRank} percentile</p>
+              <p className="text-xs text-muted-foreground mt-1">{t('portal.reading.percentile', { rank: assessment.fluency.percentileRank })}</p>
             )}
           </div>
           <div className="bg-white rounded-lg p-4 border border-border">
-            <p className="text-sm text-muted-foreground mb-1">Accuracy</p>
+            <p className="text-sm text-muted-foreground mb-1">{t('portal.reading.accuracy')}</p>
             <p className="text-3xl font-bold text-foreground">{assessment.fluency.accuracy}%</p>
-            <p className="text-xs text-muted-foreground mt-1">{assessment.fluency.wordsCorrect}/{assessment.fluency.wordsRead} words</p>
+            <p className="text-xs text-muted-foreground mt-1">{t('portal.reading.wordsCorrect', { correct: assessment.fluency.wordsCorrect, read: assessment.fluency.wordsRead })}</p>
           </div>
           <div className="bg-white rounded-lg p-4 border border-border">
-            <p className="text-sm text-muted-foreground mb-1">Benchmark Status</p>
+            <p className="text-sm text-muted-foreground mb-1">{t('portal.reading.benchmarkStatus')}</p>
             <p className={`text-sm font-semibold px-2 py-1 rounded inline-block ${getBenchmarkColor(assessment.fluency.benchmarkStatus)}`}>
-              {assessment.fluency.benchmarkStatus}
+              {serverLabel(t, 'portal.reading.benchmark', assessment.fluency.benchmarkStatus)}
             </p>
           </div>
         </div>
 
         {assessment.comprehension && (
           <div className="bg-white rounded-lg p-6 border border-border mb-6">
-            <h2 className="text-xl font-semibold text-foreground mb-4">Comprehension Questions</h2>
+            <h2 className="text-xl font-semibold text-foreground mb-4">{t('portal.reading.comprehensionQuestions')}</h2>
             <div className="mb-4">
               <p className="text-lg font-bold text-foreground">
-                Score: {assessment.comprehension.score}% ({assessment.comprehension.questionsCorrect}/{assessment.comprehension.questionsAsked})
+                {t('portal.reading.comprehensionScore', { score: assessment.comprehension.score, correct: assessment.comprehension.questionsCorrect, asked: assessment.comprehension.questionsAsked })}
               </p>
             </div>
             <div className="space-y-4">
@@ -142,8 +134,8 @@ const PortalReadingAssessmentDetail = () => {
                     <div className="flex-1">
                       <p className="font-semibold text-foreground mb-2">{q.id}. {q.question}</p>
                       <div className="space-y-1 text-sm">
-                        <p className="text-foreground"><span className="font-medium">Student:</span> "{q.studentAnswer}"</p>
-                        <p className="text-muted-foreground"><span className="font-medium">Expected:</span> {q.expectedAnswer}</p>
+                        <p className="text-foreground"><span className="font-medium">{t('portal.reading.studentAnswer')}</span> "{q.studentAnswer}"</p>
+                        <p className="text-muted-foreground"><span className="font-medium">{t('portal.reading.expectedAnswer')}</span> {q.expectedAnswer}</p>
                       </div>
                     </div>
                   </div>
@@ -154,31 +146,31 @@ const PortalReadingAssessmentDetail = () => {
         )}
 
         <div className="bg-white rounded-lg p-6 border border-border mb-6">
-          <h2 className="text-xl font-semibold text-foreground mb-4">Reading Passage</h2>
+          <h2 className="text-xl font-semibold text-foreground mb-4">{t('portal.reading.passage')}</h2>
           {assessment.passage.imageUrl && (
             <div className="mb-4">
-              <img src={assessment.passage.imageUrl} alt="Reading passage" className="w-full max-w-2xl border border-border rounded-lg" />
+              <img src={assessment.passage.imageUrl} alt={t('portal.reading.passageAlt')} className="w-full max-w-2xl border border-border rounded-lg" />
             </div>
           )}
           <div className="bg-secondary rounded-lg p-4 mb-4">
             <p className="text-foreground whitespace-pre-wrap leading-relaxed">{assessment.passage.text}</p>
           </div>
-          <p className="text-sm text-muted-foreground">{assessment.passage.wordCount} words</p>
+          <p className="text-sm text-muted-foreground">{t('portal.reading.passageWords', { count: assessment.passage.wordCount })}</p>
         </div>
 
         {assessment.audio.url && (
           <div className="bg-white rounded-lg p-6 border border-border mb-6">
-            <h2 className="text-xl font-semibold text-foreground mb-4">Student Recording</h2>
+            <h2 className="text-xl font-semibold text-foreground mb-4">{t('portal.reading.studentRecording')}</h2>
             <AudioPlayer
               audioUrl={assessment.audio.url}
               duration={assessment.audio.duration}
-              title={`Student Recording (${Math.round(assessment.audio.duration || 0)}s)`}
+              title={t('portal.reading.studentRecordingDuration', { seconds: Math.round(assessment.audio.duration || 0) })}
               enhanced={true}
               showDownload={true}
             />
             {assessment.audio.transcript && (
               <div className="mt-4">
-                <h3 className="font-semibold text-foreground mb-2">Transcript</h3>
+                <h3 className="font-semibold text-foreground mb-2">{t('portal.common.transcript')}</h3>
                 <div className="bg-secondary rounded-lg p-4">
                   <p className="text-foreground whitespace-pre-wrap">{assessment.audio.transcript}</p>
                 </div>
@@ -191,12 +183,12 @@ const PortalReadingAssessmentDetail = () => {
           <div className="bg-white rounded-lg p-6 border border-border mb-6">
             <h2 className="text-xl font-semibold text-foreground mb-4 flex items-center gap-2">
               <Volume2 className="w-5 h-5" />
-              Voice Feedback
+              {t('portal.reading.voiceFeedback')}
             </h2>
             <AudioPlayer
               audioUrl={assessment.outputs.voiceFeedbackUrl}
               duration={assessment.outputs.voiceFeedbackDuration}
-              title="Teacher Feedback"
+              title={t('portal.reading.teacherFeedback')}
               enhanced={true}
               showDownload={true}
             />
@@ -205,13 +197,13 @@ const PortalReadingAssessmentDetail = () => {
 
         {assessment.fluency.errors.length > 0 && (
           <div className="bg-white rounded-lg p-6 border border-border mb-6">
-            <h2 className="text-xl font-semibold text-foreground mb-4">Reading Errors</h2>
+            <h2 className="text-xl font-semibold text-foreground mb-4">{t('portal.reading.readingErrors')}</h2>
             <div className="space-y-2">
               {assessment.fluency.errors.map((error, idx) => (
                 <div key={idx} className="flex items-center gap-3 p-3 bg-red-50 rounded-lg">
                   <AlertCircle size={16} className="text-red-600 flex-shrink-0" />
                   <div className="flex-1 text-sm">
-                    <span className="font-medium text-foreground">{error.type}:</span> {error.word}
+                    <span className="font-medium text-foreground">{serverLabel(t, 'portal.reading.errorType', error.type)}:</span> {error.word}
                   </div>
                 </div>
               ))}
@@ -221,11 +213,11 @@ const PortalReadingAssessmentDetail = () => {
 
         {assessment.pronunciation.mispronunciations.length > 0 && (
           <div className="bg-white rounded-lg p-6 border border-border mb-6">
-            <h2 className="text-xl font-semibold text-foreground mb-4">Pronunciation Guidance</h2>
+            <h2 className="text-xl font-semibold text-foreground mb-4">{t('portal.reading.pronunciationGuidance')}</h2>
             <div className="space-y-3">
               {assessment.pronunciation.mispronunciations.map((mp, idx) => (
                 <div key={idx} className="border border-border rounded-lg p-4">
-                  <p className="font-semibold text-foreground mb-1">Word: {mp.word}</p>
+                  <p className="font-semibold text-foreground mb-1">{t('portal.reading.word', { word: mp.word })}</p>
                   <p className="text-sm text-muted-foreground mb-2">{mp.actualIssue}</p>
                   <p className="text-sm text-foreground">{mp.guidance}</p>
                 </div>
@@ -236,7 +228,7 @@ const PortalReadingAssessmentDetail = () => {
 
         {assessment.diagnosticSummary && (
           <div className="bg-white rounded-lg p-6 border border-border">
-            <h2 className="text-xl font-semibold text-foreground mb-4">Diagnostic Summary & Recommendations</h2>
+            <h2 className="text-xl font-semibold text-foreground mb-4">{t('portal.reading.diagnosticSummary')}</h2>
             <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
               <p className="text-foreground whitespace-pre-wrap leading-relaxed">{assessment.diagnosticSummary}</p>
             </div>

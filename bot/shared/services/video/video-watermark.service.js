@@ -19,7 +19,7 @@ const ffmpegPath = require('@ffmpeg-installer/ffmpeg').path;
 const DEFAULT_CONFIG = {
   logoSize: 45,           // Logo dimensions in pixels
   fontSize: 18,           // Text font size
-  text: process.env.VIDEO_WATERMARK_TEXT || 'Created with Rumi',
+  text: process.env.VIDEO_WATERMARK_TEXT || 'Created with Rumi', // see watermarkText() for the video's language
   position: 'bottom-right',
   boxOpacity: 0.55,       // Dark box opacity
   boxWidth: 400,          // Box width in pixels
@@ -29,6 +29,15 @@ const DEFAULT_CONFIG = {
 
 // Path to the white Rumi logo asset
 const LOGO_PATH = path.join(__dirname, '../../assets/rumi-watermark-logo.png');
+
+// The font the repo ships: the fallback on a host with no system fonts (Railway).
+const BUNDLED_FONT_PATH = path.join(__dirname, '../../fonts/Lexend-Regular.ttf');
+
+// Default watermark text per video language (VIDEO_WATERMARK_TEXT overrides).
+const WATERMARK_TEXTS = {
+  en: 'Created with Rumi',
+  'pt-BR': 'Criado com Rumi',
+};
 
 class VideoWatermarkService {
 
@@ -51,6 +60,16 @@ class VideoWatermarkService {
    */
   static getWatermarkConfig() {
     return { ...DEFAULT_CONFIG };
+  }
+
+  /**
+   * The watermark text for a video: VIDEO_WATERMARK_TEXT when set, else the
+   * default in the video's language.
+   * @param {string} [language]
+   * @returns {string}
+   */
+  static watermarkText(language) {
+    return process.env.VIDEO_WATERMARK_TEXT || WATERMARK_TEXTS[language] || WATERMARK_TEXTS.en;
   }
 
   /**
@@ -92,7 +111,7 @@ class VideoWatermarkService {
       const useTextOnly = options.textOnly || (logoPath && !fs.existsSync(logoPath));
 
       // Build FFmpeg filter
-      const config = { ...DEFAULT_CONFIG, ...options };
+      const config = { ...DEFAULT_CONFIG, ...options, text: options.text || this.watermarkText(options.language) };
       const filter = this._buildFilterComplex(config, logoPath, useTextOnly);
 
       // Build FFmpeg command
@@ -164,6 +183,11 @@ class VideoWatermarkService {
       }
     }
 
+    // A host with no system fonts (the Railway image): the font the repo ships.
+    if (fs.existsSync(BUNDLED_FONT_PATH)) {
+      return BUNDLED_FONT_PATH;
+    }
+
     return null; // Will use fontconfig fallback
   }
 
@@ -179,7 +203,8 @@ class VideoWatermarkService {
 
     // Get font configuration
     const fontPath = this._getFontPath();
-    const fontConfig = fontPath ? `fontfile=${fontPath}:` : '';
+    // Quoted: a path with spaces or colons would otherwise break the filter syntax.
+    const fontConfig = fontPath ? `fontfile='${fontPath}':` : '';
 
     if (textOnly) {
       // Text-only filter (no logo)

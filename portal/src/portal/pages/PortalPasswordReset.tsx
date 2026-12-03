@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -7,20 +8,22 @@ import { useToast } from '@/hooks/use-toast';
 import { auth } from '../services/api';
 import rumiLogo from '@/assets/rumi-logo-white.jpg';
 import { ArrowLeft } from 'lucide-react';
+import { requestErrorText } from '../lib/i18n-format';
 
 const PortalPasswordReset = () => {
   const [phoneNumber, setPhoneNumber] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { t, i18n } = useTranslation();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
     if (!phoneNumber.trim()) {
       toast({
-        title: "Phone Number Required",
-        description: "Please enter your phone number",
+        title: t('portal.reset.phoneRequiredTitle'),
+        description: t('portal.reset.phoneRequiredDescription'),
         variant: "destructive"
       });
       return;
@@ -30,14 +33,14 @@ const PortalPasswordReset = () => {
     try {
       await auth.requestReset(phoneNumber);
       toast({
-        title: "Code Sent",
-        description: "A 6-digit code has been sent to your chat with Rumi"
+        title: t('portal.reset.codeSentTitle'),
+        description: t('portal.reset.codeSentDescription')
       });
       navigate('/portal/reset-password/verify', { state: { phoneNumber } });
     } catch (error: any) {
       toast({
-        title: "Error",
-        description: error.response?.data?.error || "Failed to send reset code",
+        title: t('portal.common.error'),
+        description: requestErrorText(i18n, 'portal.reset.sendFailed', error.response?.data?.error),
         variant: "destructive"
       });
     } finally {
@@ -52,31 +55,31 @@ const PortalPasswordReset = () => {
           <div className="mb-6 text-center">
             <img 
               src={rumiLogo} 
-              alt="Rumi Logo" 
+              alt={t('portal.common.logoAltTitle')} 
               className="h-12 mx-auto mb-4"
             />
             <h1 className="text-2xl font-bold text-foreground mb-2">
-              Reset Password
+              {t('portal.reset.title')}
             </h1>
             <p className="text-sm text-muted-foreground">
-              Enter your phone number to receive a reset code in your chat with Rumi
+              {t('portal.reset.subtitle')}
             </p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <Label htmlFor="phoneNumber">Phone Number</Label>
+              <Label htmlFor="phoneNumber">{t('portal.common.phoneLabel')}</Label>
               <Input
                 id="phoneNumber"
                 type="tel"
-                placeholder="15551234567"
+                placeholder={t('portal.common.phonePlaceholder')}
                 value={phoneNumber}
                 onChange={(e) => setPhoneNumber(e.target.value)}
                 disabled={loading}
                 className="mt-1"
               />
               <p className="text-xs text-muted-foreground mt-1">
-                Include country code (e.g., 92 for Pakistan)
+                {t('portal.reset.countryHint')}
               </p>
             </div>
 
@@ -85,7 +88,7 @@ const PortalPasswordReset = () => {
               className="w-full"
               disabled={loading}
             >
-              {loading ? "Sending..." : "Send Reset Code"}
+              {loading ? t('portal.reset.sending') : t('portal.reset.send')}
             </Button>
 
             <Button
@@ -95,7 +98,7 @@ const PortalPasswordReset = () => {
               onClick={() => navigate('/portal/login')}
             >
               <ArrowLeft className="w-4 h-4 mr-2" />
-              Back to Login
+              {t('portal.reset.backToLogin')}
             </Button>
           </form>
         </div>

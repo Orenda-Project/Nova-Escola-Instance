@@ -24,6 +24,7 @@
  * feedback scheduling step is skipped (logged, non-fatal).
  */
 
+const { picLessonPlanFilename } = require('../shared/services/lesson-plan-filename');
 const fs = require('fs');
 const https = require('https');
 const sharp = require('sharp');
@@ -114,10 +115,6 @@ async function assemblePDF({ page1Url, page2Url, outPath }) {
   fs.writeFileSync(outPath, await pdf.save());
 }
 
-function makeFilename({ grade, subject, topic }) {
-  const slug = (s) => String(s || '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').substring(0, 40);
-  return `Grade${grade || 'X'}_${slug(subject) || 'Subject'}_${slug(topic) || 'Lesson'}_LessonPlan.pdf`;
-}
 
 function localizedDeliveryCaption(language) {
   const isUrduLike = language === 'ur' || language === 'sd' || language === 'pa';
@@ -239,7 +236,7 @@ async function process({ sessionId, formData, from }) {
     if (!p2.success) throw new Error(`page 2 failed: ${p2.error}`);
 
     // Assemble PDF
-    const filename = makeFilename(formData);
+    const filename = picLessonPlanFilename(formData, language);
     // A directory of this job's own (TEMP_DIR is created if the worker container
     // lacks it). Session id plus the clock is not unique: a redelivered job for
     // the same session in the same millisecond shared the path.

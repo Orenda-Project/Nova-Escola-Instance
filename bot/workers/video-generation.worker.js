@@ -37,6 +37,17 @@ const ERROR_MESSAGES = {
   'pt-BR': "Desculpe, houve um erro ao gerar o seu vídeo. Tente de novo mais tarde."
 };
 
+/**
+ * Heading of the fun facts sent while the video renders
+ */
+const FUN_FACT_HEADINGS = {
+  en: 'Did You Know?',
+  ur: 'کیا آپ جانتے ہیں؟',
+  ar: 'هل تعلم؟',
+  es: '¿Sabías que?',
+  'pt-BR': 'Você sabia?'
+};
+
 class VideoGenerationWorker {
   /**
    * Process a video generation job with checkpoint/resume support
@@ -265,7 +276,7 @@ class VideoGenerationWorker {
         // ISSUE #12: Start sending fun facts in background (don't await)
         // This runs during the 5-6 minute video generation step
         if (scriptData.funFacts && scriptData.funFacts.length > 0) {
-          this.sendFunFacts(from, scriptData.funFacts, videoRequestId)
+          this.sendFunFacts(from, scriptData.funFacts, videoRequestId, language)
             .catch(err => logToFile('Fun facts sending failed (non-fatal)', { error: err.message }));
         }
 
@@ -365,48 +376,87 @@ class VideoGenerationWorker {
 
       const retryCount = (request?.retry_count || 0) + 1;
 
-      // Mark as failed (but keep progress data for resume!)
+      // The worker owns its retries: the BullMQ driver never redelivers a job
+      // that failed, so relying on the queue left the teacher with nothing.
+      // A failed attempt is re-queued here (resuming from the checkpoint) and
+      // the last one always ends with one apology. Neither path re-throws, so
+      // no queue redelivery can run the pipeline, or apologise, a second time.
+      const requeued = retryCount < MAX_RETRIES
+        ? await this.requeueRetry(jobData, retryCount)
+        : false;
+
+      // Keep progress data (script_data, slide_urls, video_segment_urls) for resume.
       await supabase
         .from('video_requests')
         .update({
-          status: 'failed',
+          status: requeued ? 'pending' : 'failed',
           error_message: error.message,
           retry_count: retryCount
-          // NOTE: We don't clear script_data, slide_urls, video_segment_urls
-          // so they can be reused on retry
         })
         .eq('id', videoRequestId);
 
-      // If max retries exceeded, send apology (ISSUE #13 + #17: global per-user deduplication)
-      if (retryCount >= MAX_RETRIES) {
-        try {
-          // ISSUE #17 FIX: Use per-USER deduplication (not per-request)
-          // This ensures a user only gets ONE error message per hour, regardless of how many videos fail
-          const RedisService = require('../shared/services/cache/railway-redis.service');
-          const errorSentKey = `video:error:${from}`;  // Per-user, not per-request!
-          const alreadySent = await RedisService.get(errorSentKey);
-
-          if (alreadySent) {
-            logToFile('Error message already sent to user, skipping duplicate', {
-              videoRequestId,
-              from,
-              reason: 'Global per-user deduplication (Issue #17)'
-            });
-          } else {
-            const errorMsg = ERROR_MESSAGES[language] || ERROR_MESSAGES.en;
-            await WhatsAppService.sendMessage(from, errorMsg);
-
-            // Mark as sent with 1 hour TTL - applies to ALL videos from this user
-            await RedisService.setex(errorSentKey, 3600, 'true');
-            logToFile('Apology message sent after max retries', { videoRequestId, retryCount, from });
-          }
-        } catch (msgError) {
-          logToFile('Failed to send apology message', { error: msgError.message });
-        }
+      if (!requeued) {
+        await this.sendApology(from, videoRequestId, language, retryCount);
       }
+    }
+  }
 
-      // Re-throw to let SQS handle retry
-      throw error;
+  /**
+   * Queue the next attempt of a failed generation. The dedup nonce gives it an
+   * identity distinct from the job still being processed (BullMQ jobId / SQS
+   * dedup id), so the queue does not drop it as a duplicate.
+   * @returns {Promise<boolean>} true when the retry is queued
+   */
+  static async requeueRetry(jobData, retryCount) {
+    const { videoRequestId } = jobData;
+    try {
+      const Queue = require('../shared/services/queue');
+      await Queue.queueVideoJob(videoRequestId, 'video_generation', {
+        ...jobData,
+        dedupNonce: `retry-${retryCount}`
+      });
+      logToFile('Video generation re-queued for retry', { videoRequestId, retryCount });
+      return true;
+    } catch (queueError) {
+      logToFile('Failed to re-queue video generation retry', { videoRequestId, retryCount, error: queueError.message });
+      return false;
+    }
+  }
+
+  /**
+   * Tell the teacher, in their language, that the video could not be made.
+   * Sent once per request (a Redis outage fails open: better a rare duplicate
+   * than silence).
+   */
+  static async sendApology(from, videoRequestId, language, retryCount) {
+    const RedisService = require('../shared/services/cache/railway-redis.service');
+    const errorSentKey = `video:error:${videoRequestId}`;
+    try {
+      if (await RedisService.get(errorSentKey)) {
+        logToFile('Apology already sent for this video request, skipping duplicate', { videoRequestId });
+        return;
+      }
+    } catch (redisError) {
+      logToFile('Apology dedup check failed, sending anyway', { videoRequestId, error: redisError.message });
+    }
+
+    try {
+      const errorMsg = ERROR_MESSAGES[language] || ERROR_MESSAGES.en;
+      const sent = await WhatsAppService.sendMessage(from, errorMsg);
+      if (sent === false) {
+        logToFile('Apology message was not delivered', { videoRequestId, from });
+        return;
+      }
+      logToFile('Apology message sent after final failure', { videoRequestId, retryCount, from });
+    } catch (msgError) {
+      logToFile('Failed to send apology message', { videoRequestId, error: msgError.message });
+      return;
+    }
+
+    try {
+      await RedisService.setex(errorSentKey, 3600, 'true');
+    } catch (redisError) {
+      logToFile('Failed to mark apology as sent', { videoRequestId, error: redisError.message });
     }
   }
 
@@ -426,12 +476,28 @@ class VideoGenerationWorker {
    * @param {string} from - WhatsApp phone number
    * @param {Array} funFacts - Array of fun fact strings
    * @param {string} videoRequestId - For logging
+   * @param {string} [language] - The video's language (picks the heading)
    */
-  static async sendFunFacts(from, funFacts, videoRequestId) {
+  static async sendFunFacts(from, funFacts, videoRequestId, language = 'en') {
     if (!funFacts || !Array.isArray(funFacts) || funFacts.length === 0) {
       logToFile('No fun facts to send', { videoRequestId });
       return;
     }
+
+    // A retry that re-runs the animation step must not send them again.
+    const RedisService = require('../shared/services/cache/railway-redis.service');
+    const sentKey = `video:${videoRequestId}:funfacts`;
+    try {
+      if (await RedisService.get(sentKey)) {
+        logToFile('Fun facts already sent for this video request', { videoRequestId });
+        return;
+      }
+      await RedisService.setex(sentKey, 3600, 'true');
+    } catch (redisError) {
+      logToFile('Fun facts dedup check failed, sending anyway', { videoRequestId, error: redisError.message });
+    }
+
+    const heading = FUN_FACT_HEADINGS[language] || FUN_FACT_HEADINGS.en;
 
     const emojis = ['💡', '🎯', '✨', '📚', '🌟'];
     const interval = 120000; // 2 minutes between facts
@@ -450,7 +516,7 @@ class VideoGenerationWorker {
         }
 
         const emoji = emojis[i % emojis.length];
-        const factMessage = `${emoji} *Did You Know?*\n\n${funFacts[i]}`;
+        const factMessage = `${emoji} *${heading}*\n\n${funFacts[i]}`;
 
         await WhatsAppService.sendMessage(from, factMessage);
         logToFile('Fun fact sent', { videoRequestId, factIndex: i + 1 });
