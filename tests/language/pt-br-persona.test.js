@@ -1,7 +1,7 @@
 /**
- * The pt-BR chat persona's capability section: Portuguese response templates,
- * and — on a deployment forced to pt-BR, where reading assessment is not
- * available — an explicit exception so Rumi never promises a reading test.
+ * The pt-BR chat persona's capability section: Portuguese response templates.
+ * Reading assessment runs in Portuguese on a pt-BR deployment, so the persona
+ * offers it (through the menu) instead of carrying the "not available" exception.
  */
 
 const ORIGINAL = process.env.FORCED_LANGUAGE;
@@ -19,11 +19,12 @@ describe('pt-BR capability section', () => {
     expect(section).toMatch(/apresentação/);
   });
 
-  it('tells the model reading is unavailable when forced to pt-BR', () => {
+  it('offers the Portuguese reading assessment when forced to pt-BR, through the menu', () => {
     process.env.FORCED_LANGUAGE = 'pt-BR';
     const section = svc._getCapabilitiesSection('pt-BR', false);
-    expect(section).toMatch(/EXCEPTION: reading assessments are NOT available/);
-    expect(section).toMatch(/ainda não está disponível/);
+    expect(section).not.toMatch(/EXCEPTION: reading assessments are NOT available/);
+    expect(section).toMatch(/Avaliação de leitura/);
+    expect(section).not.toMatch(/ainda não está disponível/);
   });
 
   it('leaves English deployments unchanged', () => {

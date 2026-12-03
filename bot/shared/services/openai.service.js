@@ -250,7 +250,7 @@ EMOTION TAGS (use naturally in your speech):
         lessonPlan: '"Estou preparando um plano de aula completo, em cinco etapas, sobre [topic] para você. Só um instantinho..."',
         presentation: '"Estou preparando uma apresentação didática sobre [topic] para você. Só um instantinho..."',
         coaching: '"Posso ouvir a gravação da sua aula e dar um retorno. É só mandar o áudio ou o vídeo!"',
-        reading: '"A avaliação de leitura ainda não está disponível em português — mas posso ajudar com planos de aula, quiz e retorno sobre a sua aula!"'
+        reading: '"Posso avaliar a fluência leitora dos seus estudantes, em português! Envie *menu* e escolha Avaliação de leitura."'
       },
       'en': {
         lessonPlan: '"I am creating a detailed five-step lesson plan on [topic] for you. Please wait a moment..."',

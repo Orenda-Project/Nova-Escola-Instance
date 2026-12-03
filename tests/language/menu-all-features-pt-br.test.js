@@ -17,12 +17,12 @@ const ids = () => featureMenuFor('pt-BR').options.map((o) => o.id);
 describe('pt-BR menu entries', () => {
   test('photo-to-plan and exam grading are offered; video and portal only when switched on', () => {
     delete process.env.VIDEO_GENERATION_ENABLED; delete process.env.KIE_API_KEY; delete process.env.PORTAL_URL;
-    expect(ids()).toEqual(['menu_lesson_plan', 'menu_pic_lp', 'menu_coaching', 'menu_exam', 'menu_other']);
+    expect(ids()).toEqual(['menu_lesson_plan', 'menu_pic_lp', 'menu_coaching', 'menu_exam', 'menu_reading', 'menu_other']);
   });
 
   test('video appears with its switch and key; the portal with its URL', () => {
     process.env.VIDEO_GENERATION_ENABLED = 'true'; process.env.KIE_API_KEY = 'kie'; process.env.PORTAL_URL = 'https://portal.example.org';
-    expect(ids()).toEqual(['menu_lesson_plan', 'menu_pic_lp', 'menu_coaching', 'menu_exam', 'menu_video', 'menu_portal', 'menu_other']);
+    expect(ids()).toEqual(['menu_lesson_plan', 'menu_pic_lp', 'menu_coaching', 'menu_exam', 'menu_reading', 'menu_video', 'menu_portal', 'menu_other']);
   });
 
   test('exam grading leaves the menu when switched off', () => {

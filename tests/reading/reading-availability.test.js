@@ -1,9 +1,10 @@
 'use strict';
 /**
- * Reading assessment is scored only where norms exist (WCPM benchmarks, letter
- * names, passages): English and Urdu. A single-language deployment forced to a
- * language without norms (e.g. FORCED_LANGUAGE=pt-BR) tells the teacher plainly,
- * in that language, instead of sending them into an English/Urdu-only flow.
+ * Reading assessment runs only where the pipeline has a path for the language
+ * (passages, letter names, scoring): English, Urdu and Brazilian Portuguese
+ * (pt-BR scores against CAEd-style reader profiles). A single-language
+ * deployment forced to another language (e.g. FORCED_LANGUAGE=fr) tells the
+ * teacher plainly instead of sending them into a flow in the wrong language.
  * Multi-language deployments are unchanged: a teacher of any language can still
  * run an English or Urdu passage.
  */
@@ -16,8 +17,27 @@ describe('reading assessment availability', () => {
     expect(R.isReadingAvailable(lang, {})).toBe(true);
   });
 
-  test('a deployment forced to pt-BR cannot', () => {
-    expect(R.isReadingAvailable('pt-BR', { FORCED_LANGUAGE: 'pt-BR' })).toBe(false);
+  test('a deployment forced to pt-BR can (Portuguese passages, CAEd profiles)', () => {
+    expect(R.READING_LANGUAGES).toContain('pt-BR');
+    expect(R.isReadingAvailable('pt-BR', { FORCED_LANGUAGE: 'pt-BR' })).toBe(true);
+  });
+
+  test('a deployment forced to a language without a reading path cannot', () => {
+    expect(R.isReadingAvailable('fr', { FORCED_LANGUAGE: 'fr' })).toBe(false);
+  });
+
+  test('the pt-BR menu shows "Avaliação de leitura"', () => {
+    const prev = process.env.FORCED_LANGUAGE;
+    process.env.FORCED_LANGUAGE = 'pt-BR';
+    try {
+      jest.isolateModules(() => {
+        const { featureMenuFor } = require('../../bot/shared/services/messaging/feature-menu-copy');
+        const titles = featureMenuFor('pt-BR').options.map((o) => o.title);
+        expect(titles).toContain('Avaliação de leitura');
+      });
+    } finally {
+      if (prev === undefined) delete process.env.FORCED_LANGUAGE; else process.env.FORCED_LANGUAGE = prev;
+    }
   });
 
   test.each(['fr', 'hi', 'pt-BR', undefined])('without FORCED_LANGUAGE, %s keeps today\'s behaviour (English/Urdu passages)', (lang) => {
