@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { ArrowLeft, TrendingUp, Target, Award, Calendar } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { Trans, useTranslation } from 'react-i18next';
 import Chart from 'react-apexcharts';
 import { ApexOptions } from 'apexcharts';
 import PortalLayout from '../components/PortalLayout';
@@ -10,11 +11,14 @@ import { portal } from '../services/api';
 import { useToast } from '@/hooks/use-toast';
 import { useChatChannel } from '@/hooks/useChatChannel';
 import type { CoachingAnalytics } from '../types/portal';
+import { formatDate, formatDecimal } from '../lib/i18n-format';
 
 const PortalCoachingAnalytics = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const channel = useChatChannel();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
   const [loading, setLoading] = useState(true);
   const [analytics, setAnalytics] = useState<CoachingAnalytics | null>(null);
 
@@ -27,8 +31,8 @@ const PortalCoachingAnalytics = () => {
       } catch (error: any) {
         console.error('Analytics fetch error:', error);
         toast({
-          title: "Error Loading Data",
-          description: "Could not load analytics data. Please try again.",
+          title: t('portal.common.errorLoadingData'),
+          description: t('portal.analytics.loadError'),
           variant: "destructive"
         });
       } finally {
@@ -58,10 +62,10 @@ const PortalCoachingAnalytics = () => {
             className="mb-4"
           >
             <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Coaching
+            {t('portal.analytics.backToCoaching')}
           </Button>
           <div className="text-center py-12">
-            <p className="text-lg text-muted-foreground">No analytics data available. Please try again later.</p>
+            <p className="text-lg text-muted-foreground">{t('portal.analytics.noData')}</p>
           </div>
         </div>
       </PortalLayout>
@@ -87,8 +91,7 @@ const PortalCoachingAnalytics = () => {
     },
     xaxis: {
       categories: analytics.overallScoreTrend.map(item => {
-        const date = new Date(item.date);
-        return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        return formatDate(item.date, lang, { month: 'short', day: 'numeric' });
       }),
       labels: {
         style: {
@@ -128,7 +131,7 @@ const PortalCoachingAnalytics = () => {
   };
 
   const scoreTrendSeries = [{
-    name: 'Score',
+    name: t('portal.common.score'),
     data: analytics.overallScoreTrend.map(item => item.percentage)
   }];
 
@@ -194,7 +197,7 @@ const PortalCoachingAnalytics = () => {
   };
 
   const goalBreakdownSeries = [{
-    name: 'Score',
+    name: t('portal.common.score'),
     data: analytics.goalAreaBreakdown.map(item => item.percentage)
   }];
 
@@ -218,12 +221,12 @@ const PortalCoachingAnalytics = () => {
             className="mb-4 -ml-2"
           >
             <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Sessions
+            {t('portal.common.backToSessions')}
           </Button>
 
-          <h1 className="text-3xl sm:text-4xl font-light mb-2">Your Teaching Journey</h1>
+          <h1 className="text-3xl sm:text-4xl font-light mb-2">{t('portal.analytics.title')}</h1>
           <p className="text-muted-foreground">
-            Track your progress and identify areas for growth
+            {t('portal.analytics.subtitle')}
           </p>
         </div>
 
@@ -232,7 +235,7 @@ const PortalCoachingAnalytics = () => {
           <div className="bg-white rounded-lg p-6 shadow-sm border border-border">
             <div className="flex items-center gap-2 mb-2">
               <Calendar className="w-5 h-5 text-accent" />
-              <span className="text-sm text-muted-foreground">Total Sessions</span>
+              <span className="text-sm text-muted-foreground">{t('portal.common.totalSessions')}</span>
             </div>
             <div className="text-3xl font-bold text-foreground">
               {analytics.insights.totalSessions}
@@ -242,28 +245,28 @@ const PortalCoachingAnalytics = () => {
           <div className="bg-white rounded-lg p-6 shadow-sm border border-border">
             <div className="flex items-center gap-2 mb-2">
               <TrendingUp className="w-5 h-5 text-accent" />
-              <span className="text-sm text-muted-foreground">Average Score</span>
+              <span className="text-sm text-muted-foreground">{t('portal.common.averageScore')}</span>
             </div>
             <div className="text-3xl font-bold text-foreground">
-              {analytics.insights.averageScore.toFixed(1)}%
+              {formatDecimal(analytics.insights.averageScore, lang, 1)}%
             </div>
           </div>
 
           <div className="bg-white rounded-lg p-6 shadow-sm border border-border">
             <div className="flex items-center gap-2 mb-2">
               <Award className="w-5 h-5 text-green-600" />
-              <span className="text-sm text-muted-foreground">Improvement</span>
+              <span className="text-sm text-muted-foreground">{t('portal.analytics.improvement')}</span>
             </div>
             <div className="text-3xl font-bold text-green-600">
-              +{analytics.insights.improvement.toFixed(1)}%
+              +{formatDecimal(analytics.insights.improvement, lang, 1)}%
             </div>
-            <p className="text-xs text-muted-foreground mt-1">Since first session</p>
+            <p className="text-xs text-muted-foreground mt-1">{t('portal.analytics.sinceFirst')}</p>
           </div>
 
           <div className="bg-white rounded-lg p-6 shadow-sm border border-border">
             <div className="flex items-center gap-2 mb-2">
               <Target className="w-5 h-5 text-accent" />
-              <span className="text-sm text-muted-foreground">Strongest Area</span>
+              <span className="text-sm text-muted-foreground">{t('portal.analytics.strongestArea')}</span>
             </div>
             <div className="text-lg font-semibold text-foreground leading-tight">
               {analytics.insights.bestGoalArea}
@@ -273,7 +276,7 @@ const PortalCoachingAnalytics = () => {
 
         {/* Score Trend Over Time */}
         <div className="bg-white rounded-lg p-6 shadow-sm border border-border mb-8">
-          <h2 className="text-2xl font-light mb-6">Score Progress Over Time</h2>
+          <h2 className="text-2xl font-light mb-6">{t('portal.analytics.scoreProgress')}</h2>
           <Chart
             options={scoreTrendOptions}
             series={scoreTrendSeries}
@@ -284,7 +287,7 @@ const PortalCoachingAnalytics = () => {
 
         {/* Goal Area Breakdown */}
         <div className="bg-white rounded-lg p-6 shadow-sm border border-border mb-8">
-          <h2 className="text-2xl font-light mb-6">Performance by Goal Area</h2>
+          <h2 className="text-2xl font-light mb-6">{t('portal.analytics.byGoalArea')}</h2>
           <Chart
             options={goalBreakdownOptions}
             series={goalBreakdownSeries}
@@ -295,18 +298,18 @@ const PortalCoachingAnalytics = () => {
 
         {/* Detailed Goal Analysis */}
         <div className="bg-white rounded-lg p-6 shadow-sm border border-border mb-8">
-          <h2 className="text-2xl font-light mb-6">Detailed Goal Breakdown</h2>
+          <h2 className="text-2xl font-light mb-6">{t('portal.analytics.goalBreakdown')}</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {analytics.goalAreaBreakdown.map((goal, index) => (
               <div key={index} className="p-4 bg-secondary rounded-lg">
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="font-semibold text-foreground">{goal.name}</h3>
                   <span className="text-2xl font-bold text-accent">
-                    {goal.percentage.toFixed(1)}%
+                    {formatDecimal(goal.percentage, lang, 1)}%
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-sm text-muted-foreground mb-2">
-                  <span>Score: {goal.score}/{goal.maxScore}</span>
+                  <span>{t('portal.analytics.goalScore', { score: goal.score, max: goal.maxScore })}</span>
                 </div>
                 <div className="w-full bg-background rounded-full h-2">
                   <div 
@@ -326,10 +329,13 @@ const PortalCoachingAnalytics = () => {
               <Target className="w-6 h-6 text-accent" />
             </div>
             <div className="flex-1">
-              <h3 className="text-xl font-semibold mb-2">Recommended Focus Area</h3>
+              <h3 className="text-xl font-semibold mb-2">{t('portal.analytics.focusTitle')}</h3>
               <p className="text-foreground mb-4">
-                Based on your recent sessions, we recommend focusing on <strong>{analytics.insights.focusArea}</strong>. 
-                This area shows the most opportunity for improvement and can have a significant impact on your overall teaching effectiveness.
+                <Trans
+                  i18nKey="portal.analytics.focusBody"
+                  values={{ area: analytics.insights.focusArea }}
+                  components={{ strong: <strong /> }}
+                /> 
               </p>
               {channel.chatUrl && (
                 <Button asChild className="bg-accent hover:bg-accent/90">
@@ -338,7 +344,7 @@ const PortalCoachingAnalytics = () => {
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    Get Coaching on This Area
+                    {t('portal.analytics.getCoaching')}
                   </a>
                 </Button>
               )}

@@ -2,10 +2,10 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { isPortalTarget } from "@/lib/runtime";
+import { isPortalOnlyBuild, isPortalTarget } from "@/lib/runtime";
 import Index from "./pages/Index";
 import HowItWorks from "./pages/HowItWorks";
 import NotFound from "./pages/NotFound";
@@ -34,6 +34,8 @@ const App = () => {
   const { i18n } = useTranslation();
   // A `portal.` subdomain or the native app (src/lib/runtime.ts).
   const isPortalSubdomain = isPortalTarget();
+  // VITE_PORTAL_ONLY: no marketing site at all; its pages go to the portal login.
+  const isPortalOnly = isPortalOnlyBuild();
 
   useEffect(() => {
     // Update the lang attribute on the HTML element
@@ -68,7 +70,10 @@ const App = () => {
             {/* "/" is every app launch: send a signed-in teacher to their
                 session (PortalRoot), not straight to the login form. */}
             <Route path="/" element={isPortalSubdomain ? <PortalRoot /> : <Index />} />
-            <Route path="/how-it-works" element={<HowItWorks />} />
+            <Route
+              path="/how-it-works"
+              element={isPortalOnly ? <Navigate to="/portal/login" replace /> : <HowItWorks />}
+            />
             
             {/* Portal Routes */}
           <Route path="/portal/setup/:token" element={<PortalSetup />} />

@@ -19,16 +19,38 @@
  * @param {boolean} [opts.isNative]  running inside a Capacitor native shell
  * @param {string}  [opts.appTarget] explicit build-time target: 'app' | 'web'
  * @param {string}  [opts.hostname]  window.location.hostname (web fallback)
+ * @param {boolean} [opts.portalOnly] build serves only the portal (VITE_PORTAL_ONLY, see resolvePortalOnly)
  * @returns {boolean}
  */
-function resolveIsPortal({ isNative = false, appTarget, hostname = '' } = {}) {
+function resolveIsPortal({ isNative = false, appTarget, hostname = '', portalOnly = false } = {}) {
   // In a native shell there is no marketing site — the app IS the portal.
   if (isNative) return true;
   if (appTarget === 'app') return true;
+  // A portal-only deployment (e.g. on a platform hostname with no `portal.`
+  // subdomain) has no marketing site either.
+  if (portalOnly === true) return true;
 
   // Web: a `portal.` subdomain serves the portal. Anchored so hosts that
   // merely contain "portal." (e.g. myportal.example.com) don't match.
   return hostname.startsWith('portal.');
+}
+
+/**
+ * Is this a portal-only build (VITE_PORTAL_ONLY)?
+ *
+ * A deployment served from a host that is not a `portal.` subdomain (a
+ * platform-assigned hostname, say) would otherwise show the public marketing
+ * site at "/". With the flag on, "/" is the portal's entry and the marketing
+ * pages are not served. Only an explicit "true"/"1"/"yes" turns it on; anything
+ * else (unset, empty, "false", a typo) keeps today's behaviour.
+ *
+ * @param {unknown} raw the env value as Vite exposes it (a string, or undefined)
+ * @returns {boolean}
+ */
+function resolvePortalOnly(raw) {
+  if (raw === true) return true;
+  if (typeof raw !== 'string') return false;
+  return ['true', '1', 'yes'].includes(raw.trim().toLowerCase());
 }
 
 /**
@@ -188,4 +210,4 @@ function stripTrailingSlash(url) {
   return url.replace(/\/+$/, '');
 }
 
-module.exports = { resolveIsPortal, resolveApiBaseUrl, resolveOtaUrl };
+module.exports = { resolveIsPortal, resolvePortalOnly, resolveApiBaseUrl, resolveOtaUrl };

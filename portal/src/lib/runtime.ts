@@ -6,7 +6,7 @@
  * testable without a DOM, and there is exactly one place that knows how to
  * detect "am I in the app".
  */
-import { resolveIsPortal, resolveApiBaseUrl } from './app-target.cjs';
+import { resolveIsPortal, resolvePortalOnly, resolveApiBaseUrl } from './app-target.cjs';
 import { resolvePortalOrigin } from './app-links.cjs';
 
 /**
@@ -35,12 +35,18 @@ export function isNativePluginAvailable(name: string): boolean {
   return typeof cap?.isPluginAvailable === 'function' && cap.isPluginAvailable(name) === true;
 }
 
+/** Built to serve only the portal (VITE_PORTAL_ONLY): no marketing pages at all. */
+export function isPortalOnlyBuild(): boolean {
+  return resolvePortalOnly(import.meta.env.VITE_PORTAL_ONLY);
+}
+
 /** Should the portal render (vs the public marketing site)? */
 export function isPortalTarget(): boolean {
   return resolveIsPortal({
     isNative: isNativeApp(),
     appTarget: import.meta.env.VITE_APP_TARGET,
     hostname: typeof window !== 'undefined' ? window.location.hostname : '',
+    portalOnly: isPortalOnlyBuild(),
   });
 }
 

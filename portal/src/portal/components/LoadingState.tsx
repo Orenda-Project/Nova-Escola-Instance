@@ -1,18 +1,22 @@
+import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 
 interface LoadingStateProps {
   type?: 'card' | 'list' | 'table' | 'full';
   count?: number;
   className?: string;
+  /** Shown under the spinner of the full-page state; defaults to "Loading...". */
+  message?: string;
 }
 
-const LoadingState = ({ type = 'card', count = 3, className }: LoadingStateProps) => {
+const LoadingState = ({ type = 'card', count = 3, className, message }: LoadingStateProps) => {
+  const { t } = useTranslation();
   if (type === 'full') {
     return (
       <div className={cn("min-h-screen flex items-center justify-center", className)}>
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-          <p className="text-muted-foreground">Loading...</p>
+          <p className="text-muted-foreground">{message ?? t('portal.common.loading')}</p>
         </div>
       </div>
     );

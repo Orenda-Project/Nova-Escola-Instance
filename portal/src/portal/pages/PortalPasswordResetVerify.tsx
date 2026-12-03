@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -7,6 +8,7 @@ import { useToast } from '@/hooks/use-toast';
 import { auth } from '../services/api';
 import rumiLogo from '@/assets/rumi-logo-white.jpg';
 import { ArrowLeft, Eye, EyeOff } from 'lucide-react';
+import { requestErrorText } from '../lib/i18n-format';
 
 const PortalPasswordResetVerify = () => {
   const [code, setCode] = useState('');
@@ -17,6 +19,7 @@ const PortalPasswordResetVerify = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { toast } = useToast();
+  const { t, i18n } = useTranslation();
 
   const phoneNumber = location.state?.phoneNumber;
 
@@ -30,8 +33,8 @@ const PortalPasswordResetVerify = () => {
 
     if (!code.trim() || !newPassword.trim() || !confirmPassword.trim()) {
       toast({
-        title: "All Fields Required",
-        description: "Please fill in all fields",
+        title: t('portal.verify.allRequiredTitle'),
+        description: t('portal.verify.allRequiredDescription'),
         variant: "destructive"
       });
       return;
@@ -39,8 +42,8 @@ const PortalPasswordResetVerify = () => {
 
     if (code.length !== 6) {
       toast({
-        title: "Invalid Code",
-        description: "Reset code must be 6 digits",
+        title: t('portal.verify.invalidCodeTitle'),
+        description: t('portal.verify.invalidCodeDescription'),
         variant: "destructive"
       });
       return;
@@ -48,8 +51,8 @@ const PortalPasswordResetVerify = () => {
 
     if (newPassword !== confirmPassword) {
       toast({
-        title: "Passwords Don't Match",
-        description: "Please ensure both passwords match",
+        title: t('portal.verify.mismatchTitle'),
+        description: t('portal.verify.mismatchDescription'),
         variant: "destructive"
       });
       return;
@@ -57,8 +60,8 @@ const PortalPasswordResetVerify = () => {
 
     if (newPassword.length < 8) {
       toast({
-        title: "Password Too Short",
-        description: "Password must be at least 8 characters",
+        title: t('portal.verify.tooShortTitle'),
+        description: t('portal.common.passwordTooShort'),
         variant: "destructive"
       });
       return;
@@ -73,15 +76,15 @@ const PortalPasswordResetVerify = () => {
       await auth.resetPassword(newPassword);
       
       toast({
-        title: "Password Reset Successful",
-        description: "You can now login with your new password"
+        title: t('portal.verify.successTitle'),
+        description: t('portal.verify.successDescription')
       });
       
       navigate('/portal/login');
     } catch (error: any) {
       toast({
-        title: "Error",
-        description: error.response?.data?.error || "Failed to reset password",
+        title: t('portal.common.error'),
+        description: requestErrorText(i18n, 'portal.verify.resetFailed', error.response?.data?.error),
         variant: "destructive"
       });
     } finally {
@@ -96,20 +99,20 @@ const PortalPasswordResetVerify = () => {
           <div className="mb-6 text-center">
             <img 
               src={rumiLogo} 
-              alt="Rumi Logo" 
+              alt={t('portal.common.logoAltTitle')} 
               className="h-12 mx-auto mb-4"
             />
             <h1 className="text-2xl font-bold text-foreground mb-2">
-              Verify & Reset
+              {t('portal.verify.title')}
             </h1>
             <p className="text-sm text-muted-foreground">
-              Enter the 6-digit code sent to your chat with Rumi
+              {t('portal.verify.subtitle')}
             </p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <Label htmlFor="code">6-Digit Code</Label>
+              <Label htmlFor="code">{t('portal.verify.codeLabel')}</Label>
               <Input
                 id="code"
                 type="text"
@@ -123,12 +126,12 @@ const PortalPasswordResetVerify = () => {
             </div>
 
             <div>
-              <Label htmlFor="newPassword">New Password</Label>
+              <Label htmlFor="newPassword">{t('portal.verify.newPasswordLabel')}</Label>
               <div className="relative">
                 <Input
                   id="newPassword"
                   type={showPassword ? 'text' : 'password'}
-                  placeholder="Enter new password"
+                  placeholder={t('portal.verify.newPasswordPlaceholder')}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   disabled={loading}
@@ -145,11 +148,11 @@ const PortalPasswordResetVerify = () => {
             </div>
 
             <div>
-              <Label htmlFor="confirmPassword">Confirm Password</Label>
+              <Label htmlFor="confirmPassword">{t('portal.common.confirmPasswordLabel')}</Label>
               <Input
                 id="confirmPassword"
                 type={showPassword ? 'text' : 'password'}
-                placeholder="Confirm new password"
+                placeholder={t('portal.verify.confirmPlaceholder')}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 disabled={loading}
@@ -162,7 +165,7 @@ const PortalPasswordResetVerify = () => {
               className="w-full"
               disabled={loading}
             >
-              {loading ? "Resetting..." : "Reset Password"}
+              {loading ? t('portal.verify.submitting') : t('portal.verify.submit')}
             </Button>
 
             <Button
@@ -172,7 +175,7 @@ const PortalPasswordResetVerify = () => {
               onClick={() => navigate('/portal/reset-password')}
             >
               <ArrowLeft className="w-4 h-4 mr-2" />
-              Back
+              {t('portal.common.back')}
             </Button>
           </form>
         </div>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { ArrowLeft, ClipboardList } from 'lucide-react';
 import PortalLayout from '../components/PortalLayout';
 import LoadingState from '../components/LoadingState';
@@ -15,6 +16,7 @@ import type { CoachObservation } from '../types/portal';
  */
 const CoachTeacherDetail = () => {
   const { id } = useParams<{ id: string }>();
+  const { t } = useTranslation();
   const [teacher, setTeacher] = useState<{ name: string; schoolName: string | null } | null>(null);
   const [observations, setObservations] = useState<CoachObservation[]>([]);
   const [loading, setLoading] = useState(true);
@@ -47,7 +49,7 @@ const CoachTeacherDetail = () => {
       <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 max-w-7xl">
         <Link to="/portal/observe" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-6">
           <ArrowLeft className="w-4 h-4" />
-          My observations
+          {t('portal.observations.title')}
         </Link>
 
         {loading ? (
@@ -56,10 +58,10 @@ const CoachTeacherDetail = () => {
           <section className="bg-white rounded-lg p-6 shadow-sm border border-border">
             <p className="text-muted-foreground">
               {failure === 'denied'
-                ? 'This area is for coaches.'
+                ? t('portal.observations.coachesOnly')
                 : failure === 'unavailable'
-                  ? "This teacher's observations aren't available right now. Please try again later."
-                  : "This teacher isn't on your list."}
+                  ? t('portal.observations.teacherUnavailable')
+                  : t('portal.observations.notOnList')}
             </p>
           </section>
         ) : (
@@ -72,14 +74,14 @@ const CoachTeacherDetail = () => {
             <section className="bg-white rounded-lg shadow-sm border border-border overflow-hidden">
               <div className="p-6 pb-3 flex items-center gap-2">
                 <ClipboardList className="w-5 h-5 text-accent" />
-                <h2 className="text-lg font-medium">Past observations</h2>
+                <h2 className="text-lg font-medium">{t('portal.observations.past')}</h2>
                 <span className="text-sm text-muted-foreground">({observations.length})</span>
               </div>
               {observations.length === 0 ? (
                 <EmptyState
                   icon={ClipboardList}
-                  title="No observations yet"
-                  description="When you observe this teacher with /observe, the visit appears here."
+                  title={t('portal.observations.noneYet')}
+                  description={t('portal.observations.noneYetDescription')}
                 />
               ) : (
                 <ul className="divide-y divide-border">
