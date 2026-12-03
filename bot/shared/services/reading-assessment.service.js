@@ -5,6 +5,8 @@ const { logToFile } = require('../utils/logger');
 const { getClient } = require('./llm-client');
 const { OPENAI_API_KEY } = require('../utils/constants');
 
+const { isPortugueseReading } = require('./reading/reading-language');
+const { MESSAGES: READING_PT_BR_MESSAGES } = require('./reading/pt-br-reading-copy');
 const openai = getClient();
 
 /**
@@ -580,7 +582,8 @@ If this is a concurrent session (student number > 1), mention this is for "${stu
           en: "This reading assessment is already being processed or has expired. Please start a new assessment with /reading test",
           ur: "یہ reading assessment پہلے سے پروسیس ہو رہی ہے یا ختم ہو گئی ہے۔ براہ کرم /reading test کے ساتھ نیا assessment شروع کریں",
           ar: "هذا التقييم القرائي قيد المعالجة بالفعل أو انتهت صلاحيته. يرجى بدء تقييم جديد باستخدام /reading test",
-          es: "Esta evaluación de lectura ya está siendo procesada o ha caducado. Por favor, inicia una nueva evaluación con /reading test"
+          es: "Esta evaluación de lectura ya está siendo procesada o ha caducado. Por favor, inicia una nueva evaluación con /reading test",
+          'pt-BR': READING_PT_BR_MESSAGES.assessmentExpired
         };
 
         const userErrorMessage = errorMessages[userLanguage] || errorMessages.en;
@@ -617,7 +620,8 @@ If this is a concurrent session (student number > 1), mention this is for "${stu
 
       logToFile('✅ Audio info stored', { assessmentId: assessment.id });
 
-      // Send "analyzing" message
+      // Send "analyzing" message (fixed Portuguese copy on a pt-BR assessment)
+      const isPortuguese = isPortugueseReading(assessment.language) || isPortugueseReading(userLanguage);
       const analyzingPrompt = `Generate a brief message in language code "${userLanguage}" saying:
 1. We received the audio
 2. We're analyzing ${assessment.student_identifier}'s reading
@@ -625,14 +629,14 @@ If this is a concurrent session (student number > 1), mention this is for "${stu
 4. Use friendly, encouraging tone
 5. NO markdown`;
 
-      const analyzingResponse = await openai.chat.completions.create({
-        model: 'gpt-4o-mini',
-        messages: [{ role: 'user', content: analyzingPrompt }],
-        temperature: 0.3,
-        max_tokens: 100
-      });
-
-      const analyzingMessage = analyzingResponse.choices[0].message.content.trim();
+      const analyzingMessage = isPortuguese
+        ? READING_PT_BR_MESSAGES.analyzing(assessment.student_identifier)
+        : (await openai.chat.completions.create({
+          model: 'gpt-4o-mini',
+          messages: [{ role: 'user', content: analyzingPrompt }],
+          temperature: 0.3,
+          max_tokens: 100
+        })).choices[0].message.content.trim();
 
       await WhatsAppService.sendMessage(phoneNumber, analyzingMessage);
 

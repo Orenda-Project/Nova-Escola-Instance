@@ -1170,20 +1170,11 @@ async function handleTextMessage(message, from, messageBody, user = null) {
             hasImage: !!nextQuestion.imageUrl
           });
 
-          // Handle image questions (word-level comprehension)
-          if (nextQuestion.imageUrl && nextQuestion.buttons) {
-            await WhatsAppService.sendImageWithButtons(
-              from,
-              nextQuestion.imageUrl,
-              `Question ${nextQuestionIndex + 1}/${questions.length}: ${nextQuestion.question}`,
-              nextQuestion.buttons
-            );
-          } else {
-            await WhatsAppService.sendMessage(
-              from,
-              `Question ${nextQuestionIndex + 1}/${questions.length}: ${nextQuestion.question}`
-            );
-          }
+          // Image or text question, labelled in the assessment language
+          // ("Pergunta n/N" on pt-BR) — the same sender as the first question.
+          await require('../services/reading/analysis.service')._sendComprehensionQuestion(
+            from, nextQuestion, nextQuestionIndex + 1, questions.length, language
+          );
 
           logToFile('✅ Next comprehension question sent (text flow)', {
             questionIndex: nextQuestionIndex,
@@ -1226,7 +1217,12 @@ async function handleTextMessage(message, from, messageBody, user = null) {
           // Generate combined fluency + comprehension report
           const ReadingAnalysisService = require('../services/reading/analysis.service');
           try {
-            await ReadingAnalysisService.generateCombinedReport(assessmentId, from);
+            // (assessmentId, userId, phoneNumber, userLanguage) — this call used
+            // to pass the phone as the userId and no phone at all, so a typed
+            // final answer never got its report.
+            await ReadingAnalysisService.generateCombinedReport(
+              assessmentId, user.id, from, getForcedLanguage() || user.preferred_language || language
+            );
           } catch (reportError) {
             logToFile('❌ CRITICAL: Failed to generate combined report after comprehension completion', {
               assessmentId,
@@ -1235,7 +1231,9 @@ async function handleTextMessage(message, from, messageBody, user = null) {
             });
             await WhatsAppService.sendMessage(
               from,
-              'Sorry, there was an error generating the final report. Please contact support.\n\nمعذرت، رپورٹ بنانے میں خرابی آ گئی۔'
+              getForcedLanguage() === 'pt-BR'
+                ? READING_PT_BR_MESSAGES.reportFailed
+                : 'Sorry, there was an error generating the final report. Please contact support.\n\nمعذرت، رپورٹ بنانے میں خرابی آ گئی۔'
             );
           }
         }

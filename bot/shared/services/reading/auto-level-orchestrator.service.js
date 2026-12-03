@@ -18,6 +18,8 @@ const WhatsAppService = require('../whatsapp.service');
 const { logToFile } = require('../../utils/logger');
 const { getClient } = require('../llm-client');
 const { OPENAI_API_KEY } = require('../../utils/constants');
+const { isPortugueseReading, languagePin } = require('./reading-language');
+const PtBrCopy = require('./pt-br-reading-copy');
 
 const openai = getClient();
 
@@ -54,8 +56,12 @@ const LEVEL_NAMES = {
     sentences: 'جملے پڑھنا',
     paragraph: 'پیراگراف پڑھنا',
     story: 'کہانی پڑھنا'
-  }
+  },
+  'pt-BR': PtBrCopy.LEVEL_NAMES
 };
+
+/** The prompt pinned to the message language (a no-op for English and Urdu). */
+const pinned = (prompt, language) => `${prompt}${languagePin(language)}`;
 
 class AutoLevelOrchestratorService {
   /**
@@ -391,13 +397,17 @@ class AutoLevelOrchestratorService {
     const urduCommands = ['مکمل', 'ختم', 'بس', 'رک', 'پورا', 'ہو گیا', 'ہوگیا'];
 
     return englishCommands.some(cmd => normalizedText.includes(cmd)) ||
-           urduCommands.some(cmd => normalizedText.includes(cmd));
+           urduCommands.some(cmd => normalizedText.includes(cmd)) ||
+           PtBrCopy.FINISH_COMMANDS.some(cmd => normalizedText.includes(cmd));
   }
 
   /**
    * Generate welcome message for auto mode
    */
   static async generateWelcomeMessage(language) {
+    // Fixed Portuguese copy on a pt-BR assessment: no model call.
+    if (isPortugueseReading(language)) return PtBrCopy.MESSAGES.autoWelcome;
+
     const prompt = `Generate a brief, encouraging message in language code "${language}" explaining:
 1. This is an adaptive reading assessment that will find the student's reading level
 2. We'll start with a story passage
@@ -434,7 +444,7 @@ class AutoLevelOrchestratorService {
 
     const response = await openai.chat.completions.create({
       model: 'gpt-4o-mini',
-      messages: [{ role: 'user', content: prompt }],
+      messages: [{ role: 'user', content: pinned(prompt, language) }],
       temperature: 0.4,
       max_tokens: 200
     });
@@ -459,7 +469,7 @@ class AutoLevelOrchestratorService {
 
     const response = await openai.chat.completions.create({
       model: 'gpt-4o-mini',
-      messages: [{ role: 'user', content: prompt }],
+      messages: [{ role: 'user', content: pinned(prompt, language) }],
       temperature: 0.3,
       max_tokens: 150
     });
@@ -485,7 +495,7 @@ class AutoLevelOrchestratorService {
 
     const response = await openai.chat.completions.create({
       model: 'gpt-4o-mini',
-      messages: [{ role: 'user', content: prompt }],
+      messages: [{ role: 'user', content: pinned(prompt, language) }],
       temperature: 0.3,
       max_tokens: 180
     });
@@ -510,7 +520,7 @@ class AutoLevelOrchestratorService {
 
     const response = await openai.chat.completions.create({
       model: 'gpt-4o-mini',
-      messages: [{ role: 'user', content: prompt }],
+      messages: [{ role: 'user', content: pinned(prompt, language) }],
       temperature: 0.3,
       max_tokens: 180
     });
