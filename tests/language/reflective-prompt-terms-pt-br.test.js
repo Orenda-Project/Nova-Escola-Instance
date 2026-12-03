@@ -27,3 +27,11 @@ describe('subject terms in the reflective prompts', () => {
     expect(buildCorpusPrompt(profile)).toMatch(/SUBJECT-MATTER TERMS STAY IN ENGLISH/);
   });
 });
+
+// A live question 3 asked "o que você quer … perguntar a si mesma" — a feminine
+// form for a teacher whose gender Rumi does not know.
+test('pt-BR gender rule names reflexive forms and the neutral way to say them', () => {
+  const prompt = buildQuestionPrompt(3, CORPUS, resolveProfile('pt-BR'), 'Musha');
+  expect(prompt).toMatch(/a si mesma/);
+  expect(prompt).toMatch(/se perguntar/);
+});

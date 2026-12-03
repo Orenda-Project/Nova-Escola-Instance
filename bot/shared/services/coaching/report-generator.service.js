@@ -715,7 +715,13 @@ class ReportGeneratorService {
     }
 
     logToFile('Report transformer dispatched', { frameworkKey, hasPriorSessions });
-    const reportData = transformer(session, teacherName, analysisForTransformer, hasPriorSessions);
+    // The renderer is chosen by reportData.framework (renderer-registry.js). Only
+    // the MEWAKA transformer stamps it, so an OECD report reached the registry as
+    // "undefined" and was always drawn by the English PDFKit fallback.
+    const reportData = {
+      framework: frameworkKey,
+      ...transformer(session, teacherName, analysisForTransformer, hasPriorSessions),
+    };
 
     // Attach the inputs the hero renderer needs so it can reach them off
     // reportData (the PDFKit / HTML renderers ignore these). Kept as
