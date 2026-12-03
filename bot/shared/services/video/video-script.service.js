@@ -62,6 +62,31 @@ function applyStyleToPrompts(slides, style) {
   }));
 }
 
+/**
+ * The English preprocessor (makeVoiceoverSpeakable) writes symbols and maths
+ * as ENGLISH words and splits accented hyphenated words, so it runs only for an
+ * English video. Other languages reach the voice as written; the Soniox path
+ * speaks symbols in the target language (tts/languages.js).
+ * @param {string} [language]
+ * @returns {boolean}
+ */
+function isEnglishVideo(language) {
+  return !language || String(language).toLowerCase().split('-')[0] === 'en';
+}
+
+// The language image labels are written in, and an example label in it.
+const LABEL_LANGUAGES = {
+  en: { name: 'English', example: 'Gravitational Pull', short: 'Gravity' },
+  'pt-BR': { name: 'Brazilian Portuguese', example: 'Atração gravitacional', short: 'Gravidade' },
+  es: { name: 'Spanish', example: 'Atracción gravitatoria', short: 'Gravedad' },
+  ur: { name: 'Urdu', example: 'کشش ثقل', short: 'کشش ثقل' },
+  ar: { name: 'Arabic', example: 'الجاذبية', short: 'الجاذبية' }
+};
+
+function labelLanguage(language) {
+  return LABEL_LANGUAGES[language] || { name: 'the same language as the narration', example: '<label>', short: '<label>' };
+}
+
 class VideoScriptService {
 
   /**
@@ -90,8 +115,10 @@ class VideoScriptService {
       for (let i = 0; i < slides.length; i++) {
         const slide = slides[i];
 
-        // Make narration speakable for TTS
-        const speakableText = makeVoiceoverSpeakable(slide.narration, 'math');
+        // Make narration speakable for TTS (English only, see isEnglishVideo)
+        const speakableText = isEnglishVideo(language)
+          ? makeVoiceoverSpeakable(slide.narration, 'math')
+          : slide.narration;
 
         const { audioUrl, duration } = await this.generateVoiceover(
           speakableText,
@@ -191,6 +218,7 @@ Avoid war/military metaphors (post-war sensitivity).`
     };
 
     const langName = languageNames[language] || 'English';
+    const label = labelLanguage(language);
 
     // ISSUE #14: Build customization instruction if user provided focus preference
     const customizationInstruction = customization
@@ -286,9 +314,10 @@ TAG PLACEMENT RULES:
 
 === CRITICAL RULES FOR IMAGE PROMPTS ===
 - startPrompt: Describe WHAT elements and WHERE positioned (left/center/right) - NO colors or style keywords
-- endPrompt: Describe ONLY what CHANGES - "Moon moves closer", "Label 'Gravity' appears"
+- endPrompt: Describe ONLY what CHANGES - "Moon moves closer", "Label '${label.short}' appears"
   - ALWAYS start with "Keep same layout."
   - DO NOT repeat the full scene description
+- Any label text in endPrompt MUST be written in ${label.name}, in single quotes, at most 3 words. The image model draws exactly that text, so never write a label in another language.
 
 === VISUAL CONSISTENCY (ISSUE #32) ===
 To prevent text morphing during animation:
@@ -299,7 +328,7 @@ To prevent text morphing during animation:
 EXAMPLE (correct - no forbidden phrases):
 narration: "[enthusiastic teacher voice] Gravity is one of the most powerful forces in our universe! [pause] Let's see how it works between Earth and Moon."
 startPrompt: "Earth as large globe on left third. Moon as smaller sphere on far right. Large space between them. Lower portion clear."
-endPrompt: "Keep same layout. Moon moves closer to Earth (center-right). Curved dotted line showing orbit path. Label 'Gravitational Pull' appears at bottom."
+endPrompt: "Keep same layout. Moon moves closer to Earth (center-right). Curved dotted line showing orbit path. Label '${label.example}' appears at bottom."
 
 Also generate 3-4 "Did You Know?" fun facts about the topic. These will be sent to users during the video generation wait (7-10 min). Each fact should be:
 - Surprising or "wow" worthy

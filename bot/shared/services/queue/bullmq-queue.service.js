@@ -198,7 +198,10 @@ class BullMQQueueService {
   async queueVideoJob(videoRequestId, jobType, payload = {}) {
     const correlationId = getCurrentCorrelationId();
     const envelope = { videoRequestId, jobType, payload, correlationId, queuedAt: new Date().toISOString(), version: '1.0' };
-    const id = await this._add('video', envelope, { jobId: `${videoRequestId}-${jobType}` });
+    // A retry / recovery carries a dedupNonce: without it BullMQ ignores the add
+    // as a duplicate of the job still in its active set (see dedup-variant.js).
+    const variant = dedupVariant(payload);
+    const id = await this._add('video', envelope, { jobId: `${videoRequestId}-${jobType}${variant ? `-${variant}` : ''}` });
     logToFile('📤 Video job queued (bullmq)', { videoRequestId, jobType, jobId: id });
     return id;
   }

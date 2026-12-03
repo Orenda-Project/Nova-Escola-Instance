@@ -56,6 +56,12 @@ file is unavailable"* at the animation step. If it still fails, confirm `R2_ACCE
 | `UPLIFT_API_KEY` | TTS (other languages) |
 | `VIDEO_GENERATION_ENABLED` | Feature flag |
 | `VIDEO_DAILY_LIMIT` | Per-user rate limit |
+| `VIDEO_ANIMATION_MAX_POLLS` | 5-second polls to wait per Kling clip (default 150 = 12.5 min) |
+| `VIDEO_WATERMARK_TEXT` | Watermark text; empty = the default in the video's language |
+
+On `QUEUE_DRIVER=bullmq` the worker always polls the `rumi-video` queue (no `SQS_VIDEO_QUEUE_URL` needed).
+The worker owns retries: a failed attempt re-queues itself once (with a `dedupNonce`, so the queue does not
+drop it as a duplicate) and the final failure sends one apology in the video's language.
 
 No public-URL var is needed — presigned URLs cover provider access.
 

@@ -150,12 +150,14 @@ class SQSCoachingWorker {
   async processNextBatch(maxMessages) {
     try {
       // Poll main + (optional) video + (optional) quiz queues in parallel.
-      const hasVideoQueue = !!process.env.SQS_VIDEO_QUEUE_URL;
+      // BullMQ always routes video jobs to its own video queue (bullmq-queue.service
+      // queueVideoJob), so it is polled with or without SQS_VIDEO_QUEUE_URL.
+      const isBullmq = String(process.env.QUEUE_DRIVER || '').toLowerCase() === 'bullmq';
+      const hasVideoQueue = !!process.env.SQS_VIDEO_QUEUE_URL || isBullmq;
       // BullMQ always routes quiz_* jobs to its own quiz queue (see
       // bullmq-queue.service queueJob), so it is polled with or without
       // SQS_QUIZ_QUEUE_URL; on SQS they ride the main queue unless it is set.
-      const hasQuizQueue = !!process.env.SQS_QUIZ_QUEUE_URL
-        || String(process.env.QUEUE_DRIVER || '').toLowerCase() === 'bullmq';
+      const hasQuizQueue = !!process.env.SQS_QUIZ_QUEUE_URL || isBullmq;
 
       // Reserve 1 slot for each dedicated queue that's configured.
       const dedicated = (hasVideoQueue ? 1 : 0) + (hasQuizQueue ? 1 : 0);
@@ -922,6 +924,13 @@ async function recoverStaleLessonPlanRequests() {
 // VIDEO GENERATION RECOVERY (Issue #38)
 // ============================================================================
 
+// A video request still 'processing' this long after it started was lost (a
+// deploy killed its worker). It must stay above the longest legitimate run:
+// images (~4 min) + a slow Kling clip (VIDEO_ANIMATION_MAX_POLLS, 12.5 min by
+// default) + assembly. At 12 min a slow but healthy run could be re-queued and
+// rendered twice. Matches the BullMQ driver's 30-min job lock.
+const VIDEO_STALE_THRESHOLD_MINUTES = 30;
+
 /**
  * Recover stale video generation requests
  * Re-queues requests that were stuck in 'processing' state due to deployment
@@ -930,12 +939,12 @@ async function recoverStaleLessonPlanRequests() {
  */
 async function recoverStaleVideoRequests() {
   const MAX_RETRIES = 3;
-  const STALE_THRESHOLD_MINUTES = 12; // Video gen takes ~10 min, so 12 min = definitely stale (reduced from 15)
+  const STALE_THRESHOLD_MINUTES = VIDEO_STALE_THRESHOLD_MINUTES;
 
   try {
     logToFile('Checking for stale video requests...');
 
-    // Get video requests stuck in processing for > 12 minutes
+    // Get video requests stuck in processing past the stale threshold
     const staleThreshold = new Date(Date.now() - STALE_THRESHOLD_MINUTES * 60 * 1000).toISOString();
 
     const { data: staleRequests, error } = await supabase
@@ -976,11 +985,12 @@ async function recoverStaleVideoRequests() {
           // #startGeneration, which stores it.
           if (request.recipient_identifier) {
             const apologyMessages = {
-              en: "I'm sorry, there was a problem creating your video about \"" + request.topic + "\". Please try again by sending /video.",
-              ur: "معذرت، آپ کی ویڈیو \"" + request.topic + "\" بنانے میں مسئلہ ہوا۔ براہ کرم /video بھیج کر دوبارہ کوشش کریں۔",
-              ar: "عذراً، حدثت مشكلة في إنشاء الفيديو عن \"" + request.topic + "\". يرجى المحاولة مرة أخرى بإرسال /video.",
-              es: "Lo siento, hubo un problema al crear tu video sobre \"" + request.topic + "\". Por favor intenta de nuevo enviando /video.",
-              'pt-BR': "Desculpe, houve um problema ao criar o seu vídeo sobre \"" + request.topic + "\". Tente de novo enviando /video."
+              // /video opens the Student Video Library, not the generator: point to the menu.
+              en: "I'm sorry, there was a problem creating your video about \"" + request.topic + "\". Please try again: open the menu and choose \"AI Video Generation\".",
+              ur: "معذرت، آپ کی ویڈیو \"" + request.topic + "\" بنانے میں مسئلہ ہوا۔ براہ کرم مینو سے دوبارہ کوشش کریں۔",
+              ar: "عذراً، حدثت مشكلة في إنشاء الفيديو عن \"" + request.topic + "\". يرجى المحاولة مرة أخرى من القائمة.",
+              es: "Lo siento, hubo un problema al crear tu video sobre \"" + request.topic + "\". Por favor intenta de nuevo desde el menú.",
+              'pt-BR': "Desculpe, houve um problema ao criar o seu vídeo sobre \"" + request.topic + "\". Tente de novo: abra o menu e escolha “Vídeos com IA”."
             };
             await WhatsAppService.sendMessage(
               request.recipient_identifier,
@@ -1036,7 +1046,11 @@ async function recoverStaleVideoRequests() {
               topic: request.topic,
               language: request.language,
               customization: request.customization,
-              style: request.style
+              style: request.style,
+              // A distinct identity: under BullMQ the lost job still sits in the
+              // active set under `${id}-video_generation`, and an add with that
+              // id is silently ignored.
+              dedupNonce: `recover-${currentRetryCount + 1}`
             }
           );
 
@@ -1292,6 +1306,6 @@ if (require.main === module) {
 
 // Export for testing
 module.exports = {
-  SQSCoachingWorker, WORKER_ID, startWorker, installProcessHandlers, recoverStaleVideoRequests, runDebriefRetrySweep, worker,
+  SQSCoachingWorker, WORKER_ID, startWorker, installProcessHandlers, recoverStaleVideoRequests, VIDEO_STALE_THRESHOLD_MINUTES, runDebriefRetrySweep, worker,
   teacherNudgesSweepMs,
 };

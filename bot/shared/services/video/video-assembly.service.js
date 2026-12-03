@@ -59,7 +59,12 @@ class VideoAssemblyService {
       const VideoSessionService = require('./video-session.service');
       const messages = VideoSessionService.getProgressMessages(language);
 
-      await WhatsAppService.sendDocument(from, pdfPath, 'slides.pdf', messages.pdfReady);
+      const pdfSent = await WhatsAppService.sendDocument(from, pdfPath, 'slides.pdf', messages.pdfReady);
+      if (pdfSent === false) {
+        // Not recorded as sent, so a retry of this request sends it again.
+        logToFile('PDF was not delivered (channel refused it)', { videoRequestId, from });
+        return null;
+      }
       logToFile('PDF sent to user immediately after images', { videoRequestId, from, pdfUrl: redactUrl(pdfUrl) });
 
       return pdfUrl;
@@ -113,7 +118,8 @@ class VideoAssemblyService {
       const VideoWatermarkService = require('./video-watermark.service');
       const watermarkResult = await VideoWatermarkService.addWatermark(
         mergedVideoPath,
-        finalVideoPath
+        finalVideoPath,
+        { language }
       );
 
       if (!watermarkResult.success) {
@@ -171,15 +177,28 @@ class VideoAssemblyService {
       // Prefer the durable R2 URL already uploaded above — avoids a wasted
       // raw-buffer upload whenever it succeeded, and sidesteps every
       // channel's own per-upload size limits (e.g. Discord's ~8MB safe
-      // ceiling on a bot DM channel). Only fall back to the raw-buffer
-      // sendVideo() when R2 upload failed after all retries (finalVideoUrl
-      // is null in that case).
+      // ceiling on a bot DM channel). Fall back to the raw-buffer sendVideo()
+      // when R2 upload failed after all retries (finalVideoUrl is null) or
+      // the channel refused the URL send.
+      // Every channel driver reports a refused send by returning false (the
+      // Matrix one never throws): a refused URL send falls back to uploading
+      // the file itself, and a video refused both ways is a failed request.
+      let delivered = false;
+      let deliveredViaUrl = false;
       if (finalVideoUrl) {
-        await WhatsAppService.sendVideoFromUrl(from, finalVideoUrl, messages.complete);
-      } else {
-        await WhatsAppService.sendVideo(from, fs.readFileSync(finalVideoPath), tempDir, messages.complete);
+        deliveredViaUrl = (await WhatsAppService.sendVideoFromUrl(from, finalVideoUrl, messages.complete)) !== false;
+        delivered = deliveredViaUrl;
+        if (!delivered) {
+          logToFile('Video send from URL refused, uploading the file instead', { videoRequestId, from });
+        }
       }
-      logToFile('Video sent to user', { videoRequestId, from, deliveredViaUrl: Boolean(finalVideoUrl) });
+      if (!delivered) {
+        delivered = (await WhatsAppService.sendVideo(from, fs.readFileSync(finalVideoPath), tempDir, messages.complete)) !== false;
+      }
+      if (!delivered) {
+        throw new Error('Video delivery failed: the channel refused the video');
+      }
+      logToFile('Video sent to user', { videoRequestId, from, deliveredViaUrl });
 
       // Issue #7: Send portal prompt after video delivery (using user's preferred language)
       const userPreferredLanguage = userId ? await getUserLanguage(userId) : language;
@@ -260,10 +279,8 @@ class VideoAssemblyService {
         })
         .eq('id', videoRequestId);
 
-      // Notify user of failure
-      await WhatsAppService.sendMessage(from,
-        "Sorry, there was an error generating your video. Please try again later."
-      );
+      // The teacher is told by the worker, which owns retries and sends one
+      // apology in the video's language (video-generation.worker.js).
 
       // Issue #45: Clean up temp files even on error to prevent storage exhaustion
       this.cleanup(tempDir);

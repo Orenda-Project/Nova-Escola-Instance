@@ -439,6 +439,7 @@ function extractKeyFromUrl(url) {
  * @param {string} videoRequestId - Video request UUID
  * @param {string} filename - Filename with extension (e.g., "slide_1.mp3")
  * @returns {Promise<string>} Public R2 URL
+ * @throws the last upload error when every retry fails
  */
 async function uploadVideoAsset(filePathOrBuffer, videoRequestId, filename) {
   const { logToFile } = require('../utils/logger');
@@ -528,17 +529,14 @@ async function uploadVideoAsset(filePathOrBuffer, videoRequestId, filename) {
     }
   }
 
-  // Fallback: return local path if all retries fail
-  logToFile('R2 upload failed after retries, using local path', {
+  // Never hand back the local /tmp path as if it were the uploaded URL: a
+  // caller would send it as a media URL (the Matrix relay refuses local paths)
+  // or store it. Every caller has its own fallback for a thrown error.
+  logToFile('R2 upload failed after retries', {
     videoRequestId,
     filename,
     error: lastError?.message
   });
-
-  // If input was a path, return it as fallback; otherwise throw
-  if (typeof filePathOrBuffer === 'string') {
-    return filePathOrBuffer;
-  }
   throw lastError;
 }
 

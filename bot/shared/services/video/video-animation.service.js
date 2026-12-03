@@ -18,6 +18,17 @@ const path = require('path');
 const KIE_API_KEY = process.env.KIE_API_KEY;
 const KIE_API_URL = 'https://api.kie.ai/api/v1/jobs';
 
+// How long a Kling clip is waited for: polls x 5 s. A 10-second Kling 2.1 Pro
+// clip often takes well over 5 minutes on Kie.ai, so the default is 150 polls
+// (12.5 minutes). Read per call so a variable change plus a restart applies.
+const POLL_INTERVAL_MS = 5000;
+const DEFAULT_MAX_POLLS = 150;
+
+function animationMaxPolls() {
+  const parsed = parseInt(process.env.VIDEO_ANIMATION_MAX_POLLS, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_MAX_POLLS;
+}
+
 class VideoAnimationService {
 
   /**
@@ -291,7 +302,7 @@ class VideoAnimationService {
    */
   static async pollAndCompleteVideo(taskId, videoRequestId, slideId, supabase) {
     const filename = `slide_${slideId}_video`;
-    const ephemeralUrl = await this.pollForCompletion(taskId, 60, 5000);
+    const ephemeralUrl = await this.pollForCompletion(taskId, animationMaxPolls(), POLL_INTERVAL_MS);
 
     // Download video locally (needed for FFmpeg assembly)
     const localPath = await this.downloadVideoForAssembly(ephemeralUrl, videoRequestId, slideId);
