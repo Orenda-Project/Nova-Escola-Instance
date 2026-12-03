@@ -7,6 +7,24 @@
  */
 
 const { logToFile } = require('../../utils/logger');
+const { localized } = require('./exam-checker.copy');
+
+/**
+ * A question number as grading compares it: "Q1", "q.1", "Question 1", "1)"
+ * and "1" all become "1"; "1(a)" becomes "1a". Same rule as
+ * GradingService._normalizeQuestionId, so a scheme id "Q<n>" finds question n
+ * on every student's page.
+ * @param {*} value
+ * @returns {string}
+ */
+function normalizeQuestionNumber(value) {
+  return String(value ?? '').toLowerCase().replace(/[^a-z0-9]/g, '').replace(/^(question|q)(?=\d)/, '');
+}
+
+/** Numbers first in numeric order (2 before 10), then anything else. */
+function compareQuestionNumbers(a, b) {
+  return String(a).localeCompare(String(b), undefined, { numeric: true });
+}
 
 // Question type patterns
 const QUESTION_TYPE_PATTERNS = {
@@ -74,49 +92,73 @@ class QuestionDetectorService {
   }
 
   /**
-   * Detect students from OCR pages
+   * Detect students from OCR pages.
+   *
+   * A page with a readable name belongs to that student. A page without one
+   * still belongs to someone: it is the previous page's student when it
+   * carries on that student's question numbering (Q6-Q10 after Q1-Q5, or a
+   * page with no questions read), otherwise a new student labelled
+   * "Student 1", "Student 2"… ("Estudante 1"… in pt-BR). Without this, a class
+   * set photographed with no names graded nobody.
    * @param {Array} pages - OCR page results
    * @returns {Array} Detected students
    */
   static _detectStudents(pages) {
     const studentMap = new Map();
+    let previous = null; // { student, numbers:Set }
+    let unnamedCount = 0;
+
+    const addPage = (key, makeStudent, page) => {
+      if (!studentMap.has(key)) {
+        studentMap.set(key, { student: { ...makeStudent(), pageNumbers: [page.pageNumber] }, numbers: new Set() });
+      } else {
+        studentMap.get(key).student.pageNumbers.push(page.pageNumber);
+      }
+      const entry = studentMap.get(key);
+      this._pageQuestionNumbers(page).forEach((n) => entry.numbers.add(n));
+      previous = entry;
+    };
 
     for (const page of pages) {
       if (!page.success) continue;
 
       // Try to find student name from structured data
       if (page.studentName) {
-        const key = page.studentName.toLowerCase().trim();
-        if (!studentMap.has(key)) {
-          studentMap.set(key, {
-            name: page.studentName,
-            rollNumber: page.rollNumber,
-            pageNumbers: [page.pageNumber],
-            confidence: page.confidence || 0.7
-          });
-        } else {
-          studentMap.get(key).pageNumbers.push(page.pageNumber);
-        }
+        addPage(`name:${page.studentName.toLowerCase().trim()}`, () => ({
+          name: page.studentName,
+          rollNumber: page.rollNumber,
+          confidence: page.confidence || 0.7
+        }), page);
         continue;
       }
 
       // Try to extract from raw text
       const extracted = this._extractStudentFromText(page.rawText);
       if (extracted) {
-        const key = extracted.name.toLowerCase().trim();
-        if (!studentMap.has(key)) {
-          studentMap.set(key, {
-            ...extracted,
-            pageNumbers: [page.pageNumber],
-            confidence: 0.6
-          });
-        } else {
-          studentMap.get(key).pageNumbers.push(page.pageNumber);
-        }
+        addPage(`name:${extracted.name.toLowerCase().trim()}`, () => ({ ...extracted, confidence: 0.6 }), page);
+        continue;
       }
+
+      // No name: the previous student's next page, or a new unnamed student
+      const numbers = this._pageQuestionNumbers(page);
+      if (previous && numbers.every((n) => !previous.numbers.has(n))) {
+        previous.student.pageNumbers.push(page.pageNumber);
+        numbers.forEach((n) => previous.numbers.add(n));
+        continue;
+      }
+      unnamedCount += 1;
+      const label = localized('unnamedStudent', `Student ${unnamedCount}`, unnamedCount);
+      addPage(`unnamed:${unnamedCount}`, () => ({ name: label, rollNumber: null, confidence: 0.5, unnamed: true }), page);
     }
 
-    return Array.from(studentMap.values());
+    return Array.from(studentMap.values()).map((entry) => entry.student);
+  }
+
+  /** The normalized question numbers read on a page. */
+  static _pageQuestionNumbers(page) {
+    return (page.questions || [])
+      .map((q) => normalizeQuestionNumber(q.number))
+      .filter(Boolean);
   }
 
   /**
@@ -130,6 +172,7 @@ class QuestionDetectorService {
     // Common patterns for student names
     const namePatterns = [
       /name[:\s]+([A-Za-z\s]+?)(?:\n|roll|class|date)/i,
+      /nome[:\s]+([\p{L}\s'.-]+?)\s*(?:\n|turma|s[ée]rie|data|escola|$)/iu,  // Portuguese
       /student[:\s]+([A-Za-z\s]+?)(?:\n|roll|class)/i,
       /نام[:\s]+([^\n]+)/,  // Urdu
     ];
@@ -168,35 +211,35 @@ class QuestionDetectorService {
    * @returns {Array} Detected questions with types
    */
   static _detectQuestions(pages) {
+    // Each question's id is its own number ("Q3" for question 3), never a
+    // count across pages: with two students a running count made the second
+    // student's Q1 "Q4", and grading filed answers under the wrong questions.
     const allQuestions = [];
-    let questionCounter = 1;
 
     for (const page of pages) {
       if (!page.success) continue;
 
       // Use pre-parsed questions if available
       if (page.questions && page.questions.length > 0) {
-        for (const q of page.questions) {
+        page.questions.forEach((q, index) => {
+          const number = normalizeQuestionNumber(q.number) || String(index + 1);
           allQuestions.push({
-            id: `Q${questionCounter}`,
-            number: q.number || questionCounter,
+            id: `Q${number}`,
+            number,
             text: q.questionText || '',
             type: this._detectQuestionType(q.questionText || ''),
             studentAnswer: q.studentAnswer || '',
             pageNumber: page.pageNumber,
             confidence: q.confidence || 0.7
           });
-          questionCounter++;
-        }
+        });
         continue;
       }
 
       // Parse questions from raw text
       const parsedQuestions = this._parseQuestionsFromRawText(page.rawText, page.pageNumber);
       for (const q of parsedQuestions) {
-        q.id = `Q${questionCounter}`;
-        allQuestions.push(q);
-        questionCounter++;
+        allQuestions.push({ ...q, id: `Q${q.number}`, number: String(q.number) });
       }
     }
 
@@ -278,21 +321,27 @@ class QuestionDetectorService {
   }
 
   /**
-   * Deduplicate similar questions
+   * One entry per question number: every student's page repeats the same
+   * questions. The reading with text wins over one without, then the more
+   * confident one.
    * @param {Array} questions - All detected questions
-   * @returns {Array} Deduplicated questions
+   * @returns {Array} Deduplicated questions, in question order
    */
   static _deduplicateQuestions(questions) {
     const seen = new Map();
+    const better = (q, current) => {
+      if (Boolean(q.text) !== Boolean(current.text)) return Boolean(q.text);
+      return q.confidence > current.confidence;
+    };
 
     for (const q of questions) {
-      const key = `${q.number}-${q.text?.substring(0, 50)}`;
-      if (!seen.has(key) || q.confidence > seen.get(key).confidence) {
-        seen.set(key, q);
+      const current = seen.get(q.id);
+      if (!current || better(q, current)) {
+        seen.set(q.id, q);
       }
     }
 
-    return Array.from(seen.values()).sort((a, b) => a.number - b.number);
+    return Array.from(seen.values()).sort((a, b) => compareQuestionNumbers(a.number, b.number));
   }
 }
 

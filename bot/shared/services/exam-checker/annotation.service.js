@@ -24,6 +24,9 @@ const PDFDocument = require('pdfkit');
 const { readExamFile, storeExamFile } = require('./exam-storage');
 const { logToFile } = require('../../utils/logger');
 const { redactUrl } = require('../../utils/redact-url');
+const { getForcedLanguage } = require('../../config/supported-languages');
+const { botName } = require('../../config/branding');
+const { localized } = require('./exam-checker.copy');
 
 // Register handwriting fonts
 const FONTS_DIR = path.join(__dirname, '../../../');
@@ -31,6 +34,9 @@ try {
   registerFont(path.join(FONTS_DIR, 'assets/fonts/Caveat-Regular.ttf'), { family: 'Caveat' });
   registerFont(path.join(FONTS_DIR, 'fonts/NotoNastaliqUrdu.ttf'), { family: 'NotoNastaliq' });
   registerFont(path.join(FONTS_DIR, 'shared/fonts/NotoNastaliqUrdu-Regular.ttf'), { family: 'NotoNastaliqUrdu' });
+  // The footer's font: a host with no system fonts (Railway's image) draws
+  // "sans-serif" as empty boxes.
+  registerFont(path.join(FONTS_DIR, 'shared/fonts/Lexend-Regular.ttf'), { family: 'Lexend' });
   logToFile('🎨 Annotation fonts registered successfully');
 } catch (fontError) {
   logToFile('⚠️ Font registration warning', { error: fontError.message });
@@ -130,7 +136,7 @@ class AnnotationService {
             marksAwarded: marksAwarded || 0,
             questionResults: pageQuestions,
             isFirstPage: i === 0,
-            language: session.language || 'en'
+            language: session.language || getForcedLanguage() || 'en'
           },
           session.id
         );
@@ -300,12 +306,24 @@ class AnnotationService {
   }
 
   /**
-   * Draw stars for good performance
+   * Draw stars for good performance — as shapes: the ⭐ glyph needs an emoji
+   * font, and a host with none draws it as a box.
    */
-  static _drawStars(ctx, count, x, y) {
-    ctx.font = '36px serif';
+  static _drawStars(ctx, count, x, y, size = 16) {
     ctx.fillStyle = COLORS.stars;
-    ctx.fillText('⭐'.repeat(count), x, y);
+    for (let s = 0; s < count; s++) {
+      const cx = x + size + s * size * 2.4;
+      ctx.beginPath();
+      for (let p = 0; p < 10; p++) {
+        const radius = p % 2 === 0 ? size : size * 0.45;
+        const angle = -Math.PI / 2 + (p * Math.PI) / 5;
+        const px = cx + radius * Math.cos(angle);
+        const py = y - size + radius * Math.sin(angle);
+        if (p === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
   }
 
   /**
@@ -350,9 +368,9 @@ class AnnotationService {
 
     // Branding text
     ctx.fillStyle = COLORS.muted;
-    ctx.font = '18px sans-serif';
+    ctx.font = '18px Lexend';
     ctx.textAlign = 'right';
-    ctx.fillText('Checked by Rumi AI', width - 20, height - 12);
+    ctx.fillText(localized('annotationFooter', `Checked by ${botName} AI`, botName), width - 20, height - 12);
   }
 
   /**

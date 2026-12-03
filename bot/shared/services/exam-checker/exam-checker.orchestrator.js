@@ -72,13 +72,15 @@ class ExamCheckerOrchestrator {
       const handlers = {
         [SESSION_STATES.IDLE]: () => this.handleStart(session, message, userId),
         [SESSION_STATES.COLLECTING_IMAGES]: () => this.handleImageCollection(session, message, userId),
-        [SESSION_STATES.PROCESSING_OCR]: () => this.handleOCRProcessing(session, userId),
+        // Reading, grading and delivery run once, from the step that starts
+        // them; a message that arrives meanwhile must not start them again.
+        [SESSION_STATES.PROCESSING_OCR]: () => this.handleStillWorking(),
         [SESSION_STATES.CONFIRMING_STUDENTS]: () => this.handleStudentConfirmation(session, message, userId),
         [SESSION_STATES.DETECTING_QUESTIONS]: () => this.handleQuestionDetection(session, message, userId),
         [SESSION_STATES.COLLECTING_ANSWERS]: () => this.handleAnswerCollection(session, message, userId),
         [SESSION_STATES.CONFIRMING_SCHEME]: () => this.handleSchemeConfirmation(session, message, userId),
-        [SESSION_STATES.GRADING]: () => this.handleGrading(session, userId),
-        [SESSION_STATES.DELIVERING_RESULTS]: () => this.handleDelivery(session, userId),
+        [SESSION_STATES.GRADING]: () => this.handleStillWorking(),
+        [SESSION_STATES.DELIVERING_RESULTS]: () => this.handleStillWorking(),
       };
 
       const handler = handlers[session.status];
@@ -98,12 +100,22 @@ class ExamCheckerOrchestrator {
    */
   static async handleStart(session, message, userId) {
     if (message.type !== 'image') {
-      return {
-        text: localized('sendPhotos', '📷 Send photos of student exams to get started!\n\nYou can send multiple images at once.'),
-      };
+      return this._sendPhotosPrompt();
     }
     // If image, delegate to image collection
     return this.handleImageCollection(session, message, userId);
+  }
+
+  /** The first step's question: photos, please. */
+  static _sendPhotosPrompt() {
+    return {
+      text: localized('sendPhotos', '📷 Send photos of student exams to get started!\n\nYou can send multiple images at once.'),
+    };
+  }
+
+  /** A message while the papers are being read, graded or sent. */
+  static handleStillWorking() {
+    return { text: localized('stillWorking', '⏳ I am still working on your exams. The results will arrive here shortly.') };
   }
 
   /**
@@ -114,8 +126,10 @@ class ExamCheckerOrchestrator {
 
     if (message.type === 'image') {
       // Add image to session
-      await ExamSessionService.addImage(session.id, message.mediaUrl);
-      const imageCount = (session.original_images?.length || 0) + 1;
+      // The count after this append: photos sent together are appended one
+      // at a time, so the copy in hand may already be behind.
+      const saved = await ExamSessionService.addImage(session.id, message.mediaUrl);
+      const imageCount = typeof saved === 'number' ? saved : (session.original_images?.length || 0) + 1;
 
       logToFile('📷 Image added to exam session', { sessionId: session.id, imageCount });
 
@@ -132,6 +146,12 @@ class ExamCheckerOrchestrator {
           }
         }
       };
+    }
+
+    // A new session starts here with no photos: ask for them (a fresh
+    // /checkexam, "Process now" with nothing to read, or any other message).
+    if (!session.original_images?.length) {
+      return this._sendPhotosPrompt();
     }
 
     // Handle button clicks
@@ -296,8 +316,9 @@ class ExamCheckerOrchestrator {
     }
 
     const questions = session.detected_questions || [];
+    // Labelled with the id the answer key files each answer under.
     const questionSummary = questions.map((q, i) =>
-      `Q${i + 1}: ${q.text ? q.text.substring(0, 60) : q.type}`
+      `${q.id || `Q${i + 1}`}: ${q.text ? q.text.substring(0, 60) : this._questionTypeLabel(q.type)}`
     ).join('\n');
     const listText = localized('questionsFound', `📝 I found ${questions.length} question${questions.length !== 1 ? 's' : ''}:\n\n${questionSummary}\n\nIs this correct?`, questions.length, questionSummary);
 
@@ -329,10 +350,13 @@ class ExamCheckerOrchestrator {
       return this.handleSchemeConfirmation(session, message, userId);
     }
 
-    // If user provided an answer
-    if (message.answer || message.buttonId || message.text) {
+    // If user provided an answer. A multiple-choice pick arrives as its
+    // button (ech_ans_A; a "1" typed on a text-only channel becomes it too):
+    // the letter is in the id. Any other button belongs to another step.
+    const answer = message.answer || message.text || this._answerFromButton(message.buttonId);
+    if (answer) {
       await ExamSessionService.addAnswer(session.id, currentQuestion.id, {
-        answer: message.answer || message.text,
+        answer,
         buttonId: message.buttonId
       });
       // Recurse for next question — on the session as saved. The copy in hand
@@ -446,11 +470,12 @@ class ExamCheckerOrchestrator {
       await ExamSessionService.updateStatus(session.id, SESSION_STATES.COMPLETED);
 
       const studentCount = session.confirmed_students?.length || 0;
-      const portalBase = require('../../config/branding').portalUrl();
       // Omit the portal line entirely when unset — grading still completes;
       // we just don't dangle a placeholder URL at the teacher.
-      const portalUrl = `${portalBase}/portal/exams/${session.id}`;
-      const portalLine = portalBase
+      // The portal has no per-exam page; its dashboard is where results are.
+      const portalBase = require('../../config/branding').portalUrl();
+      const portalUrl = portalBase ? `${portalBase}/portal/dashboard` : null;
+      const portalLine = portalUrl
         ? localized('portalLine', `\n\n📱 View details and edit grades:\n${portalUrl}`, portalUrl)
         : '';
 
@@ -472,6 +497,22 @@ class ExamCheckerOrchestrator {
     const questions = session.detected_questions || [];
     const scheme = session.marking_scheme || { questions: [] };
     return questions.find(q => !scheme.questions.find(a => a.id === q.id));
+  }
+
+  /** The letter of a multiple-choice button (ech_ans_C -> "C"), or null. */
+  static _answerFromButton(buttonId) {
+    const match = /^ech_ans_([A-Z])$/.exec(buttonId || '');
+    return match ? match[1] : null;
+  }
+
+  /** What to show for a question whose text was not read. */
+  static _questionTypeLabel(type) {
+    const english = {
+      short_answer: 'short answer', essay: 'essay', mcq: 'multiple choice',
+      true_false: 'true or false', fill_blank: 'fill in the blank', math: 'calculation',
+    };
+    const key = Object.prototype.hasOwnProperty.call(english, type) ? `questionType_${type}` : 'questionTextUnread';
+    return localized(key, english[type] || '(question text not read)');
   }
 
   /**
@@ -500,7 +541,7 @@ class ExamCheckerOrchestrator {
 
     // For short answer, essay, math - ask for text or voice
     return {
-      text: `${questionNum}: ${question.text || localized('openQuestion', 'What is the correct answer?')}\n\n${localized('typeAnswer', '💡 Type your answer or send a 🎤 voice note. Send /cancel to stop.')}`
+      text: `${questionNum}: ${question.text || localized('openQuestion', 'What is the correct answer?')}\n\n${localized('typeAnswer', '💡 Type your answer. Send /cancel to stop.')}`
     };
   }
 
