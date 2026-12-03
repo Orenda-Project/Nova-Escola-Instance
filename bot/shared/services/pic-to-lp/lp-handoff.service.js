@@ -16,6 +16,8 @@
  * default) has no such dependency.
  */
 
+const { picLpCopy } = require('./pic-lp-copy');
+const { picLessonPlanFilename } = require('../lesson-plan-filename');
 const WhatsAppService = require('../whatsapp.service');
 const PicLpSession = require('./pic-lp-session.service');
 const GammaClient = require('./gamma-client.service');
@@ -159,18 +161,10 @@ async function generateAndDeliver({ session, formData, from }) {
     detected: { ...(session.detected || {}), ...formData },
   });
 
-  const isUrdu = formData.language === 'ur';
   // Gamma path is the "Detailed" format (~5 min, 7-page complete teacher
   // guide). Detailed format is Gamma-only — same timing across all languages.
-  const detailedWaitCopy = {
-    ur: '⏳ آپ کا تفصیلی لیسن پلان تیار کیا جا رہا ہے۔ اس میں تقریباً 5 منٹ لگ سکتے ہیں۔',
-    sw: '⏳ Mpango wako wa somo wa kina unatengenezwa. Inaweza kuchukua ~dakika 5.',
-    en: '⏳ Generating your detailed lesson plan now. This usually takes ~5 minutes.',
-  };
-  await WhatsAppService.sendMessage(
-    from,
-    detailedWaitCopy[formData.language] || detailedWaitCopy.en
-  );
+  const copy = picLpCopy(formData.language);
+  await WhatsAppService.sendMessage(from, copy.detailedWait);
 
   try {
     const ocrText = String(session?.detected?.ocr_text || '').trim();
@@ -215,12 +209,7 @@ async function generateAndDeliver({ session, formData, from }) {
         error: gammaResult.error,
       });
       await PicLpSession.updateStatus(session.id, 'failed', { last_error: gammaResult.error || 'Unknown' });
-      await WhatsAppService.sendMessage(
-        from,
-        isUrdu
-          ? '⚠️ معذرت، لیسن پلان بنانے میں مسئلہ آیا۔ براہ کرم دوبارہ کوشش کریں۔'
-          : '⚠️ Sorry, I had trouble generating that lesson plan. Please try again.'
-      );
+      await WhatsAppService.sendMessage(from, copy.failed);
       return { success: false, error: gammaResult.error };
     }
 
@@ -228,10 +217,8 @@ async function generateAndDeliver({ session, formData, from }) {
     // local temp file, then sendDocument(phone, tempPath, …). sendDocument
     // expects a file path, NOT a Buffer; passing a Buffer makes the internal
     // read stream throw and the catch returns false, which we must check.
-    const filename = makeFilename(formData);
-    const docCaption = isUrdu
-      ? '📄 آپ کا لیسن پلان تیار ہے۔'
-      : '📄 Your lesson plan is ready.';
+    const filename = picLessonPlanFilename(formData, formData.language);
+    const docCaption = copy.ready;
 
     // The file name is built from the form (grade, subject, topic), so two
     // teachers with the same lesson share it: download into a directory of this
@@ -269,12 +256,7 @@ async function generateAndDeliver({ session, formData, from }) {
         pdfUrl: redactUrl(gammaResult.pdfUrl),
       });
       await PicLpSession.updateStatus(session.id, 'failed', { last_error: `delivery: ${sendErr.message}` });
-      await WhatsAppService.sendMessage(
-        from,
-        isUrdu
-          ? `⚠️ لیسن پلان تیار ہے لیکن واٹس ایپ پر بھیجنے میں مسئلہ آیا۔ یہ لنک کھول کر دیکھیں:\n${gammaResult.pdfUrl}`
-          : `⚠️ The lesson plan is ready but I couldn't deliver it via WhatsApp. You can open it here:\n${gammaResult.pdfUrl}`
-      );
+      await WhatsAppService.sendMessage(from, copy.deliveryFailed(gammaResult.pdfUrl));
       return { success: false, error: sendErr.message, pdfUrl: gammaResult.pdfUrl };
     } finally {
       removePrivateTemp(tmp);
@@ -282,24 +264,9 @@ async function generateAndDeliver({ session, formData, from }) {
   } catch (error) {
     logToFile('❌ Pic-LP handoff threw', { error: error.message, sessionId: session.id });
     await PicLpSession.updateStatus(session.id, 'failed', { last_error: error.message });
-    await WhatsAppService.sendMessage(
-      from,
-      isUrdu
-        ? '⚠️ کچھ غلط ہو گیا۔ ٹیم کو اطلاع دے دی گئی ہے۔'
-        : "⚠️ Something went wrong on our side. We've logged it for the team."
-    );
+    await WhatsAppService.sendMessage(from, copy.crashed);
     return { success: false, error: error.message };
   }
-}
-
-function makeFilename(formData) {
-  const slug = (s) => String(s || '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').substring(0, 40);
-  const parts = [
-    `Grade${slug(formData.grade) || 'X'}`,
-    slug(formData.subject) || 'Subject',
-    slug(formData.topic) || 'Lesson',
-  ];
-  return `${parts.join('_')}_LessonPlan.pdf`;
 }
 
 module.exports = { generateAndDeliver, pickBackend };

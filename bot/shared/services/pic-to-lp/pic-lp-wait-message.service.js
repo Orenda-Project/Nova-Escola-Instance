@@ -39,7 +39,7 @@ const { pickBackend } = require('./kieai-client.service');
  * @returns {string}
  */
 function buildWaitMessage({ systemLanguage, contentLanguage, language, dbStats } = {}) {
-  const SUPPORTED = ['en', 'ur', 'sd', 'pa', 'sw', 'ar'];
+  const SUPPORTED = ['en', 'ur', 'sd', 'pa', 'sw', 'ar', 'pt-BR'];
   const sysRaw = systemLanguage || language || 'en';
   const contentRaw = contentLanguage || language || sysRaw;
   const lang = SUPPORTED.includes(sysRaw) ? sysRaw : 'en';
@@ -65,6 +65,10 @@ function buildWaitMessage({ systemLanguage, contentLanguage, language, dbStats }
     }
     const upper = upperSec >= 120 ? `${Math.round(upperSec / 60)}-${Math.round(upperSec / 60) + 1} minutes` : `${upperSec} seconds`;
     return `⏳ Generating your lesson plan — usually about ${expectedSec} seconds (up to ${upper} if our servers are busy).\n\nFeel free to keep using Rumi while you wait — your PDF will arrive here when it's ready.`;
+  }
+
+  if (lang === 'pt-BR') {
+    return `⏳ Estou preparando o seu plano de aula — normalmente leva de ${expectedMin} a ${expectedMin + 1} minutos (até ${upperMin} minutos se os servidores estiverem ocupados).\n\nPode continuar usando a Rumi enquanto isso — o PDF chega aqui assim que estiver pronto.`;
   }
 
   if (lang === 'ur') {

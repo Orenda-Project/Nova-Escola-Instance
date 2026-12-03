@@ -10,6 +10,7 @@
  * app_settings.pic_lp_backend_ab routes to 'kieai'.
  */
 
+const { picLpCopy } = require('./pic-lp-copy');
 const SQSQueueService = require('../queue');
 const WhatsAppService = require('../whatsapp.service');
 const PicLpSession = require('./pic-lp-session.service');
@@ -102,11 +103,7 @@ async function enqueueAndAck({ session, formData, from }) {
     await PicLpSession.updateStatus(session.id, 'failed', {
       last_error: `SQS enqueue: ${e.message}`,
     });
-    const lang = contentLanguage;
-    const isUrdu = lang === 'ur' || lang === 'sd' || lang === 'pa';
-    await WhatsAppService.sendMessage(from, isUrdu
-      ? '⚠️ معذرت، لیسن پلان بنانے میں مسئلہ آیا۔ براہ کرم دوبارہ کوشش کریں۔'
-      : '⚠️ Sorry, I had trouble queueing your lesson plan. Please try again.');
+    await WhatsAppService.sendMessage(from, picLpCopy(contentLanguage).enqueueFailed);
     logEvent('pic_lp.enqueue_failed', {
       sessionId: session.id, from, error: e.message,
     });
