@@ -9,6 +9,9 @@ const { isPortugueseReading } = require('./reading/reading-language');
 const { MESSAGES: READING_PT_BR_MESSAGES } = require('./reading/pt-br-reading-copy');
 const openai = getClient();
 
+/** How long a generated passage waits for its recording (matches voice-message.handler.js). */
+const READING_AUDIO_WINDOW_MS = 30 * 60 * 1000;
+
 /**
  * Reading Assessment Service
  * Manages early-grade reading fluency assessments based on EGRA/ASER frameworks
@@ -513,6 +516,35 @@ If this is a concurrent session (student number > 1), mention this is for "${stu
         stack: error.stack
       });
       throw error;
+    }
+  }
+
+  /**
+   * Is a reading assessment waiting for a voice note from this teacher — the
+   * student's recording (a passage generated in the last 30 minutes, the same
+   * window the voice handler uses) or a comprehension answer? The voice
+   * handler asks before treating a voice note as the answer to the pending
+   * registration name question. Never throws: a failed lookup is "no".
+   *
+   * @param {string} userId
+   * @returns {Promise<boolean>}
+   */
+  static async awaitsStudentVoice(userId) {
+    try {
+      const RedisComprehensionService = require('./redis-comprehension.service');
+      if (await RedisComprehensionService.findActiveFlowByUser(userId)) return true;
+      const since = new Date(Date.now() - READING_AUDIO_WINDOW_MS).toISOString();
+      const { data } = await supabase
+        .from('reading_assessments')
+        .select('id')
+        .eq('user_id', userId)
+        .eq('status', 'passage_generated')
+        .gte('created_at', since)
+        .limit(1);
+      return Array.isArray(data) && data.length > 0;
+    } catch (error) {
+      logToFile('⚠️ Could not check for a reading awaiting audio', { userId, error: error.message });
+      return false;
     }
   }
 

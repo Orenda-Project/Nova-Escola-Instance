@@ -119,7 +119,11 @@ async function handleVoiceMessage(message, from, user = null) {
     // ============================================================
     if (user) {
       try {
-        const isPendingName = await FeatureRegistrationService.isPendingName(user.id);
+        // A voice note while a reading assessment waits for the student's
+        // recording (or a comprehension answer) is the reading, not the
+        // teacher's name — the name question can wait for a later message.
+        const isPendingName = await FeatureRegistrationService.isPendingName(user.id)
+          && !(await require('../services/reading-assessment.service').awaitsStudentVoice(user.id));
         if (isPendingName) {
           logToFile('📝 User is pending name registration (voice), transcribing for name', { userId: user.id });
 
